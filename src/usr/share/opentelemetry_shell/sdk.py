@@ -7,6 +7,9 @@ initialized_traces = False
 initialized_metrics = False
 initialized_logs = False
 
+def otlp_protocol(signal):
+    return os.environ.get('OTEL_EXPORTER_OTLP_' + signal + '_PROTOCOL') or os.environ.get('OTEL_EXPORTER_OTLP_PROTOCOL') or 'http/protobuf'
+
 resource: dict = {}
 final_resources = None
 detected_resources = None
@@ -189,7 +192,10 @@ def handle(scope, version, command, arguments):
         from opentelemetry.sdk.trace.sampling import DEFAULT_ON, DEFAULT_OFF, TraceIdRatioBased, ParentBased
         from opentelemetry.sdk.trace.id_generator import RandomIdGenerator
         from opentelemetry.sdk.trace.export import SimpleSpanProcessor, BatchSpanProcessor, ConsoleSpanExporter
-        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+        if otlp_protocol('TRACES') == 'http/json':
+            from opentelemetry.exporter.otlp.json.http.trace_exporter import OTLPSpanExporter
+        else:
+            from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         traces_exporters = os.environ.get('OTEL_TRACES_EXPORTER', 'otlp')
         propagators = os.environ.get('OTEL_PROPAGATORS', 'tracecontext')
         sampling_strategy = os.environ.get('OTEL_TRACES_SAMPLER', 'parentbased_always_on')
@@ -261,7 +267,10 @@ def handle(scope, version, command, arguments):
         from opentelemetry.metrics import set_meter_provider
         from opentelemetry.sdk.metrics import MeterProvider
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader, ConsoleMetricExporter
-        from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+        if otlp_protocol('METRICS') == 'http/json':
+            from opentelemetry.exporter.otlp.json.http.metric_exporter import OTLPMetricExporter
+        else:
+            from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
         metrics_exporters = os.environ.get('OTEL_METRICS_EXPORTER', 'otlp')
         if metrics_exporters:
             metric_readers = []
@@ -283,7 +292,10 @@ def handle(scope, version, command, arguments):
         from opentelemetry._logs import set_logger_provider
         from opentelemetry.sdk._logs import LoggerProvider
         from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, ConsoleLogRecordExporter
-        from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+        if otlp_protocol('LOGS') == 'http/json':
+            from opentelemetry.exporter.otlp.json.http._log_exporter import OTLPLogExporter
+        else:
+            from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
         logs_exporters = os.environ.get('OTEL_LOGS_EXPORTER', 'otlp')
         if logs_exporters:
             logger_provider = LoggerProvider(resource=final_resources)
