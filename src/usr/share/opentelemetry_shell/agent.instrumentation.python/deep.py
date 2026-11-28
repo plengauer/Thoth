@@ -15,8 +15,6 @@ def inject_env_minimal(env, file, args):
 
 
 try:
-    import opentelemetry
-    import opentelemetry.trace
     from opentelemetry.context import attach
     from opentelemetry.baggage.propagation import W3CBaggagePropagator
     from opentelemetry.propagators.composite import CompositePropagator

@@ -343,8 +343,6 @@ def handle(scope, version, command, arguments):
         raise EOFError
     elif command == 'SPAN_START':
         from opentelemetry.trace import get_tracer, SpanKind
-        # F811: the import in the initialization block above only runs for the first command of a kind, so this branch has to import the name itself.
-        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator  # noqa: F811
         global next_span_id
         tokens = arguments.split(' ', 6)
         response_path = tokens[0]
@@ -423,7 +421,8 @@ def handle(scope, version, command, arguments):
     elif command == 'SPAN_TRACEPARENT' or command == 'SPAN_B3':
         from opentelemetry.sdk.trace import Span
         from opentelemetry.trace import set_span_in_context
-        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+        # F811: the import in the initialization block above only runs for the first command of a kind, so this branch has to import the name itself.
+        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator  # noqa: F811
         from opentelemetry.propagators.b3 import B3SingleFormat
         tokens = arguments.split(' ', 1)
         response_path = tokens[0]
@@ -593,7 +592,6 @@ def handle(scope, version, command, arguments):
     elif command == 'LOG_RECORD':
         from opentelemetry._logs import get_logger
         from opentelemetry._logs import SeverityNumber
-        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
         tokens = arguments.split(' ', 4)
         traceparent = tokens[0]
         b3 = tokens[1]
