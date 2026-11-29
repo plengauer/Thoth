@@ -14,7 +14,7 @@ def otlp_protocol(signal):
 def otlp_exporter(signal):
     import importlib
     protocol = otlp_protocol(signal)
-    package = {'http/json': 'opentelemetry.exporter.otlp.json.http', 'grpc': 'opentelemetry.exporter.otlp.proto.grpc'}.get(protocol, 'opentelemetry.exporter.otlp.proto.http')
+    package = {'http/json': 'opentelemetry.exporter.otlp.json.http', 'http/protobuf': 'opentelemetry.exporter.otlp.protobuf.http', 'grpc': 'opentelemetry.exporter.otlp.proto.grpc'}.get(protocol, 'opentelemetry.exporter.otlp.proto.http')
     module, name = {'TRACES': ('trace_exporter', 'OTLPSpanExporter'), 'METRICS': ('metric_exporter', 'OTLPMetricExporter'), 'LOGS': ('_log_exporter', 'OTLPLogExporter')}[signal]
     try:
         return getattr(importlib.import_module(package + '.' + module), name)
