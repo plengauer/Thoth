@@ -62,11 +62,11 @@ _otel_propagate_gh() {
     case "$arg" in
       repos/*/actions/workflows/*/dispatches | /repos/*/actions/workflows/*/dispatches)
         local workflow_path="${arg#/}"
-        local dispatch_url_pattern="/${arg#/}"
+        local dispatch_url_pattern="/repos/*/actions/workflows/*/dispatches" # gh expands placeholders like {owner} and encodes names, so match generically
         ;;
       repos/*/dispatches | /repos/*/dispatches)
         local is_dispatch=1
-        local dispatch_url_pattern="/${arg#/}"
+        local dispatch_url_pattern="/repos/*/dispatches" # gh expands placeholders like {owner} and {repo}, so match generically
         ;;
       --input=*) local input="${arg#--input=}" ;;
       --repo=*) local workflow_repo="${arg#--repo=}" ;;
