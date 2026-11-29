@@ -10,6 +10,19 @@ initialized_logs = False
 def otlp_protocol(signal):
     return os.environ.get('OTEL_EXPORTER_OTLP_' + signal + '_PROTOCOL') or os.environ.get('OTEL_EXPORTER_OTLP_PROTOCOL') or 'http/protobuf'
 
+# imported lazily, so that a protocol is only required to be available when the otlp exporter is actually selected
+def otlp_exporter(signal):
+    import importlib
+    protocol = otlp_protocol(signal)
+    package = {'http/json': 'opentelemetry.exporter.otlp.json.http', 'grpc': 'opentelemetry.exporter.otlp.proto.grpc'}.get(protocol, 'opentelemetry.exporter.otlp.proto.http')
+    module, name = {'TRACES': ('trace_exporter', 'OTLPSpanExporter'), 'METRICS': ('metric_exporter', 'OTLPMetricExporter'), 'LOGS': ('_log_exporter', 'OTLPLogExporter')}[signal]
+    try:
+        return getattr(importlib.import_module(package + '.' + module), name)
+    except ImportError as e:
+        if protocol == 'grpc':
+            raise Exception('The grpc protocol is not available on this platform, use http/protobuf or http/json instead: ' + str(e)) from e
+        raise
+
 resource: dict = {}
 final_resources = None
 detected_resources = None
@@ -192,15 +205,6 @@ def handle(scope, version, command, arguments):
         from opentelemetry.sdk.trace.sampling import DEFAULT_ON, DEFAULT_OFF, TraceIdRatioBased, ParentBased
         from opentelemetry.sdk.trace.id_generator import RandomIdGenerator
         from opentelemetry.sdk.trace.export import SimpleSpanProcessor, BatchSpanProcessor, ConsoleSpanExporter
-        if otlp_protocol('TRACES') == 'http/json':
-            from opentelemetry.exporter.otlp.json.http.trace_exporter import OTLPSpanExporter
-        elif otlp_protocol('TRACES') == 'grpc':
-            try:
-                from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-            except ImportError as e:
-                raise Exception('The grpc protocol is not available on this platform, use http/protobuf or http/json instead: ' + str(e)) from e
-        else:
-            from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         traces_exporters = os.environ.get('OTEL_TRACES_EXPORTER', 'otlp')
         propagators = os.environ.get('OTEL_PROPAGATORS', 'tracecontext')
         sampling_strategy = os.environ.get('OTEL_TRACES_SAMPLER', 'parentbased_always_on')
@@ -262,7 +266,7 @@ def handle(scope, version, command, arguments):
                 elif traces_exporter == 'console':
                     tracer_provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
                 elif traces_exporter == 'otlp':
-                    tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+                    tracer_provider.add_span_processor(BatchSpanProcessor(otlp_exporter('TRACES')()))
                 else:
                     raise Exception('Unknown exporter: ' + traces_exporter)
             set_tracer_provider(tracer_provider)
@@ -272,15 +276,6 @@ def handle(scope, version, command, arguments):
         from opentelemetry.metrics import set_meter_provider
         from opentelemetry.sdk.metrics import MeterProvider
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader, ConsoleMetricExporter
-        if otlp_protocol('METRICS') == 'http/json':
-            from opentelemetry.exporter.otlp.json.http.metric_exporter import OTLPMetricExporter
-        elif otlp_protocol('METRICS') == 'grpc':
-            try:
-                from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
-            except ImportError as e:
-                raise Exception('The grpc protocol is not available on this platform, use http/protobuf or http/json instead: ' + str(e)) from e
-        else:
-            from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
         metrics_exporters = os.environ.get('OTEL_METRICS_EXPORTER', 'otlp')
         if metrics_exporters:
             metric_readers = []
@@ -292,7 +287,7 @@ def handle(scope, version, command, arguments):
                 elif metrics_exporter == 'console':
                     metric_readers.append(PeriodicExportingMetricReader(ConsoleMetricExporter()))
                 elif metrics_exporter == 'otlp':
-                    metric_readers.append(PeriodicExportingMetricReader(OTLPMetricExporter()))
+                    metric_readers.append(PeriodicExportingMetricReader(otlp_exporter('METRICS')()))
                 else:
                     raise Exception('Unknown exporter: ' + metrics_exporter)
             set_meter_provider(MeterProvider(metric_readers = metric_readers, resource=final_resources))
@@ -302,15 +297,6 @@ def handle(scope, version, command, arguments):
         from opentelemetry._logs import set_logger_provider
         from opentelemetry.sdk._logs import LoggerProvider
         from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, ConsoleLogRecordExporter
-        if otlp_protocol('LOGS') == 'http/json':
-            from opentelemetry.exporter.otlp.json.http._log_exporter import OTLPLogExporter
-        elif otlp_protocol('LOGS') == 'grpc':
-            try:
-                from opentelemetry.exporter.otlp.proto.grpc._log_exporter import OTLPLogExporter
-            except ImportError as e:
-                raise Exception('The grpc protocol is not available on this platform, use http/protobuf or http/json instead: ' + str(e)) from e
-        else:
-            from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
         logs_exporters = os.environ.get('OTEL_LOGS_EXPORTER', 'otlp')
         if logs_exporters:
             logger_provider = LoggerProvider(resource=final_resources)
@@ -322,7 +308,7 @@ def handle(scope, version, command, arguments):
                 elif logger_exporter == 'console':
                     logger_provider.add_log_record_processor(BatchLogRecordProcessor(ConsoleLogRecordExporter()))
                 elif logger_exporter == 'otlp':
-                    logger_provider.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+                    logger_provider.add_log_record_processor(BatchLogRecordProcessor(otlp_exporter('LOGS')()))
                 else:
                     raise Exception('Unknown exporter: ' + logger_exporter)
             set_logger_provider(logger_provider)

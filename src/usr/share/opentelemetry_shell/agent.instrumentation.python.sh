@@ -3,7 +3,7 @@
 
 _otel_python_call_resources() {
   if \[ "${OTEL_DISABLE_RESOURCE_DETECTION:-FALSE}" = TRUE ]; then
-    OTEL_EXPERIMENTAL_RESOURCE_DETECTORS=otel,process,os,docker,aws,azure,gcp _otel_call "$@"
+    OTEL_EXPERIMENTAL_RESOURCE_DETECTORS=otel,process,os,host,service_instance,aws_ec2,aws_ecs,aws_eks,aws_elastic_beanstalk,aws_lambda,azure_aks,azure_app_service,azure_functions,azure_vm,gcp _otel_call "$@"
   else
     _otel_call "$@"
   fi
@@ -23,7 +23,7 @@ _otel_python_call() {
   local metrics_protocol="${OTEL_EXPORTER_OTLP_METRICS_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-}}"
   local logs_protocol="${OTEL_EXPORTER_OTLP_LOGS_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-}}"
   if \[ "${OTEL_SHELL_CONFIG_INJECT_DEEP:-FALSE}" = TRUE ] && { \[ "$traces_protocol" = http/json ] || \[ "$metrics_protocol" = http/json ] || \[ "$logs_protocol" = http/json ]; }; then
-    OTEL_TRACES_EXPORTER="$(_otel_python_exporters "${OTEL_TRACES_EXPORTER:-otlp}" "$traces_protocol")" OTEL_METRICS_EXPORTER="$(_otel_python_exporters "${OTEL_METRICS_EXPORTER:-otlp}" "$metrics_protocol")" OTEL_LOGS_EXPORTER="$(_otel_python_exporters "${OTEL_LOGS_EXPORTER:-otlp}" "$logs_protocol")" _otel_python_call_resources "$@"
+    OTEL_TRACES_EXPORTER="$(_otel_python_exporters "${OTEL_TRACES_EXPORTER-otlp}" "$traces_protocol")" OTEL_METRICS_EXPORTER="$(_otel_python_exporters "${OTEL_METRICS_EXPORTER-otlp}" "$metrics_protocol")" OTEL_LOGS_EXPORTER="$(_otel_python_exporters "${OTEL_LOGS_EXPORTER-otlp}" "$logs_protocol")" _otel_python_call_resources "$@"
   else
     _otel_python_call_resources "$@"
   fi
