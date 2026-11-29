@@ -12,11 +12,34 @@
   "lockFileMaintenance": { "enabled": true },
   "packageRules": [
     {
+      "description": "Independently versioned opentelemetry packages (resource detectors, sdk extensions, genai instrumentations) are updated on their own, not grouped via renovate's built-in monorepo presets.",
+      "matchManagers": ["pip_requirements"],
+      "matchPackageNames": ["/^opentelemetry-/", "/^traceloop-/"],
+      "groupName": null
+    },
+    {
+      "description": "Only the packages of the opentelemetry-python and opentelemetry-python-contrib release trains pin each other (==) and the SDK/semantic-conventions to the exact same release, so they can only be updated together. Everything else (resource detectors, sdk-extension-aws, the openai-v2 instrumentation, ...) only has loose bounds and must not be held back by (or hold back) this group.",
       "groupName": "opentelemetry-python monorepo",
       "matchManagers": ["pip_requirements"],
       "separateMajorMinor": false,
       "ignoreUnstable": false,
-      "matchPackageNames": ["/^opentelemetry-/", "/^traceloop-/"]
+      "matchPackageNames": [
+        "/^opentelemetry-(api|sdk|proto|semantic-conventions|exporter-otlp.*|propagator-b3|distro|instrumentation.*)$/",
+        "!opentelemetry-instrumentation-openai-v2"
+      ],
+      "matchSourceUrls": [
+        "https://github.com/open-telemetry/opentelemetry-python",
+        "https://github.com/open-telemetry/opentelemetry-python-contrib"
+      ]
+    },
+    {
+      "description": "The traceloop packages are released in lockstep with each other, but only have lower bounds on the opentelemetry-python packages, so they are updated as their own group.",
+      "groupName": "traceloop monorepo",
+      "matchManagers": ["pip_requirements"],
+      "separateMajorMinor": false,
+      "ignoreUnstable": false,
+      "matchPackageNames": ["/^opentelemetry-instrumentation-/", "/^traceloop-/"],
+      "matchSourceUrls": ["https://github.com/traceloop/openllmetry"]
     },
     {
       "matchManagers": ["pip_requirements"],
