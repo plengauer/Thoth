@@ -194,6 +194,11 @@ def handle(scope, version, command, arguments):
         from opentelemetry.sdk.trace.export import SimpleSpanProcessor, BatchSpanProcessor, ConsoleSpanExporter
         if otlp_protocol('TRACES') == 'http/json':
             from opentelemetry.exporter.otlp.json.http.trace_exporter import OTLPSpanExporter
+        elif otlp_protocol('TRACES') == 'grpc':
+            try:
+                from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+            except ImportError as e:
+                raise Exception('The grpc protocol is not available on this platform, use http/protobuf or http/json instead: ' + str(e)) from e
         else:
             from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         traces_exporters = os.environ.get('OTEL_TRACES_EXPORTER', 'otlp')
@@ -269,6 +274,11 @@ def handle(scope, version, command, arguments):
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader, ConsoleMetricExporter
         if otlp_protocol('METRICS') == 'http/json':
             from opentelemetry.exporter.otlp.json.http.metric_exporter import OTLPMetricExporter
+        elif otlp_protocol('METRICS') == 'grpc':
+            try:
+                from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
+            except ImportError as e:
+                raise Exception('The grpc protocol is not available on this platform, use http/protobuf or http/json instead: ' + str(e)) from e
         else:
             from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
         metrics_exporters = os.environ.get('OTEL_METRICS_EXPORTER', 'otlp')
@@ -294,6 +304,11 @@ def handle(scope, version, command, arguments):
         from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, ConsoleLogRecordExporter
         if otlp_protocol('LOGS') == 'http/json':
             from opentelemetry.exporter.otlp.json.http._log_exporter import OTLPLogExporter
+        elif otlp_protocol('LOGS') == 'grpc':
+            try:
+                from opentelemetry.exporter.otlp.proto.grpc._log_exporter import OTLPLogExporter
+            except ImportError as e:
+                raise Exception('The grpc protocol is not available on this platform, use http/protobuf or http/json instead: ' + str(e)) from e
         else:
             from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
         logs_exporters = os.environ.get('OTEL_LOGS_EXPORTER', 'otlp')
