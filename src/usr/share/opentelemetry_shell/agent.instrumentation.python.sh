@@ -3,7 +3,7 @@
 
 _otel_python_call_resources() {
   if \[ "${OTEL_DISABLE_RESOURCE_DETECTION:-FALSE}" = TRUE ]; then
-    OTEL_EXPERIMENTAL_RESOURCE_DETECTORS=process _otel_call "$@"
+    OTEL_EXPERIMENTAL_RESOURCE_DETECTORS=otel,process,os,docker,aws,azure,gcp _otel_call "$@"
   else
     _otel_call "$@"
   fi
