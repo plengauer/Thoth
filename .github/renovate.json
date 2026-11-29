@@ -38,7 +38,10 @@
       "matchManagers": ["pip_requirements"],
       "separateMajorMinor": false,
       "ignoreUnstable": false,
-      "matchPackageNames": ["/^opentelemetry-instrumentation-/", "/^traceloop-/"],
+      "matchPackageNames": [
+        "/^opentelemetry-instrumentation-/",
+        "/^traceloop-/"
+      ],
       "matchSourceUrls": ["https://github.com/traceloop/openllmetry"]
     },
     {
