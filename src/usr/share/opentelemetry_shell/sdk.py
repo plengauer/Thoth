@@ -400,6 +400,17 @@ def handle(scope, version, command, arguments):
         name = tokens[1]
         span : Span = spans[span_id]
         span.update_name(name)
+    elif command == 'SPAN_RESTART':
+        from opentelemetry.sdk.trace import Span
+        tokens = arguments.split(' ', 1)
+        span_id = tokens[0]
+        start_time = tokens[1]
+        span : Span = spans[span_id]
+        # The SDK has no public way to move the start of a span that is already running, and the exporters read this very field.
+        span._start_time = parse_time(start_time)
+    elif command == 'SPAN_CANCEL':
+        # A span that is never ended is never handed to the processors and therefore never exported, so dropping the reference is enough.
+        del spans[arguments]
     elif command == 'SPAN_ERROR':
         from opentelemetry.sdk.trace import Span
         from opentelemetry.trace import StatusCode
