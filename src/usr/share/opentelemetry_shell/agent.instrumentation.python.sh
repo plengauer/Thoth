@@ -3,7 +3,7 @@
 
 _otel_python_call_resources() {
   if \[ "${OTEL_DISABLE_RESOURCE_DETECTION:-FALSE}" = TRUE ]; then
-    OTEL_EXPERIMENTAL_RESOURCE_DETECTORS=otel,process,os,host,service_instance,aws_ec2,aws_ecs,aws_eks,aws_elastic_beanstalk,aws_lambda,azure_aks,azure_app_service,azure_functions,azure_vm,gcp _otel_call "$@"
+    OTEL_EXPERIMENTAL_RESOURCE_DETECTORS="${OTEL_EXPERIMENTAL_RESOURCE_DETECTORS:-otel,process,host,os,aws_ec2,aws_ecs,aws_eks,aws_elastic_beanstalk,aws_lambda,azure_aks,azure_app_service,azure_functions,azure_vm,gcp}" _otel_call "$@" # docker and kubernetes cant be loaded like that
   else
     _otel_call "$@"
   fi
