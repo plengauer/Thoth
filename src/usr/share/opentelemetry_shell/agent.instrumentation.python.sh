@@ -1,11 +1,31 @@
 #!/bin/false
 # shellcheck shell=bash
 
-_otel_python_call() {
+_otel_python_call_resources() {
   if \[ "${OTEL_DISABLE_RESOURCE_DETECTION:-FALSE}" = TRUE ]; then
     OTEL_EXPERIMENTAL_RESOURCE_DETECTORS=process _otel_call "$@"
   else
     _otel_call "$@"
+  fi
+}
+
+# The Python SDK maps the otlp exporter only to grpc and http/protobuf and rejects http/json, so the json exporter has to be selected explicitly.
+_otel_python_exporters() {
+  if \[ "$2" = http/json ]; then
+    \printf '%s' "$1" | \tr ',' '\n' | \sed 's/^[[:space:]]*otlp[[:space:]]*$/otlp_json_http/' | \tr '\n' ',' | \sed 's/,$//'
+  else
+    \printf '%s' "$1"
+  fi
+}
+
+_otel_python_call() {
+  local traces_protocol="${OTEL_EXPORTER_OTLP_TRACES_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-}}"
+  local metrics_protocol="${OTEL_EXPORTER_OTLP_METRICS_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-}}"
+  local logs_protocol="${OTEL_EXPORTER_OTLP_LOGS_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-}}"
+  if \[ "${OTEL_SHELL_CONFIG_INJECT_DEEP:-FALSE}" = TRUE ] && { \[ "$traces_protocol" = http/json ] || \[ "$metrics_protocol" = http/json ] || \[ "$logs_protocol" = http/json ]; }; then
+    OTEL_TRACES_EXPORTER="$(_otel_python_exporters "${OTEL_TRACES_EXPORTER:-otlp}" "$traces_protocol")" OTEL_METRICS_EXPORTER="$(_otel_python_exporters "${OTEL_METRICS_EXPORTER:-otlp}" "$metrics_protocol")" OTEL_LOGS_EXPORTER="$(_otel_python_exporters "${OTEL_LOGS_EXPORTER:-otlp}" "$logs_protocol")" _otel_python_call_resources "$@"
+  else
+    _otel_python_call_resources "$@"
   fi
 }
 
