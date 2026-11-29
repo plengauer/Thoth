@@ -62,11 +62,11 @@ _otel_propagate_gh() {
     case "$arg" in
       repos/*/actions/workflows/*/dispatches | /repos/*/actions/workflows/*/dispatches)
         local workflow_path="${arg#/}"
-        local dispatch_url_pattern="/repos/*/actions/workflows/*/dispatches" # gh expands placeholders like {owner} and encodes names, so match generically
+        local dispatch_url_pattern="*/repos/*/actions/workflows/*/dispatches" # gh expands placeholders like {owner} and encodes names, and GitHub Enterprise Server prefixes /api/v3, so match generically
         ;;
       repos/*/dispatches | /repos/*/dispatches)
         local is_dispatch=1
-        local dispatch_url_pattern="/repos/*/dispatches" # gh expands placeholders like {owner} and {repo}, so match generically
+        local dispatch_url_pattern="*/repos/*/dispatches" # gh expands placeholders like {owner} and {repo}, and GitHub Enterprise Server prefixes /api/v3, so match generically
         ;;
       --input=*) local input="${arg#--input=}" ;;
       --repo=*) local workflow_repo="${arg#--repo=}" ;;
@@ -100,7 +100,7 @@ _otel_propagate_gh() {
   done
   # The context that is injected into a dispatch must be the one of the HTTP request that performs the dispatch.
   # That request is only known once gh logged it (after it was sent), so a span is created up front, injected, and then claimed by the first request that looks like the dispatch.
-  if \[ "${2:-}" = workflow ] && \[ "${3:-}" = run ]; then local dispatch_url_pattern="/repos/*/actions/workflows/*/dispatches"; fi
+  if \[ "${2:-}" = workflow ] && \[ "${3:-}" = run ]; then local dispatch_url_pattern="*/repos/*/actions/workflows/*/dispatches"; fi
   if \[ "${2:-}" != api ] && \[ "${2:-}" != workflow ]; then local dispatch_url_pattern=""; fi
   local dispatch_span_handle=""
   if \[ -n "$dispatch_url_pattern" ] && \[ -n "${TRACEPARENT:-}${B3:-}" ]; then
