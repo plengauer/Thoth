@@ -209,7 +209,7 @@ def handle(scope, version, command, arguments):
         propagators = os.environ.get('OTEL_PROPAGATORS', 'tracecontext')
         sampling_strategy = os.environ.get('OTEL_TRACES_SAMPLER', 'parentbased_always_on')
         sampling_strategy_arg = os.environ.get('OTEL_TRACES_SAMPLER_ARG', '1.0')
-        # careful: actions/instrument/job/inject_and_init.sh greps this file for module-loading keywords to pre-warm its SDK factory, so those substrings must not appear in ordinary statements
+        # careful: actions/instrument/job/inject_and_init.sh hoists every line starting with an import or from statement to the top level of its SDK factory to pre-warm it, so such lines must be valid on their own and must not fail on any platform
         seen_propagators = []
         for propagator in propagators.split(','):
             propagator = propagator.strip().lower()
