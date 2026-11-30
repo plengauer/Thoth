@@ -28,9 +28,6 @@ inputs:
   __kill_switch:
     description: 'INTERNAL ONLY - DO NOT SET MANUALLY' # 'Set OTEL_GITHUB_KILL_SWITCH variable for the repository or organization to any non-empty value to disable all monitoring in case of an emergency. DO NOT SET MANUALLY.'
     default: '' # '${{ vars.OTEL_GITHUB_KILL_SWITCH }}'
-  __final_job_status:
-    description: 'INTERNAL ONLY - DO NOT SET MANUALLY' # set by the job-level instrumentation when running the workflow-level instrumentation as part of the final (and only) job of the observed workflow run, which is not completed yet at that point
-    default: ''
 runs:
   using: 'node24'
   main: 'main.js'
