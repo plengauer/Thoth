@@ -520,4 +520,4 @@ done
 echo "::endgroup::"
 
 otel_shutdown
-while pgrep -f /opt/opentelemetry_shell/; do sleep 1; done
+while pgrep ${INPUT___FINAL_JOB_STATUS:+-s 0} -f /opt/opentelemetry_shell/; do sleep 1; done # as part of a final job, only wait for our own processes, not for leftovers of the job
