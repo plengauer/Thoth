@@ -193,7 +193,7 @@ jobs:
           github_token: '${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}' # TODO configure a token that has permissions to push contents and open pull requests
           job_level_trace_detail_level: medium # one of low, medium, high, or max
 ```
-For workflows that consist of exactly one job (without a matrix, without a condition, and running on an `ubuntu-*` runner), the deploy workflow sets `final_job: true` on the job-level instrumentation and removes the workflow from the triggers of the workflow-level instrumentation. The job-level instrumentation then runs the workflow-level instrumentation itself at the very end of the job, which saves scheduling a separate job.
+For workflows that consist of exactly one job (without a matrix, without a condition, and running on an `ubuntu-*` runner), the deploy workflow sets `only_job: true` on the job-level instrumentation and removes the workflow from the triggers of the workflow-level instrumentation. The job-level instrumentation then runs the workflow-level instrumentation itself at the very end of the job, which saves scheduling a separate job.
 This workflow only deploys workflow-level and job-level instrumentations. It does not keep them up to date, for that we recommend to use <a href="https://docs.renovatebot.com/">renovate</a>.
 
 ### Manual Deployment of Workflow-level and Job-level Instrumentations

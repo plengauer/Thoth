@@ -372,7 +372,7 @@ runs:
             done
           done
         done
-    - name: "Configure job-level instrumentation final job"
+    - name: "Configure job-level instrumentation only job"
       if: ${{ inputs.job_level_instrumentation == 'true' }}
       shell: bash
       run: |
@@ -389,21 +389,21 @@ runs:
           if [ "$workflow_name" = null ] || [ -z "$workflow_name" ]; then workflow_name="$workflow_file"; fi
           cat "$workflow_file" | yq '.jobs | keys[]' | while read -r job_name; do
             if [ -z "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | .uses' 2> /dev/null)" ]; then continue; fi
-            final_job=true
-            [ "${{ inputs.workflow_level_instrumentation }}" = true ] && [ -w "$workflow_level_path" ] || final_job=false # nothing to run otherwise
-            [ -z "${{ inputs.workflow_level_instrumentation_exclude }}" ] || ! printf '%s' "$workflow_name" | grep -qF "$(echo "${{ inputs.workflow_level_instrumentation_exclude }}" | tr ',' '\n' | tr ':' '\n' | tr ';' '\n')" || final_job=false # excluded from workflow-level instrumentation
-            [ "$deferred" = false ] || final_job=false # deferred export needs a later workflow to forward the data
-            [ "$workflow_file" != '.github/workflows/copilot-setup-steps.yml' ] || final_job=false # its steps are embedded into a dynamic workflow
-            [ "$(cat "$workflow_file" | yq '.jobs | length')" = 1 ] || final_job=false # other jobs may still be running or yet to run
-            ! cat "$workflow_file" | yq -o=json '.on' | jq -e 'if type == "object" then has("workflow_call") elif type == "array" then index("workflow_call") != null else . == "workflow_call" end' > /dev/null || final_job=false # the job may be part of a bigger workflow run
-            [ "$(cat "$workflow_file" | yq ".jobs.$job_name.strategy")" = null ] || final_job=false # a matrix may spawn multiple jobs
-            [ "$(cat "$workflow_file" | yq ".jobs.$job_name[\"if\"]")" = null ] || final_job=false # the job may not run at all
-            cat "$workflow_file" | yq ".jobs.$job_name[\"runs-on\"]" | grep -qE '^ubuntu-[a-z0-9.-]+$' || final_job=false # job-level instrumentation only runs on linux
-            if [ "$final_job" = true ]; then
-              yq -i '(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.final_job = true' "$workflow_file"
+            only_job=true
+            [ "${{ inputs.workflow_level_instrumentation }}" = true ] && [ -w "$workflow_level_path" ] || only_job=false # nothing to run otherwise
+            [ -z "${{ inputs.workflow_level_instrumentation_exclude }}" ] || ! printf '%s' "$workflow_name" | grep -qF "$(echo "${{ inputs.workflow_level_instrumentation_exclude }}" | tr ',' '\n' | tr ':' '\n' | tr ';' '\n')" || only_job=false # excluded from workflow-level instrumentation
+            [ "$deferred" = false ] || only_job=false # deferred export needs a later workflow to forward the data
+            [ "$workflow_file" != '.github/workflows/copilot-setup-steps.yml' ] || only_job=false # its steps are embedded into a dynamic workflow
+            [ "$(cat "$workflow_file" | yq '.jobs | length')" = 1 ] || only_job=false # other jobs may still be running or yet to run
+            ! cat "$workflow_file" | yq -o=json '.on' | jq -e 'if type == "object" then has("workflow_call") elif type == "array" then index("workflow_call") != null else . == "workflow_call" end' > /dev/null || only_job=false # the job may be part of a bigger workflow run
+            [ "$(cat "$workflow_file" | yq ".jobs.$job_name.strategy")" = null ] || only_job=false # a matrix may spawn multiple jobs
+            [ "$(cat "$workflow_file" | yq ".jobs.$job_name[\"if\"]")" = null ] || only_job=false # the job may not run at all
+            cat "$workflow_file" | yq ".jobs.$job_name[\"runs-on\"]" | grep -qE '^ubuntu-[a-z0-9.-]+$' || only_job=false # job-level instrumentation only runs on linux
+            if [ "$only_job" = true ]; then
+              yq -i '(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.only_job = true' "$workflow_file"
               WORKFLOW_NAME="$workflow_name" yq -i 'del(.on.workflow_run.workflows[] | select(. == strenv(WORKFLOW_NAME)))' "$workflow_level_path"
-            elif [ "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | .with.final_job')" != null ]; then
-              yq -i 'del((.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.final_job)' "$workflow_file"
+            elif [ "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | .with.only_job')" != null ]; then
+              yq -i 'del((.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.only_job)' "$workflow_file"
               yq -i 'del(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | select(.with | length == 0) | .with)' "$workflow_file"
             fi
           done
