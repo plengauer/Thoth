@@ -7,13 +7,18 @@ FAST_DEB_INSTALL="${FAST_DEB_INSTALL:-TRUE}"
 ASYNC_INIT="${ASYNC_INIT:-TRUE}"
 [ -z "$INPUT_DEBUG" ] || ASYNC_INIT=FALSE
 
-if [ "${INPUT_FINAL_JOB:-false}" = true ] && [ -n "${GITHUB_STATE:-}" ]; then
-  # the workflow-level instrumentation runs at the end of this job (see shutdown.sh), and it needs the configuration as the user specified it,
-  # not the one rewritten below to point to the job-local collector, so lets preserve the original one (may contain secrets, so keep it private)
-  final_job_environment_file="$(mktemp -p "${RUNNER_TEMP:-/tmp}")"
-  chmod 600 "$final_job_environment_file"
-  compgen -e | { grep -E '^OTEL_' || true; } | while read -r name; do declare -p "$name"; done >"$final_job_environment_file"
-  echo "final_job_environment_file=$final_job_environment_file" >>"$GITHUB_STATE"
+if [ "${INPUT_FINAL_JOB:-false}" = true ]; then # the workflow-level instrumentation runs at the end of this job (see shutdown.sh) and needs the original environment, so lets fork it now before anything is changed below
+  final_job_run() {
+    cd ../workflow
+    . ../shared/github.sh
+    export INPUT_REPOSITORY="$GITHUB_REPOSITORY" INPUT_WORKFLOW_RUN_ID="$GITHUB_RUN_ID" INPUT_WORKFLOW_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" INPUT___FINAL_JOB_STATUS="$(cat /tmp/opentelemetry_shell.github.final_job.status)"
+    export GITHUB_EVENT_PATH="$(mktemp)"
+    gh_workflow_run "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" | jq --arg conclusion "$INPUT___FINAL_JOB_STATUS" '{ workflow_run: (.status = "completed" | .conclusion = (.conclusion // $conclusion)) }' >"$GITHUB_EVENT_PATH"
+    bash -e ./main.sh
+  }
+  export -f final_job_run
+  nohup bash -c 'trap "final_job_run &>/tmp/opentelemetry_shell.github.final_job.log; echo \$? >/tmp/opentelemetry_shell.github.final_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null &
+  echo "final_job_pid=$!" >>"$GITHUB_STATE"
 fi
 
 if [ "${ASYNC_INIT:-FALSE}" = TRUE ]; then
