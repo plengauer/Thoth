@@ -1,6 +1,42 @@
 #!/bin/sh
 set -e
+
+# The workflow-level instrumentation normally runs in a separate workflow that is triggered once this workflow run completes.
+# If this job is the one and only job of the workflow run (final_job), we run the workflow-level instrumentation right here instead,
+# avoiding the scheduling of an extra job. At this point, everything else of this job is done already,
+# so the result of this job is the result of the workflow run.
+run_workflow_instrumentation_if_final_job() {
+  [ "${INPUT_FINAL_JOB:-false}" = true ] || return 0
+  # shellcheck disable=SC2154 # the variable is provided by the environment
+  environment_file="${STATE_final_job_environment_file:-}"
+  if [ -z "$environment_file" ] || ! [ -r "$environment_file" ]; then
+    echo "::warning::Workflow-level instrumentation could not run as part of this final job because the original configuration was not preserved. Telemetry for this workflow run is incomplete or missing."
+    return 0
+  fi
+  workflow_instrumentation_timeout="${OTEL_GITHUB_JOB_SHUTDOWN_TIMEOUT:-600}"
+  workflow_instrumentation_is_test="${OTEL_SHELL_CONFIG_GITHUB_IS_TEST:-FALSE}"
+  workflow_instrumentation_dir="$(cd "$(dirname "$0")"/../workflow && pwd)"
+  echo "Running workflow-level instrumentation as part of this final job ..."
+  # run with the original configuration of the user (the current one points to the job-local collector that has been shut down already)
+  # and without the trace context of this job (the workflow span is the parent of the job span, not its child)
+  for name in $(env | sed -n 's/^\(OTEL_[A-Za-z0-9_]*\)=.*$/\1/p'); do unset "$name"; done
+  unset TRACEPARENT TRACESTATE B3 BAGGAGE COPILOT_OTEL_ENABLED
+  # simulate the inputs of the workflow-level instrumentation, inputs with the same name (github_token, debug, self_monitoring, ...) are passed as they are
+  INPUT_REPOSITORY="$GITHUB_REPOSITORY" \
+    INPUT_WORKFLOW_RUN_ID="$GITHUB_RUN_ID" \
+    INPUT_WORKFLOW_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" \
+    INPUT___FINAL_JOB_STATUS="${INPUT___JOB_STATUS:-success}" \
+    timeout "$workflow_instrumentation_timeout" bash -c 'cd "$1" && . "$2" && exec bash -e ./main.sh' bash "$workflow_instrumentation_dir" "$environment_file" \
+    || {
+      echo "::warning::Workflow-level instrumentation failed as part of this final job. Telemetry for this workflow run is incomplete or missing. The job itself is unaffected. Please report this at https://github.com/plengauer/Thoth/issues."
+      rm -f "$environment_file"
+      [ "$workflow_instrumentation_is_test" = FALSE ] || return 1
+    }
+  rm -f "$environment_file"
+}
+
 if [ -n "${STATE_disabled:-}" ] || [ -z "${STATE_pid:-}" ]; then
+  run_workflow_instrumentation_if_final_job
   exit 0
 fi
 if [ "$INPUT___JOB_STATUS" = failure ]; then
@@ -40,3 +76,4 @@ if [ -n "${shutdown_warning:-}" ]; then
 fi
 # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
 timeout "$shutdown_timeout" cat <"$STATE_log_file" >"$STATE_otel_shell_sdk_output_redirect" || true
+run_workflow_instrumentation_if_final_job

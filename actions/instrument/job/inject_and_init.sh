@@ -7,6 +7,15 @@ FAST_DEB_INSTALL="${FAST_DEB_INSTALL:-TRUE}"
 ASYNC_INIT="${ASYNC_INIT:-TRUE}"
 [ -z "$INPUT_DEBUG" ] || ASYNC_INIT=FALSE
 
+if [ "${INPUT_FINAL_JOB:-false}" = true ] && [ -n "${GITHUB_STATE:-}" ]; then
+  # the workflow-level instrumentation runs at the end of this job (see shutdown.sh), and it needs the configuration as the user specified it,
+  # not the one rewritten below to point to the job-local collector, so lets preserve the original one (may contain secrets, so keep it private)
+  final_job_environment_file="$(mktemp -p "${RUNNER_TEMP:-/tmp}")"
+  chmod 600 "$final_job_environment_file"
+  compgen -e | { grep -E '^OTEL_' || true; } | while read -r name; do declare -p "$name"; done >"$final_job_environment_file"
+  echo "final_job_environment_file=$final_job_environment_file" >>"$GITHUB_STATE"
+fi
+
 if [ "${ASYNC_INIT:-FALSE}" = TRUE ]; then
   run() {
     "$@" 2>&1 | { if type perl &>/dev/null; then perl -0777 -pe ''; else cat >/dev/null; fi; } &
