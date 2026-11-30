@@ -12,7 +12,9 @@ run_workflow_instrumentation_if_final_job() {
     echo "::warning::Workflow-level instrumentation could not run as part of this final job because its process $final_job_pid no longer exists. Telemetry for this workflow run is incomplete or missing."
     return 0
   fi
+  # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
   timeout "${OTEL_GITHUB_JOB_SHUTDOWN_TIMEOUT:-600}" sh -c 'while kill -0 "$1" 2>/dev/null && [ "$(awk "/^State:/ { print \$2; exit }" /proc/"$1"/status 2>/dev/null || true)" != Z ]; do sleep 1; done' sh "$final_job_pid" || true
+  # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
   if ! timeout 5s sh -c 'while pgrep -s "$1" | grep -vqx "$1"; do sleep 1; done' sh "$final_job_pid"; then # leftovers of its session (most likely the SDK still exporting) get a short grace period only
     pkill -s "$final_job_pid" 2>/dev/null || true
   fi

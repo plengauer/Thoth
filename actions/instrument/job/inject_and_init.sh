@@ -17,6 +17,7 @@ if [ "${INPUT_FINAL_JOB:-false}" = true ]; then # the workflow-level instrumenta
     bash -e ./main.sh
   }
   export -f final_job_run
+  # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
   nohup setsid bash -c 'echo "final_job_pid=$$" >>"$GITHUB_STATE"; trap "final_job_run &>/tmp/opentelemetry_shell.github.final_job.log; echo \$? >/tmp/opentelemetry_shell.github.final_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null &
 fi
 
