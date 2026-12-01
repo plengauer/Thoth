@@ -73,7 +73,6 @@ jobs:
         with:
           fetch-depth: 0
       - uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
-        continue-on-error: true
         env:
           MEGALINTER_CONFIG: .github/mega-linter.yml
           GITHUB_TOKEN: ${{ github.token }}
