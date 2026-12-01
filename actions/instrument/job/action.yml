@@ -50,7 +50,7 @@ inputs:
     description: 'INTERNAL ONLY - DO NOT SET MANUALLY'
     default: '${{ job.workflow_file_path }}'
 outputs:
-  cache_restored_fast:
+  cache_restored:
     description: 'Whether the dependency cache was restored instead of a cold install. "true" or "false".'
 runs:
   using: 'node24'

@@ -574,10 +574,10 @@ jobs:
         env:
           OTEL_SHELL_CONFIG_GITHUB_INJECT_ON_MAIN: 'TRUE'
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
-      - name: assert dependency cache was restored via the fast path
-        if: steps.instrument.outputs.cache_restored_fast != 'true'
+      - name: assert dependency cache was restored
+        if: steps.instrument.outputs.cache_restored != 'true'
         run: |
-          echo "::error::Expected the cache warmed by job-cache to be restored via the fast path, got cache_restored_fast='${{ steps.instrument.outputs.cache_restored_fast }}'."
+          echo "::error::Expected the cache warmed by job-cache to be restored, got cache_restored='${{ steps.instrument.outputs.cache_restored }}'."
           exit 1
   job-cache-mode-read:
     needs: job-cache
@@ -624,7 +624,7 @@ jobs:
           OTEL_SHELL_CONFIG_GITHUB_INJECT_ON_MAIN: 'TRUE'
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
       - name: assert restore is blocked in write-only and none modes
-        run: test '${{ steps.instrument.outputs.cache_restored_fast }}' = 'false'
+        run: test '${{ steps.instrument.outputs.cache_restored }}' = 'false'
   job-cache-mode-none:
     needs: job-cache
     runs-on: ubuntu-26.04
@@ -648,7 +648,7 @@ jobs:
           OTEL_SHELL_CONFIG_GITHUB_INJECT_ON_MAIN: 'TRUE'
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
       - name: assert restore is blocked in write-only and none modes
-        run: test '${{ steps.instrument.outputs.cache_restored_fast }}' = 'false'
+        run: test '${{ steps.instrument.outputs.cache_restored }}' = 'false'
   job-exporter-local:
     needs: job-smoke
     runs-on: ubuntu-26.04

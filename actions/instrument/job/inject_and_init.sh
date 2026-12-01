@@ -207,9 +207,9 @@ if [ "$INPUT_CACHE" = "true" ]; then
   cache_key="${GITHUB_ACTION_REPOSITORY} ${action_tag_name} dependencies $({ cat /etc/os-release; arch; python3 --version || true; printenv | grep -E '^OTEL_SHELL_CONFIG_INSTALL_' || true; } | md5sum | cut -d ' ' -f 1)"
   if [ "$GITHUB_ACTION_REPOSITORY" = "$GITHUB_REPOSITORY" ] && [ -f "$GITHUB_WORKSPACE"/package.deb ]; then cache_key="$cache_key local"; fi
   if cache_restore "$cache_key"; then
-    echo "cache_restored_fast=true" >> "$GITHUB_OUTPUT"
+    echo "cache_restored=true" >> "$GITHUB_OUTPUT"
   else
-    echo "cache_restored_fast=false" >> "$GITHUB_OUTPUT"
+    echo "cache_restored=false" >> "$GITHUB_OUTPUT"
   fi
   [ "$(find /var/cache/apt/archives/ -name '*.deb' | wc -l)" -gt 0 ] || write_back_cache=TRUE
   # hand the restored wheelhouse to the debian postinst so its pip installs can resolve fully offline (it falls back to the network on its own if the wheelhouse is incomplete)
