@@ -13,6 +13,8 @@ delete process.env.OTEL_SHELL_AUTO_INJECTED;
 
 if (process.platform != 'linux') return;
 
+require('./deep.github.js');
+
 child_process.spawn = function(command, args, options) {
   return otel_spawn(command, args, options, _spawn);
 }
