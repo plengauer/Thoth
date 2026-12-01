@@ -163,43 +163,6 @@ echo "::group::Install Dependencies"
 export GITHUB_ACTION_REPOSITORY="${GITHUB_ACTION_REPOSITORY:-"$GITHUB_REPOSITORY"}"
 action_tag_name="$(echo "$GITHUB_ACTION_REF" | cut -sd @ -f 2-)"
 if [ -z "$action_tag_name" ]; then action_tag_name="v$(cat ../../../VERSION)"; fi
-cache_restore() {
-  local key="$1"
-  [ -n "${ACTIONS_RESULTS_URL:-}" ] && [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] || return 1
-  local encoded_key version response ok url tmpfile
-  encoded_key="$(printf '%s' "$key" | jq -Rr @uri)" || return 1
-  version="$(curl -sf -H "Authorization: token $INPUT_GITHUB_TOKEN" \
-    "${GITHUB_API_URL:-https://api.github.com}/repos/$GITHUB_REPOSITORY/actions/caches?key=$encoded_key" \
-    | jq -r '.actions_caches[0].version // empty' 2>/dev/null)" || return 1
-  [ -n "$version" ] || return 1
-  response="$(curl -sf \
-    -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" \
-    -H "Content-Type: application/json" \
-    -d "$(jq -cn --arg k "$key" --arg v "$version" '{"key":$k,"restore_keys":[],"version":$v}')" \
-    "${ACTIONS_RESULTS_URL%/}/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL" 2>/dev/null)" || return 1
-  ok="$(printf '%s' "$response" | jq -r '.ok // false' 2>/dev/null)"
-  [ "$ok" = "true" ] || return 1
-  url="$(printf '%s' "$response" | jq -r '.signed_download_url // .signedDownloadUrl // empty' 2>/dev/null)"
-  [ -n "$url" ] || return 1
-  tmpfile="$(mktemp)" || return 1
-  wget -qO "$tmpfile" "$url" || { rm -f "$tmpfile"; return 1; }
-  if type zstd > /dev/null 2>&1; then
-    sudo tar -C / -P --use-compress-program="zstd -d --long=30" -xf "$tmpfile" || { rm -f "$tmpfile"; return 1; }
-  else
-    sudo tar -C / -Pzxf "$tmpfile" || { rm -f "$tmpfile"; return 1; }
-  fi
-  rm -f "$tmpfile"
-}
-# template: https://github.com/actions/toolkit/blob/main/packages/cache/src/cache.ts
-cache_save() {
-  local key="$1" version="$(printf '%s' "${*:2}" | sha256sum | cut -d ' ' -f 1)" archive="$(mktemp)" url
-  printf '%s\n' "${@:2}" | while read -r pattern; do sudo bash -c 'compgen -G "$1"' _ "$pattern"; done | sudo xargs -d '\n' -r tar -C / -P --use-compress-program='zstd -T0 --long=30' -cf "$archive"
-  url="$(jq -cn --arg key "$key" --arg version "$version" '{ key: $key, version: $version }' | _gh_results_call CacheService/CreateCacheEntry | jq -r 'select(.ok) | .signed_upload_url // .signedUploadUrl // empty')"
-  local status=1
-  [ -s "$archive" ] && [ -n "$url" ] && _gh_results_upload "$url" "$archive" && jq -cn --arg key "$key" --arg version "$version" --arg size "$(stat -c %s "$archive")" '{ key: $key, version: $version, size_bytes: $size }' | _gh_results_call CacheService/FinalizeCacheEntryUpload | jq -e '.ok' >/dev/null && status=0
-  rm -f "$archive"
-  return $status
-}
 if [ "$INPUT_CACHE" = "true" ]; then
   echo "::debug::Resolving cache ..."
   export INSTRUMENTATION_CACHE_KEY="${GITHUB_ACTION_REPOSITORY} ${action_tag_name} instrumentation $GITHUB_WORKFLOW $GITHUB_JOB"
