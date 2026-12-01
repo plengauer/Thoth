@@ -439,23 +439,55 @@ echo "::endgroup::"
 
 echo "::group::Resolve Trace Context"
 opentelemetry_root_dir="$(mktemp -d)"
-if [ "$GITHUB_EVENT_NAME" = repository_dispatch ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-  caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
-  caller_tracestate="$(jq -r '(.client_payload // .inputs).tracestate // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
-  caller_b3="$(jq -r '(.client_payload // .inputs).b3 // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
-  caller_baggage="$(jq -r '(.client_payload // .inputs).baggage // empty' "$GITHUB_EVENT_PATH" 2>/dev/null | tr -d '\r\n' || true)"
-fi
+# The caller context is only needed by the job that wins the race to upload the trace context of the workflow run.
+# All other jobs download it instead, so it is resolved inside the loop, possibly more than once, rather than upfront by every job.
+resolve_caller_context() {
+  unset caller_traceparent caller_tracestate caller_b3 caller_baggage
+  local body_path='' actions='' context_comment=''
+  case "$GITHUB_EVENT_NAME" in
+    repository_dispatch | workflow_dispatch)
+      caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      caller_tracestate="$(jq -r '(.client_payload // .inputs).tracestate // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      caller_b3="$(jq -r '(.client_payload // .inputs).b3 // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      caller_baggage="$(jq -r '(.client_payload // .inputs).baggage // empty' "$GITHUB_EVENT_PATH" 2>/dev/null | tr -d '\r\n' || true)"
+      ;;
+    issues) body_path=.issue.body actions='opened edited' ;;
+    issue_comment | pull_request_review_comment | commit_comment | discussion_comment) body_path=.comment.body actions='created edited' ;;
+    pull_request | pull_request_target) body_path=.pull_request.body actions='opened edited' ;;
+    pull_request_review) body_path=.review.body actions='submitted edited' ;;
+    release) body_path=.release.body actions='published created released prereleased edited' ;;
+    discussion) body_path=.discussion.body actions='created edited' ;;
+  esac
+  if [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
+    # the last context comment wins, it is the one added by the most recent author of the body, see the gh instrumentation
+    context_comment="$(jq -r "$body_path // empty" "$GITHUB_EVENT_PATH" 2>/dev/null | grep -oE '<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->' | tail -n 1 | tr ' ' '\n' || true)"
+    caller_traceparent="$(printf '%s\n' "$context_comment" | sed -n 's/^traceparent=//p' | head -n 1)"
+    caller_tracestate="$(printf '%s\n' "$context_comment" | sed -n 's/^tracestate=//p' | head -n 1)"
+    caller_b3="$(printf '%s\n' "$context_comment" | sed -n 's/^b3=//p' | head -n 1)"
+    caller_baggage="$(printf '%s\n' "$context_comment" | sed -n 's/^baggage=//p' | head -n 1)"
+  fi
+  # bodies and dispatch payloads can be written by anyone who can comment or dispatch, so only well-formed single-line values are accepted
+  [[ "${caller_traceparent:-}" =~ ^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$ ]] || unset caller_traceparent caller_tracestate
+  [[ "${caller_tracestate:-}" =~ ^[\ -~]{1,512}$ ]] || unset caller_tracestate
+  [[ "${caller_b3:-}" =~ ^([0-9a-f]{16}|[0-9a-f]{32})-[0-9a-f]{16}(-[01d](-[0-9a-f]{16})?)?$ ]] || unset caller_b3
+  [[ "${caller_baggage:-}" =~ ^[\ -~]{1,8192}$ ]] || unset caller_baggage
+  _otel_propagator_enabled tracecontext || unset caller_traceparent caller_tracestate
+  _otel_propagator_enabled b3 || unset caller_b3
+  _otel_propagator_enabled baggage || unset caller_baggage
+}
 count=0
 while [ "$count" -lt 60 ] && ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir" && [ -r "$opentelemetry_root_dir"/otel_propagation ]); do
   if [ "$count" -gt 0 ]; then sleep $count; fi
   wait # only join within this loop, because we need to make sure everything is installed properly at this point, in most cases, it is unnecessary though and we can join later
   . otelapi.sh
   otel_init
-  _otel_propagator_enabled tracecontext || unset caller_traceparent caller_tracestate
-  _otel_propagator_enabled b3 || unset caller_b3
+  resolve_caller_context
   dummy_span_handle="$(TRACEPARENT="${caller_traceparent:-${TRACEPARENT:-}}" TRACESTATE="${caller_tracestate:-${TRACESTATE:-}}" B3="${caller_b3:-${B3:-}}" otel_span_start INTERNAL dummy)"
   otel_span_activate "$dummy_span_handle"
-  printenv | grep -E '^TRACEPARENT=|^TRACESTATE=|^B3=' >"$opentelemetry_root_dir"/otel_propagation || true
+  {
+    printenv | grep -E '^TRACEPARENT=|^TRACESTATE=|^B3=' || true
+    [ -z "${caller_baggage:-}" ] || echo "BAGGAGE=$caller_baggage"
+  } >"$opentelemetry_root_dir"/otel_propagation
   otel_span_deactivate "$dummy_span_handle"
   {
     [ -z "${caller_traceparent:-}" ] || echo "TRACEPARENT=$caller_traceparent"
@@ -470,6 +502,7 @@ while [ "$count" -lt 60 ] && ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_R
 done
 [ -r "$opentelemetry_root_dir"/otel_propagation ] || (echo "::error ::Cannot sync trace id via artifacts. This is most likely a token permission issue, please consult the README." && false)
 import_trace_context "$opentelemetry_root_dir"/otel_propagation
+caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$opentelemetry_root_dir"/otel_propagation | head -n 1)"
 rm -rf "$opentelemetry_root_dir"
 echo "::endgroup::"
 

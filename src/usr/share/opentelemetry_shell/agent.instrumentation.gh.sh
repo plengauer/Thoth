@@ -26,6 +26,35 @@ _otel_workflow_has_input() {
   ' "$1"
 }
 
+_otel_gh_context_comment() {
+  local context=""
+  if \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext; then
+    local context="traceparent=$TRACEPARENT"
+    local tracestate="$(\printf '%s' "${TRACESTATE:-}" | \tr -d '[:space:]')"
+    if \[ -n "$tracestate" ] && ! _otel_string_contains "$tracestate" -- && ! _otel_string_contains "$tracestate" '>'; then local context="$context tracestate=$tracestate"; fi
+  fi
+  if \[ -n "${B3:-}" ] && _otel_propagator_enabled b3; then local context="${context:+$context }b3=$B3"; fi
+  if \[ -n "${BAGGAGE:-}" ] && _otel_propagator_enabled baggage; then
+    local baggage="$(\printf '%s' "$BAGGAGE" | \tr -d '[:space:]')"
+    if ! _otel_string_contains "$baggage" -- && ! _otel_string_contains "$baggage" '>'; then local context="${context:+$context }baggage=$baggage"; fi
+  fi
+  \[ -n "$context" ] || return 1
+  \printf '<!-- %s -->' "$context"
+}
+
+_otel_gh_body_with_context() {
+  local body="$(\sed -E 's/[[:space:]]*<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->//g')"
+  if \[ -n "$body" ]; then \printf '%s\n\n%s\n' "$body" "$1"; else \printf '%s\n' "$1"; fi
+}
+
+_otel_gh_field_with_context() {
+  case "$2 $1" in
+    '-F @-' | '--field @-') \cat | _otel_gh_body_with_context "$3" ;;
+    '-F @'* | '--field @'*) _otel_gh_body_with_context "$3" <"${1#@}" ;;
+    *) \printf '%s' "$1" | _otel_gh_body_with_context "$3" ;;
+  esac
+}
+
 _otel_propagate_gh() {
   case "$-" in
     *m*)
@@ -171,6 +200,94 @@ _otel_propagate_gh() {
       if \[ "$add_baggage" = true ]; then \set -- "$@" -f "${prefix}baggage${suffix}=$BAGGAGE"; fi
     fi
   fi
+  local body_file=""
+  local context_comment=""
+  local text_flag=""
+  local text_short=""
+  local file_flag=""
+  case "${2:-} ${3:-}" in
+    'issue create' | 'issue comment' | 'issue edit' | 'pr create' | 'pr comment' | 'pr edit' | 'pr review') local text_flag=--body text_short=-b file_flag=--body-file ;;
+    'issue close' | 'issue reopen' | 'pr close' | 'pr reopen') local text_flag=--comment text_short=-c ;;
+    'release create' | 'release edit') local text_flag=--notes text_short=-n file_flag=--notes-file ;;
+  esac
+  if \[ -n "$text_flag" ] && context_comment="$(_otel_gh_context_comment)"; then
+    local body_mode=""
+    local body_value=""
+    local previous=""
+    for arg in "$@"; do
+      case "$previous" in
+        "$text_flag" | "$text_short")
+          local body_mode=text body_value="$arg" previous=""
+          continue
+          ;;
+        "${file_flag:-"$text_flag"}" | -F)
+          if \[ -n "$file_flag" ]; then local body_mode=file body_value="$arg"; fi
+          local previous=""
+          continue
+          ;;
+      esac
+      case "$arg" in
+        --)
+          local body_mode=""
+          break
+          ;;
+        "$text_flag"=*) local body_mode=text body_value="${arg#*=}" ;;
+        "$text_short"?*) local body_mode=text body_value="${arg#"$text_short"}" ;;
+        "${file_flag:-"$text_flag"}"=*) if \[ -n "$file_flag" ]; then local body_mode=file body_value="${arg#*=}"; fi ;;
+        -F?*) if \[ -n "$file_flag" ]; then local body_mode=file body_value="${arg#-F}"; fi ;;
+      esac
+      local previous="$arg"
+    done
+    case "$body_mode" in
+      text) \set -- "$@" "$text_flag" "$(\printf '%s' "$body_value" | _otel_gh_body_with_context "$context_comment")" ;;
+      file)
+        local body_file="$(\mktemp)"
+        if \[ "$body_value" = - ]; then \cat; else \cat "$body_value"; fi | _otel_gh_body_with_context "$context_comment" >"$body_file" && \set -- "$@" "$file_flag" "$body_file"
+        ;;
+    esac
+  fi
+  if \[ "${2:-}" = api ]; then
+    local is_body_api=0
+    for arg in "$@"; do
+      case "${arg#/}" in
+        repos/*/issues | repos/*/issues/* | repos/*/pulls | repos/*/pulls/* | repos/*/releases | repos/*/releases/* | repos/*/commits/*/comments | repos/*/comments/*) local is_body_api=1 ;;
+      esac
+    done
+    if \[ "$is_body_api" = 1 ] && context_comment="$(_otel_gh_context_comment)"; then
+      local count="$#"
+      local previous=""
+      local input=""
+      while \[ "$count" -gt 0 ]; do
+        local arg="$1"
+        shift
+        local count="$((count - 1))"
+        case "$previous" in
+          -f | -F | --field | --raw-field)
+            case "$arg" in
+              body=*) \set -- "$@" --raw-field "body=$(_otel_gh_field_with_context "${arg#body=}" "$previous" "$context_comment")" ;;
+              *) \set -- "$@" "$previous" "$arg" ;;
+            esac
+            local previous=""
+            continue
+            ;;
+          --input) local input="$arg" ;;
+        esac
+        case "$arg" in
+          -f | -F | --field | --raw-field) ;;
+          -fbody=* | --raw-field=body=*) \set -- "$@" --raw-field "body=$(_otel_gh_field_with_context "${arg#*body=}" -f "$context_comment")" ;;
+          -Fbody=* | --field=body=*) \set -- "$@" --raw-field "body=$(_otel_gh_field_with_context "${arg#*body=}" -F "$context_comment")" ;;
+          --input=*) local input="${arg#--input=}" && \set -- "$@" "$arg" ;;
+          *) \set -- "$@" "$arg" ;;
+        esac
+        local previous="$arg"
+      done
+      if \[ -n "$previous" ] && { \[ "$previous" = -f ] || \[ "$previous" = -F ] || \[ "$previous" = --field ] || \[ "$previous" = --raw-field ]; }; then \set -- "$@" "$previous"; fi
+      if \[ -n "$input" ]; then
+        local body_file="$(\mktemp)"
+        if \[ "$input" = - ]; then \cat; else \cat "$input"; fi | \jq --arg context "$context_comment" 'if (type == "object") and ((.body | type) == "string") then .body |= (gsub("\\s*<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->"; "") | if . == "" then $context else . + "\n\n" + $context end) else . end' >"$body_file" && \set -- "$@" --input "$body_file"
+      fi
+    fi
+  fi
   local exit_code=0
   if \[ -n "$stdin_file" ]; then
     GH_DEBUG=api _otel_call "$@" 2>"$stderr_pipe" <"$stdin_file" || exit_code="$?"
@@ -180,6 +297,7 @@ _otel_propagate_gh() {
   \wait "$stderr_pid"
   \rm "$stderr_pipe"
   if \[ -n "$input_file" ]; then \rm -f "$input_file"; fi
+  if \[ -n "$body_file" ]; then \rm -f "$body_file"; fi
   if \[ "$job_control" = 1 ]; then \set -m; fi
   return "$exit_code"
 }
