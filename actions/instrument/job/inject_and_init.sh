@@ -468,9 +468,17 @@ opentelemetry_root_dir="$(mktemp -d)"
 # The caller context is only needed by the job that wins the race to upload the trace context of the workflow run.
 # All other jobs download it instead, so it is resolved inside the loop, possibly more than once, rather than upfront by every job.
 resolve_caller_context() {
-  unset caller_traceparent caller_tracestate caller_b3 caller_baggage
-  local body_path='' actions='' context_comment=''
+  unset caller_traceparent caller_tracestate caller_b3 caller_baggage caller_trace_id
+  local body_path='' actions='' context_comment='' triggering_run_dir=''
   case "$GITHUB_EVENT_NAME" in
+    workflow_run)
+      # the triggering run did not cause this run as a parent causes a child, so this run joins its trace as a separate root instead
+      triggering_run_dir="$(mktemp -d)"
+      if gh_artifact_download "$(jq -r '.workflow_run.id // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" "" opentelemetry_workflow_run_"$(jq -r '.workflow_run.run_attempt // 1' "$GITHUB_EVENT_PATH" 2>/dev/null || echo 1)" "$triggering_run_dir" 2>/dev/null; then
+        caller_trace_id="$(sed -n -e 's/^TRACEPARENT=[0-9a-f]*-\([0-9a-f]*\)-.*/\1/p' -e 's/^B3=\([0-9a-f]\{32\}\)-.*/\1/p' -e 's/^B3=\([0-9a-f]\{16\}\)-.*/0000000000000000\1/p' "$triggering_run_dir"/otel_propagation 2>/dev/null | head -n 1)"
+      fi
+      rm -rf "$triggering_run_dir"
+      ;;
     repository_dispatch | workflow_dispatch)
       caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
       caller_tracestate="$(jq -r '(.client_payload // .inputs).tracestate // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
@@ -497,6 +505,7 @@ resolve_caller_context() {
   [[ "${caller_tracestate:-}" =~ ^[\ -~]{1,512}$ ]] || unset caller_tracestate
   [[ "${caller_b3:-}" =~ ^([0-9a-f]{16}|[0-9a-f]{32})-[0-9a-f]{16}(-[01d](-[0-9a-f]{16})?)?$ ]] || unset caller_b3
   [[ "${caller_baggage:-}" =~ ^[\ -~]{1,8192}$ ]] || unset caller_baggage
+  [[ "${caller_trace_id:-}" =~ ^[0-9a-f]{32}$ ]] && [ "$caller_trace_id" != 00000000000000000000000000000000 ] || unset caller_trace_id
   _otel_propagator_enabled tracecontext || unset caller_traceparent caller_tracestate
   _otel_propagator_enabled b3 || unset caller_b3
   _otel_propagator_enabled baggage || unset caller_baggage
@@ -506,9 +515,16 @@ while [ "$count" -lt 60 ] && ! ( gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_
   if [ "$count" -gt 0 ]; then sleep $count; fi
   wait # only join within this loop, because we need to make sure everything is installed properly at this point, in most cases, it is unnecessary though and we can join later
   . otelapi.sh
-  otel_init
   resolve_caller_context
-  dummy_span_handle="$(TRACEPARENT="${caller_traceparent:-${TRACEPARENT:-}}" TRACESTATE="${caller_tracestate:-${TRACESTATE:-}}" B3="${caller_b3:-${B3:-}}" otel_span_start INTERNAL dummy)"
+  # a span without parent gets its trace id from the id generator, which is overridden to reuse the trace id of the triggering run (the span id stays random)
+  if [ -n "${caller_trace_id:-}" ]; then export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="00-$caller_trace_id-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')-01"; fi
+  otel_init
+  unset OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT
+  if [ -n "${caller_trace_id:-}" ]; then
+    dummy_span_handle="$(TRACEPARENT='' TRACESTATE='' B3='' otel_span_start INTERNAL dummy)"
+  else
+    dummy_span_handle="$(TRACEPARENT="${caller_traceparent:-${TRACEPARENT:-}}" TRACESTATE="${caller_tracestate:-${TRACESTATE:-}}" B3="${caller_b3:-${B3:-}}" otel_span_start INTERNAL dummy)"
+  fi
   otel_span_activate "$dummy_span_handle"
   {
     printenv | grep -E '^TRACEPARENT=|^TRACESTATE=|^B3=' || true
