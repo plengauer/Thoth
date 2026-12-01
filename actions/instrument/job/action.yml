@@ -51,7 +51,7 @@ inputs:
     default: '${{ job.workflow_file_path }}'
 outputs:
   cache_restored_fast:
-    description: 'Whether the dependency cache was restored via the fast path (direct Actions Cache REST API) instead of a cold install. "true" or "false".'
+    description: 'Whether the dependency cache was restored instead of a cold install. "true" or "false".'
 runs:
   using: 'node24'
   pre: 'inject_and_init.js'
