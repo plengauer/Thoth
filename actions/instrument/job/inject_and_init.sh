@@ -190,13 +190,16 @@ cache_restore_fast() {
   fi
   rm -f "$tmpfile"
 }
-cache_restore_toolkit() {
-  sudo_e -H node --input-type=module -e "try { const cache = await import('@actions/cache'); await cache.restoreCache(['/var/cache/apt/archives/*.deb', '/root/.cache/pip', '/root/.cache/uv', '/var/cache/opentelemetry_shell/wheels/*.whl'], '$cache_key'); } catch { console.log('::debug::Dependency cache restore was unavailable.'); }"
+# template: https://github.com/actions/toolkit/blob/main/packages/cache/src/cache.ts
+cache_save_fast() {
+  local key="$1" version="$(printf '%s' "${*:2}" | sha256sum | cut -d ' ' -f 1)" archive="$(mktemp)" url
+  printf '%s\n' "${@:2}" | while read -r pattern; do sudo bash -c 'compgen -G "$1"' _ "$pattern"; done | sudo xargs -d '\n' -r tar -C / -P --use-compress-program='zstd -T0 --long=30' -cf "$archive"
+  url="$(jq -cn --arg key "$key" --arg version "$version" '{ key: $key, version: $version }' | gh_results_call CacheService/CreateCacheEntry | jq -r 'select(.ok) | .signed_upload_url // .signedUploadUrl // empty')"
+  local status=1
+  [ -s "$archive" ] && [ -n "$url" ] && gh_results_upload "$url" "$archive" && jq -cn --arg key "$key" --arg version "$version" --arg size "$(stat -c %s "$archive")" '{ key: $key, version: $version, size_bytes: $size }' | gh_results_call CacheService/FinalizeCacheEntryUpload | jq -e '.ok' >/dev/null && status=0
+  rm -f "$archive"
+  return $status
 }
-cache_save_toolkit() {
-  sudo_e -H node --input-type=module -e "try { const cache = await import('@actions/cache'); await cache.saveCache(['/var/cache/apt/archives/*.deb', '/root/.cache/pip', '/root/.cache/uv', '/var/cache/opentelemetry_shell/wheels/*.whl'], '$cache_key'); } catch { console.log('::debug::Dependency cache save was unavailable.'); }"
-}
-run npm --no-audit ci
 if [ "$INPUT_CACHE" = "true" ]; then
   echo "::debug::Resolving cache ..."
   export INSTRUMENTATION_CACHE_KEY="${GITHUB_ACTION_REPOSITORY} ${action_tag_name} instrumentation $GITHUB_WORKFLOW $GITHUB_JOB"
@@ -206,7 +209,7 @@ if [ "$INPUT_CACHE" = "true" ]; then
   if cache_restore_fast "$cache_key"; then
     echo "cache_restored_fast=true" >> "$GITHUB_OUTPUT"
   else
-    echo "cache_restored_fast=false" >> "$GITHUB_OUTPUT"; wait; cache_restore_toolkit || echo "::debug::Dependency cache restore was unavailable."
+    echo "cache_restored_fast=false" >> "$GITHUB_OUTPUT"
   fi
   [ "$(find /var/cache/apt/archives/ -name '*.deb' | wc -l)" -gt 0 ] || write_back_cache=TRUE
   # hand the restored wheelhouse to the debian postinst so its pip installs can resolve fully offline (it falls back to the network on its own if the wheelhouse is incomplete)
@@ -258,7 +261,7 @@ if ! type otelcol-contrib; then
   fi
 fi
 if [ "${write_back_cache:-FALSE}" = TRUE ] && [ -n "${cache_key:-}" ]; then
-  run cache_save_toolkit || echo "::debug::Dependency cache save was unavailable."
+  run cache_save_fast "$cache_key" '/var/cache/apt/archives/*.deb' /root/.cache/pip /root/.cache/uv '/var/cache/opentelemetry_shell/wheels/*.whl' || echo "::debug::Dependency cache save was unavailable."
 fi
 echo "::endgroup::"
 
@@ -525,7 +528,7 @@ root4job_end() {
   exec 1>/tmp/opentelemetry_shell.github.debug.log
   exec 2>/tmp/opentelemetry_shell.github.debug.log
   rm /tmp/opentelemetry_shell.github.observe_rate_limits
-  [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || sudo_e -H node --input-type=module -e "try { const cache = await import('@actions/cache'); await cache.saveCache(['/tmp/*.aliases'], '$INSTRUMENTATION_CACHE_KEY'); } catch {}" &>/dev/null &
+  [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || cache_save_fast "$INSTRUMENTATION_CACHE_KEY" '/tmp/*.aliases' &>/dev/null &
 
   if [ -f /tmp/opentelemetry_shell.github.error ]; then local conclusion=failure; else local conclusion=success; fi
   otel_span_attribute_typed "$span_handle" string github.actions.conclusion="$conclusion"

@@ -93,22 +93,32 @@ gh_artifact_download() {
 }
 export -f gh_artifact_download
 
+# template: https://github.com/actions/toolkit/blob/main/packages/artifact/src/internal/upload/upload-artifact.ts
+gh_results_call() {
+  curl -s --fail -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" -H 'Content-Type: application/json' -d @- "${ACTIONS_RESULTS_URL%/}"/twirp/github.actions.results.api.v1."$1"
+}
+export -f gh_results_call
+
+gh_results_backend_ids() {
+  printf '%s' "$ACTIONS_RUNTIME_TOKEN" | jq -rR 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson | .scp | split(" ")[] | select(startswith("Actions.Results:")) | ltrimstr("Actions.Results:")' | head -n 1
+}
+export -f gh_results_backend_ids
+
+gh_results_upload() {
+  curl -s --fail --retry 16 -X PUT -H 'x-ms-blob-type: BlockBlob' "${@:3}" --upload-file "$2" "$1"
+}
+export -f gh_results_upload
+
 gh_artifact_upload() {
-  GITHUB_TOKEN="$INPUT_GITHUB_TOKEN" node --input-type=module -e '
-    import path from "node:path";
-    import { DefaultArtifactClient } from "@actions/artifact";
-    new DefaultArtifactClient().uploadArtifact("'"$3"'", [ '"$(echo "${@:4}" | tr ' ' '\n' | sed -E 's/^(.*)$/"\1"/g' | tr '\n' ',')"' ], path.dirname("'"$4"'"));
-  '
+  local ids="$(gh_results_backend_ids)" archive="$(mktemp -u).zip" url
+  (cd "$(dirname "$4")" && printf '%s\n' "${@:4}" | xargs -d '\n' -n 1 basename | xargs -d '\n' python3 -m zipfile -c "$archive") || return 1
+  url="$(jq -cn --arg ids "$ids" --arg name "$3" '($ids | split(":")) as [$run, $job] | { workflow_run_backend_id: $run, workflow_job_run_backend_id: $job, name: $name, mime_type: "application/zip", version: 7 }' | gh_results_call ArtifactService/CreateArtifact | jq -r '.signed_upload_url // .signedUploadUrl // empty')"
+  local status=1
+  [ -n "$url" ] && gh_results_upload "$url" "$archive" -H 'Content-Type: application/zip' && jq -cn --arg ids "$ids" --arg name "$3" --arg size "$(stat -c %s "$archive")" --arg hash "sha256:$(sha256sum "$archive" | cut -d ' ' -f 1)" '($ids | split(":")) as [$run, $job] | { workflow_run_backend_id: $run, workflow_job_run_backend_id: $job, name: $name, size: $size, hash: $hash }' | gh_results_call ArtifactService/FinalizeArtifact | jq -e '.ok' >/dev/null && status=0
+  rm -f "$archive"
+  return $status
 }
 export -f gh_artifact_upload
-
-gh_artifact_delete() {
-  GITHUB_TOKEN="$INPUT_GITHUB_TOKEN" node --input-type=module -e '
-    import { DefaultArtifactClient } from "@actions/artifact";
-    new DefaultArtifactClient().deleteArtifact("'"$3"'");
-  '
-}
-export -f gh_artifact_delete
 
 gh_repo_properties() {
   gh_curl /properties/values
