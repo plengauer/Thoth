@@ -194,9 +194,9 @@ cache_restore_fast() {
 cache_save_fast() {
   local key="$1" version="$(printf '%s' "${*:2}" | sha256sum | cut -d ' ' -f 1)" archive="$(mktemp)" url
   printf '%s\n' "${@:2}" | while read -r pattern; do sudo bash -c 'compgen -G "$1"' _ "$pattern"; done | sudo xargs -d '\n' -r tar -C / -P --use-compress-program='zstd -T0 --long=30' -cf "$archive"
-  url="$(jq -cn --arg key "$key" --arg version "$version" '{ key: $key, version: $version }' | gh_results_call CacheService/CreateCacheEntry | jq -r 'select(.ok) | .signed_upload_url // .signedUploadUrl // empty')"
+  url="$(jq -cn --arg key "$key" --arg version "$version" '{ key: $key, version: $version }' | _gh_results_call CacheService/CreateCacheEntry | jq -r 'select(.ok) | .signed_upload_url // .signedUploadUrl // empty')"
   local status=1
-  [ -s "$archive" ] && [ -n "$url" ] && gh_results_upload "$url" "$archive" && jq -cn --arg key "$key" --arg version "$version" --arg size "$(stat -c %s "$archive")" '{ key: $key, version: $version, size_bytes: $size }' | gh_results_call CacheService/FinalizeCacheEntryUpload | jq -e '.ok' >/dev/null && status=0
+  [ -s "$archive" ] && [ -n "$url" ] && _gh_results_upload "$url" "$archive" && jq -cn --arg key "$key" --arg version "$version" --arg size "$(stat -c %s "$archive")" '{ key: $key, version: $version, size_bytes: $size }' | _gh_results_call CacheService/FinalizeCacheEntryUpload | jq -e '.ok' >/dev/null && status=0
   rm -f "$archive"
   return $status
 }

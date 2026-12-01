@@ -94,27 +94,27 @@ gh_artifact_download() {
 export -f gh_artifact_download
 
 # template: https://github.com/actions/toolkit/blob/main/packages/artifact/src/internal/upload/upload-artifact.ts
-gh_results_call() {
+_gh_results_call() {
   curl -s --fail -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" -H 'Content-Type: application/json' -d @- "${ACTIONS_RESULTS_URL%/}"/twirp/github.actions.results.api.v1."$1"
 }
-export -f gh_results_call
+export -f _gh_results_call
 
-gh_results_backend_ids() {
+_gh_results_backend_ids() {
   printf '%s' "$ACTIONS_RUNTIME_TOKEN" | jq -rR 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson | .scp | split(" ")[] | select(startswith("Actions.Results:")) | ltrimstr("Actions.Results:")' | head -n 1
 }
-export -f gh_results_backend_ids
+export -f _gh_results_backend_ids
 
-gh_results_upload() {
+_gh_results_upload() {
   curl -s --fail --retry 16 -X PUT -H 'x-ms-blob-type: BlockBlob' "${@:3}" --upload-file "$2" "$1"
 }
-export -f gh_results_upload
+export -f _gh_results_upload
 
 gh_artifact_upload() {
-  local ids="$(gh_results_backend_ids)" archive="$(mktemp -u).zip" url
+  local ids="$(_gh_results_backend_ids)" archive="$(mktemp -u).zip" url
   (cd "$(dirname "$4")" && printf '%s\n' "${@:4}" | xargs -d '\n' -n 1 basename | xargs -d '\n' python3 -m zipfile -c "$archive") || return 1
-  url="$(jq -cn --arg ids "$ids" --arg name "$3" '($ids | split(":")) as [$run, $job] | { workflow_run_backend_id: $run, workflow_job_run_backend_id: $job, name: $name, mime_type: "application/zip", version: 7 }' | gh_results_call ArtifactService/CreateArtifact | jq -r '.signed_upload_url // .signedUploadUrl // empty')"
+  url="$(jq -cn --arg ids "$ids" --arg name "$3" '($ids | split(":")) as [$run, $job] | { workflow_run_backend_id: $run, workflow_job_run_backend_id: $job, name: $name, mime_type: "application/zip", version: 7 }' | _gh_results_call ArtifactService/CreateArtifact | jq -r '.signed_upload_url // .signedUploadUrl // empty')"
   local status=1
-  [ -n "$url" ] && gh_results_upload "$url" "$archive" -H 'Content-Type: application/zip' && jq -cn --arg ids "$ids" --arg name "$3" --arg size "$(stat -c %s "$archive")" --arg hash "sha256:$(sha256sum "$archive" | cut -d ' ' -f 1)" '($ids | split(":")) as [$run, $job] | { workflow_run_backend_id: $run, workflow_job_run_backend_id: $job, name: $name, size: $size, hash: $hash }' | gh_results_call ArtifactService/FinalizeArtifact | jq -e '.ok' >/dev/null && status=0
+  [ -n "$url" ] && _gh_results_upload "$url" "$archive" -H 'Content-Type: application/zip' && jq -cn --arg ids "$ids" --arg name "$3" --arg size "$(stat -c %s "$archive")" --arg hash "sha256:$(sha256sum "$archive" | cut -d ' ' -f 1)" '($ids | split(":")) as [$run, $job] | { workflow_run_backend_id: $run, workflow_job_run_backend_id: $job, name: $name, size: $size, hash: $hash }' | _gh_results_call ArtifactService/FinalizeArtifact | jq -e '.ok' >/dev/null && status=0
   rm -f "$archive"
   return $status
 }
