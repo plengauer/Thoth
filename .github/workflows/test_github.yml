@@ -17,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -37,6 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -61,6 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -98,6 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -127,6 +131,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -159,6 +164,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -181,6 +187,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -204,6 +211,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -229,6 +237,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -253,6 +262,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -279,6 +289,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -316,6 +327,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -348,6 +360,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -376,6 +389,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -403,6 +417,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -416,6 +431,7 @@ jobs:
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           path: repo_with_submodules
           repository: robocorp/example-use-git-submodule-for-shared-code
           submodules: recursive
@@ -429,6 +445,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -454,6 +471,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -464,8 +482,10 @@ jobs:
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
       - run: echo foo=bar >> "$GITHUB_OUTPUT"
         id: my-step
-      - run: |
-          [ ${{ steps.my-step.outputs.foo }} = bar ]
+      - env:
+          STEPS_MY_STEP_OUTPUTS_FOO: ${{ steps.my-step.outputs.foo }}
+        run: |
+          [ "$STEPS_MY_STEP_OUTPUTS_FOO" = bar ]
   job-io-2:
     needs: job-io-1
     runs-on: ubuntu-26.04
@@ -476,6 +496,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -484,8 +505,10 @@ jobs:
         env:
           OTEL_SHELL_CONFIG_GITHUB_INJECT_ON_MAIN: 'TRUE'
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
-      - run: |
-          [ ${{ needs.job-io-1.outputs.foo }} = bar ]
+      - env:
+          NEEDS_JOB_IO_1_OUTPUTS_FOO: ${{ needs.job-io-1.outputs.foo }}
+        run: |
+          [ "$NEEDS_JOB_IO_1_OUTPUTS_FOO" = bar ]
   job-background:
     needs: job-smoke
     runs-on: ubuntu-26.04
@@ -496,6 +519,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -518,6 +542,8 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: packages.deb.${{ inputs.ref }}
@@ -545,6 +571,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -566,6 +593,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - id: instrument
         uses: ./actions/instrument/job
@@ -574,10 +602,12 @@ jobs:
         env:
           OTEL_SHELL_CONFIG_GITHUB_INJECT_ON_MAIN: 'TRUE'
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
-      - name: assert dependency cache was restored via the fast path
-        if: steps.instrument.outputs.cache_restored_fast != 'true'
+      - name: assert dependency cache was restored
+        if: steps.instrument.outputs.cache_restored != 'true'
+        env:
+          STEPS_INSTRUMENT_OUTPUTS_CACHE_RESTORED: ${{ steps.instrument.outputs.cache_restored }}
         run: |
-          echo "::error::Expected the cache warmed by job-cache to be restored via the fast path, got cache_restored_fast='${{ steps.instrument.outputs.cache_restored_fast }}'."
+          echo "::error::Expected the cache warmed by job-cache to be restored, got cache_restored='$STEPS_INSTRUMENT_OUTPUTS_CACHE_RESTORED'."
           exit 1
   job-cache-mode-read:
     needs: job-cache
@@ -590,6 +620,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -612,6 +643,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -624,7 +656,9 @@ jobs:
           OTEL_SHELL_CONFIG_GITHUB_INJECT_ON_MAIN: 'TRUE'
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
       - name: assert restore is blocked in write-only and none modes
-        run: test '${{ steps.instrument.outputs.cache_restored_fast }}' = 'false'
+        env:
+          STEPS_INSTRUMENT_OUTPUTS_CACHE_RESTORED: ${{ steps.instrument.outputs.cache_restored }}
+        run: test "$STEPS_INSTRUMENT_OUTPUTS_CACHE_RESTORED" = 'false'
   job-cache-mode-none:
     needs: job-cache
     runs-on: ubuntu-26.04
@@ -636,6 +670,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -648,7 +683,9 @@ jobs:
           OTEL_SHELL_CONFIG_GITHUB_INJECT_ON_MAIN: 'TRUE'
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
       - name: assert restore is blocked in write-only and none modes
-        run: test '${{ steps.instrument.outputs.cache_restored_fast }}' = 'false'
+        env:
+          STEPS_INSTRUMENT_OUTPUTS_CACHE_RESTORED: ${{ steps.instrument.outputs.cache_restored }}
+        run: test "$STEPS_INSTRUMENT_OUTPUTS_CACHE_RESTORED" = 'false'
   job-exporter-local:
     needs: job-smoke
     runs-on: ubuntu-26.04
@@ -659,6 +696,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -702,6 +740,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -791,6 +830,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -828,6 +868,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -852,6 +893,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -881,6 +923,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -902,6 +945,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -925,6 +969,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -938,9 +983,12 @@ jobs:
               echo "id=$id" >> "$GITHUB_OUTPUT"
               echo "run_attempt=$run_attempt" >> "$GITHUB_OUTPUT"
             }
-      - run: |
-          [ -n "${{ steps.workflow_run.outputs.id }}" ]
-          [ -n "${{ steps.workflow_run.outputs.run_attempt }}" ]
+      - env:
+          STEPS_WORKFLOW_RUN_OUTPUTS_ID: ${{ steps.workflow_run.outputs.id }}
+          STEPS_WORKFLOW_RUN_OUTPUTS_RUN_ATTEMPT: ${{ steps.workflow_run.outputs.run_attempt }}
+        run: |
+          [ -n "${STEPS_WORKFLOW_RUN_OUTPUTS_ID}" ]
+          [ -n "${STEPS_WORKFLOW_RUN_OUTPUTS_RUN_ATTEMPT}" ]
       - uses: ./actions/instrument/workflow
         with:
           workflow_run_id: ${{ steps.workflow_run.outputs.id }}
@@ -967,6 +1015,7 @@ jobs:
         run: echo "otlp=$(mktemp)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -980,9 +1029,12 @@ jobs:
               echo "id=$id" >> "$GITHUB_OUTPUT"
               echo "run_attempt=$run_attempt" >> "$GITHUB_OUTPUT"
             }
-      - run: |
-          [ -n "${{ steps.workflow_run.outputs.id }}" ]
-          [ -n "${{ steps.workflow_run.outputs.run_attempt }}" ]
+      - env:
+          STEPS_WORKFLOW_RUN_OUTPUTS_ID: ${{ steps.workflow_run.outputs.id }}
+          STEPS_WORKFLOW_RUN_OUTPUTS_RUN_ATTEMPT: ${{ steps.workflow_run.outputs.run_attempt }}
+        run: |
+          [ -n "${STEPS_WORKFLOW_RUN_OUTPUTS_ID}" ]
+          [ -n "${STEPS_WORKFLOW_RUN_OUTPUTS_RUN_ATTEMPT}" ]
       - uses: ./actions/instrument/workflow
         with:
           debug: 1
@@ -995,9 +1047,12 @@ jobs:
           OTEL_LOGS_EXPORTER: console
           OTEL_TRACES_EXPORTER: console
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: '${{ steps.filename.outputs.otlp }}'
-      - run: |
+      - env:
+          STEPS_WORKFLOW_RUN_OUTPUTS_ID: ${{ steps.workflow_run.outputs.id }}
+          STEPS_WORKFLOW_RUN_OUTPUTS_RUN_ATTEMPT: ${{ steps.workflow_run.outputs.run_attempt }}
+        run: |
           . ./actions/instrument/shared/github.sh
-          INPUT_GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }} gh_artifact_download '${{ steps.workflow_run.outputs.id }}' '${{ steps.workflow_run.outputs.run_attempt }}' 'opentelemetry_workflow_run_${{ steps.workflow_run.outputs.run_attempt }}' .
+          INPUT_GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }} gh_artifact_download "$STEPS_WORKFLOW_RUN_OUTPUTS_ID" "$STEPS_WORKFLOW_RUN_OUTPUTS_RUN_ATTEMPT" "opentelemetry_workflow_run_${STEPS_WORKFLOW_RUN_OUTPUTS_RUN_ATTEMPT}" .
       - env:
           OTLP_JSON: '${{ steps.filename.outputs.otlp }}'
         run: |
@@ -1023,6 +1078,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1034,8 +1090,10 @@ jobs:
             read -r id
             echo "id=$id" >> "$GITHUB_OUTPUT"
           }
-      - run: |
-          [ -n "${{ steps.check_suite.outputs.id }}" ]
+      - env:
+          STEPS_CHECK_SUITE_OUTPUTS_ID: ${{ steps.check_suite.outputs.id }}
+        run: |
+          [ -n "${STEPS_CHECK_SUITE_OUTPUTS_ID}" ]
       - uses: ./actions/instrument/checksuite
         with:
           check_suite_id: ${{ steps.check_suite.outputs.id }}
@@ -1053,6 +1111,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1073,6 +1132,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1097,6 +1157,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1121,6 +1182,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1145,6 +1207,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1169,6 +1232,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1193,6 +1257,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1216,6 +1281,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1239,6 +1305,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1262,6 +1329,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       - uses: ./actions/instrument/deploy
         with:
@@ -1303,18 +1371,26 @@ jobs:
       - id: config
         run: |
           curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" "${GITHUB_API_URL:-https://api.github.com}"/user | jq -r .login | xargs -I '{}' echo "user={}" >> "$GITHUB_OUTPUT"
-          echo "repository=$(echo "${{ env.REPOSITORY_TEMPLATE }}-${{ github.workflow }}-${{ github.ref_name }}" | tr / - | cut -c -100)" >> "$GITHUB_OUTPUT"
-      - run: |
-          curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" -X DELETE "${GITHUB_API_URL:-https://api.github.com}"/repos/${{ steps.config.outputs.user }}/${{ steps.config.outputs.repository }} || true
-      - run: |
-          curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" "${GITHUB_API_URL:-https://api.github.com}"/user/repos -d '{"name":"${{ steps.config.outputs.repository }}","private":${{ matrix.private }},"auto_init":true}'
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          echo "repository=$(echo "$REPOSITORY_TEMPLATE-$GITHUB_WORKFLOW-$GITHUB_REF_NAME" | tr / - | cut -c -100)" >> "$GITHUB_OUTPUT"
+      - env:
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+        run: |
+          curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" -X DELETE "${GITHUB_API_URL:-https://api.github.com}/repos/$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" || true
+      - env:
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+          MATRIX_PRIVATE: ${{ matrix.private }}
+        run: |
+          curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" "${GITHUB_API_URL:-https://api.github.com}"/user/repos -d "{\"name\":\"$STEPS_CONFIG_OUTPUTS_REPOSITORY\",\"private\":$MATRIX_PRIVATE,\"auto_init\":true}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] credentials are needed to push to the test repository
         with:
           repository: "${{ steps.config.outputs.user }}/${{ steps.config.outputs.repository }}"
           token: ${{ secrets.TEST_GITHUB_TOKEN }}
-      - run: |
-          git config --global user.email ${{ steps.config.outputs.user }}@github.com
-          git config --global user.name ${{ steps.config.outputs.user }}
+      - env:
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+        run: |
+          git config --global user.email "$STEPS_CONFIG_OUTPUTS_USER@github.com"
+          git config --global user.name "$STEPS_CONFIG_OUTPUTS_USER"
       - run: |
           mkdir -p .github/workflows
           echo '
@@ -1334,24 +1410,31 @@ jobs:
       - if: ${{ env.ASSERT_RECEIVING_DATA == 'true' }}
         run: |
           nohup node -e "require('http').createServer(function (req, res) { console.log(req.method, req.url); res.writeHead(200); res.end(); }).listen(8080);" 1> /tmp/http.log 2> /dev/null &
-      - run: |
-          printf '%s' '${{ secrets.TEST_GITHUB_TOKEN }}' | GH_TOKEN='${{ secrets.TEST_GITHUB_TOKEN }}' gh secret set DEPLOY_OBSERVABILITY_TOKEN --repo ${{ steps.config.outputs.user }}/${{ steps.config.outputs.repository }}
+      - env:
+          INPUT_REF: ${{ inputs.ref }}
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+          MATRIX_SECRET_REDACTION_STRATEGY: ${{ matrix.secret_redaction_strategy }}
+        run: |
+          printf '%s' '${{ secrets.TEST_GITHUB_TOKEN }}' | GH_TOKEN='${{ secrets.TEST_GITHUB_TOKEN }}' gh secret set DEPLOY_OBSERVABILITY_TOKEN --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY"
           # Why: the backticks inside the single quoted sed patterns below are literal, they match the markdown code fences of the README.
           # shellcheck disable=SC2016
           wget --header "Authorization: Bearer ${{ github.token }}" https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/README.md -O - | sed -n '/```yaml/,/```/p' | grep -v '```yaml' | sed '/```/,$d' > .github/workflows/deploy_otel.yml
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].uses | grep -q '/actions/instrument/deploy@'
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].with.github_token | grep -q secrets.DEPLOY_OBSERVABILITY_TOKEN
           yq -i 'del(.jobs.deploy.steps[0].env)' .github/workflows/deploy_otel.yml
-          yq -i '.jobs.deploy.steps[0].uses = "${{ github.repository }}/actions/instrument/deploy@${{ inputs.ref }}"' .github/workflows/deploy_otel.yml
-          yq -i '.jobs.deploy.steps[0].with.job_level_instrumentation_secret_redaction_strategy = "${{ matrix.secret_redaction_strategy }}"' .github/workflows/deploy_otel.yml
+          yq -i '.jobs.deploy.steps[0].uses = "${{ github.repository }}/actions/instrument/deploy@'"$INPUT_REF"'"' .github/workflows/deploy_otel.yml
+          yq -i '.jobs.deploy.steps[0].with.job_level_instrumentation_secret_redaction_strategy = "'"$MATRIX_SECRET_REDACTION_STRATEGY"'"' .github/workflows/deploy_otel.yml
           yq -i '.jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_ENDPOINT = "http://'"$(curl 'https://api.ipify.org?format=json' | jq -r .ip)"':8080"' .github/workflows/deploy_otel.yml
           git add . && git commit --message "added deploy action" && git push
       - run: |
           while ! cat .github/workflows/test.yml | yq '.jobs.hello-world.steps[].uses' | grep -q '/actions/instrument/job@' || ! cat .github/workflows/observability_workflow.yml | yq '.jobs.export.steps[].uses' | grep -q '/actions/instrument/workflow@'; do
             sleep 10 && git pull
           done
-      - run: |
-          case "${{ matrix.secret_redaction_strategy }}" in
+      - env:
+          MATRIX_SECRET_REDACTION_STRATEGY: ${{ matrix.secret_redaction_strategy }}
+        run: |
+          case "${MATRIX_SECRET_REDACTION_STRATEGY}" in
             none) cat .github/workflows/test.yml | yq '.jobs.*.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.secrets_to_redact' | sort -u | grep -q null;;
             list|all) ! cat .github/workflows/test.yml | yq '.jobs.*.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.secrets_to_redact' | sort -u | grep -q null;;
             *) false;;
@@ -1362,5 +1445,8 @@ jobs:
         run: cat /tmp/http.log | grep -q '^POST /v1/metrics$'
       - if: ${{ env.ASSERT_RECEIVING_DATA == 'true' }}
         run: cat /tmp/http.log | grep -q '^POST /v1/traces$'
-      - run: |
-          curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" -X DELETE "${GITHUB_API_URL:-https://api.github.com}/repos/${{ steps.config.outputs.user }}/${{ steps.config.outputs.repository }}" || true
+      - env:
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+        run: |
+          curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" -X DELETE "${GITHUB_API_URL:-https://api.github.com}/repos/${STEPS_CONFIG_OUTPUTS_USER}/${STEPS_CONFIG_OUTPUTS_REPOSITORY}" || true

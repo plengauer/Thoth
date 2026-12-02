@@ -73,7 +73,6 @@ jobs:
         with:
           fetch-depth: 0
       - uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
-        continue-on-error: true
         env:
           MEGALINTER_CONFIG: .github/mega-linter.yml
           GITHUB_TOKEN: ${{ github.token }}
@@ -87,7 +86,7 @@ jobs:
           name: megalinter-reports
           path: megalinter-reports/
           if-no-files-found: ignore
-      - if: github.ref_name == 'main' && hashFiles('megalinter-reports/megalinter-report.sarif') != ''
+      - if: always() && github.ref_name == 'main' && hashFiles('megalinter-reports/megalinter-report.sarif') != ''
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: megalinter-reports/megalinter-report.sarif
