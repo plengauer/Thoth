@@ -176,9 +176,9 @@ refs/tags/$refspec"
       \[ -n "$source" ] || continue
       local revisions="$revisions
 $source"
-    done <<EOF
+    done <<_otel_git_end_of_input
 $refspecs
-EOF
+_otel_git_end_of_input
   fi
   while IFS= \read -r revision; do
     \[ -n "$revision" ] || continue
@@ -187,9 +187,9 @@ EOF
       '' | *[!0-9a-f]*) continue ;;
     esac
     _otel_git_cache_context "$sha" "$context" || true
-  done <<EOF
+  done <<_otel_git_end_of_input
 $revisions
-EOF
+_otel_git_end_of_input
   return 0
 }
 
