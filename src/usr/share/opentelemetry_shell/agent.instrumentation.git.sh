@@ -51,6 +51,130 @@ _otel_inject_git_arguments() {
   done
 }
 
+# registers the trace context for every commit a push is about to send, so that the workflows triggered by the push can join the trace.
+# the job-level github instrumentation provides a spool directory and uploads every file in it to the actions cache, keyed by commit sha.
+_otel_git_push_register() {
+  \[ "${GITHUB_ACTIONS:-}" = true ] || return 0
+  local spool_dir="${OTEL_SHELL_GITHUB_PUSH_PROPAGATION_DIR:-}"
+  \[ -n "$spool_dir" ] && \[ -d "$spool_dir" ] && \[ -w "$spool_dir" ] || return 0
+  local context=""
+  if \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext; then
+    local context="TRACEPARENT=$TRACEPARENT"
+    if \[ -n "${TRACESTATE:-}" ]; then local context="$context
+TRACESTATE=$(\printf '%s' "$TRACESTATE" | \tr -d '\r\n')"; fi
+  fi
+  if \[ -n "${B3:-}" ] && _otel_propagator_enabled b3; then local context="${context:+$context
+}B3=$B3"; fi
+  if \[ -n "${BAGGAGE:-}" ] && _otel_propagator_enabled baggage; then local context="${context:+$context
+}BAGGAGE=$(\printf '%s' "$BAGGAGE" | \tr -d '\r\n')"; fi
+  \[ -n "$context" ] || return 0
+  local executable="$1"
+  shift
+  local directory=""
+  local git_dir=""
+  while \[ "$#" -gt 0 ]; do
+    case "$1" in
+      -C)
+        case "${2:-}" in
+          /*) local directory="$2" ;;
+          *) local directory="${directory:+$directory/}${2:-}" ;;
+        esac
+        \[ "$#" -ge 2 ] || return 0
+        shift 2
+        ;;
+      -c | --work-tree | --namespace | --config-env)
+        \[ "$#" -ge 2 ] || return 0
+        shift 2
+        ;;
+      --git-dir=*)
+        local git_dir="${1#--git-dir=}"
+        shift
+        ;;
+      --git-dir)
+        \[ "$#" -ge 2 ] || return 0
+        local git_dir="$2"
+        shift 2
+        ;;
+      -*) shift ;;
+      *) break ;;
+    esac
+  done
+  \[ "${1:-}" = push ] || return 0
+  shift
+  local all=0
+  local repository_seen=0
+  local refspecs=""
+  local is_tag=0
+  while \[ "$#" -gt 0 ]; do
+    case "$1" in
+      --)
+        shift
+        break
+        ;;
+      -n | --dry-run | -d | --delete | --mirror | --prune) return 0 ;;
+      --all | --branches) local all=1 ;;
+      -o | --push-option | --receive-pack | --exec | --repo)
+        \[ "$#" -ge 2 ] || return 0
+        shift
+        ;;
+      -*) ;;
+      *)
+        if \[ "$repository_seen" = 0 ]; then local repository_seen=1; else local refspecs="$refspecs
+$1"; fi
+        ;;
+    esac
+    shift
+  done
+  while \[ "$#" -gt 0 ]; do
+    if \[ "$repository_seen" = 0 ]; then local repository_seen=1; else local refspecs="$refspecs
+$1"; fi
+    shift
+  done
+  if \[ "$all" = 1 ]; then
+    local revisions="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} for-each-ref --format='%(objectname)' refs/heads 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+  elif \[ -z "$refspecs" ]; then
+    local revisions=HEAD
+  else
+    local revisions=""
+    while IFS= \read -r refspec; do
+      if \[ "$is_tag" = 1 ]; then
+        local is_tag=0
+        local revisions="$revisions
+refs/tags/$refspec"
+        continue
+      fi
+      case "$refspec" in
+        '') continue ;;
+        tag)
+          local is_tag=1
+          continue
+          ;;
+        :* | +:* | *'*'*) continue ;; # deletions and patterns
+      esac
+      local source="${refspec#+}"
+      local source="${source%%:*}"
+      \[ -n "$source" ] || continue
+      local revisions="$revisions
+$source"
+    done <<EOF
+$refspecs
+EOF
+  fi
+  while IFS= \read -r revision; do
+    \[ -n "$revision" ] || continue
+    local sha="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} rev-parse --verify --quiet "$revision^{commit}" 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+    case "$sha" in
+      '' | *[!0-9a-f]*) continue ;;
+    esac
+    if \printf '%s\n' "$context" >"$spool_dir/.$sha.$$" 2>/dev/null; then
+      \mv -f "$spool_dir/.$sha.$$" "$spool_dir/$sha" 2>/dev/null || \rm -f "$spool_dir/.$sha.$$" 2>/dev/null || true
+    fi
+  done <<EOF
+$revisions
+EOF
+  return 0
+}
+
 _otel_inject_git() {
   case "$-" in
     *m*)
@@ -76,6 +200,7 @@ _otel_inject_git() {
     *:ssh | *:'ssh '*) local ssh_assignment="GIT_SSH_COMMAND=$(_otel_escape_arg "otel4sh ${ssh_command:-ssh}")" ;;
     *) local ssh_assignment="" ;;
   esac
+  _otel_git_push_register "$@" || true
   local exit_code=0
   # shellcheck disable=SC2086 # the variable is either empty or one already escaped assignment word, it must expand to nothing or to exactly that word inside the eval
   \eval OTEL_SHELL_COMMANDLINE_OVERRIDE="$(_otel_escape_arg "$cmdline")" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE=0 OTEL_SHELL_AUTO_INJECTED=TRUE $ssh_assignment _otel_call "$(_otel_inject_git_arguments "$@")" || exit_code="$?"
