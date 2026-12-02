@@ -439,8 +439,9 @@ echo "::endgroup::"
 
 echo "::group::Resolve Trace Context"
 # pushes carry no payload that could hold a trace context, so the git instrumentation saves it per pushed commit in the actions cache instead.
-# the entry restores to a fixed path per commit, see the git instrumentation.
+# the entry restores to a fixed path per commit, see the git instrumentation, which saves it with the same cache functions as here.
 push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
+export OTEL_SHELL_GITHUB_FUNCTIONS="$(readlink -f ../shared/github.sh)"
 opentelemetry_root_dir="$(mktemp -d)"
 # The caller context is only needed by the job that wins the race to upload the trace context of the workflow run.
 # All other jobs download it instead, so it is resolved inside the loop, possibly more than once, rather than upfront by every job.

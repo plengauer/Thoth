@@ -2,7 +2,9 @@
 set -e
 . ./assert.sh
 
-if ! type git 1>/dev/null 2>/dev/null || ! type python3 1>/dev/null 2>/dev/null || ! type curl 1>/dev/null 2>/dev/null || ! type jq 1>/dev/null 2>/dev/null; then exit 0; fi
+for command in git python3 curl jq bash sudo zstd; do if ! type "$command" 1>/dev/null 2>/dev/null; then exit 0; fi; done
+functions="$(pwd)/../actions/instrument/shared/github.sh"
+if ! [ -r "$functions" ] || ! sudo -n true 2>/dev/null; then exit 0; fi
 
 dir="$(\mktemp -d)"
 \git init -q --bare "$dir/remote.git"
@@ -61,10 +63,11 @@ while ! [ -s "$dir/port" ]; do \sleep 0.1; done
 \touch "$dir/keys"
 
 unset ACTIONS_RUNTIME_TOKEN ACTIONS_RESULTS_URL GITHUB_ACTIONS
+export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
 
 registered_context() {
-  if \type zstd 1>/dev/null 2>/dev/null; then \zstd -q -d -c "$dir/blobs/opentelemetry_propagation_$1"; else \gzip -d -c "$dir/blobs/opentelemetry_propagation_$1"; fi | \tar -xOf - tmp/opentelemetry_shell.github.push_propagation/"$1"
+  \zstd -q -d --long=30 -c "$dir/blobs/opentelemetry_propagation_$1" | \tar -P -xOf - /tmp/opentelemetry_shell.github.push_propagation/"$1"
 }
 
 assert_registered() {
@@ -72,9 +75,10 @@ assert_registered() {
   assert_equals "TRACEPARENT=00-$(\echo "$span" | jq -r '.context.trace_id' | cut -d x -f 2)-$(\echo "$span" | jq -r '.context.span_id' | cut -d x -f 2)" "$(registered_context "$2" | cut -d - -f 1-3)"
 }
 
-# outside of github actions, or without the runtime token, nothing is registered
+# outside of github actions, without the runtime token, or without the cache functions of the job-level instrumentation, nothing is registered
 ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/a
 GITHUB_ACTIONS=true ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/b
+GITHUB_ACTIONS=true ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL="$results_url" OTEL_SHELL_GITHUB_FUNCTIONS="$dir/missing.sh" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/b2
 assert_equals "" "$(\cat "$dir/keys")"
 
 export GITHUB_ACTIONS=true
