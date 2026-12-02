@@ -447,7 +447,7 @@ opentelemetry_root_dir="$(mktemp -d)"
 # All other jobs download it instead, so it is resolved inside the loop, possibly more than once, rather than upfront by every job.
 resolve_caller_context() {
   unset caller_traceparent caller_tracestate caller_b3 caller_baggage caller_trace_id
-  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit_file=''
+  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit='' pushed_commit_file=''
   case "$GITHUB_EVENT_NAME" in
     workflow_run)
       # the triggering run did not cause this run as a parent causes a child, so this run joins its trace as a separate root instead
@@ -459,17 +459,11 @@ resolve_caller_context() {
       ;;
     push)
       # an instrumented git push in github actions saves its context under the pushed commit, see the git instrumentation
-      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then
-        pushed_commit_file="$push_propagation_dir/$GITHUB_SHA"
-        sudo rm -f "$pushed_commit_file" 2>/dev/null || true
-        if cache_restore opentelemetry_propagation_"$GITHUB_SHA" 2>/dev/null && [ -r "$pushed_commit_file" ]; then
-          caller_traceparent="$(sed -n 's/^TRACEPARENT=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
-          caller_tracestate="$(sed -n 's/^TRACESTATE=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
-          caller_b3="$(sed -n 's/^B3=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
-          caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
-        fi
-        sudo rm -f "$pushed_commit_file" 2>/dev/null || true
-      fi
+      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then pushed_commit="$GITHUB_SHA"; fi
+      ;;
+    check_suite)
+      # actions only runs workflows when a check suite of another app completes, which ran for a pushed commit
+      pushed_commit="$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
       ;;
     repository_dispatch | workflow_dispatch)
       caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
@@ -479,11 +473,26 @@ resolve_caller_context() {
       ;;
     issues) body_path=.issue.body actions='opened edited' ;;
     issue_comment | pull_request_review_comment | commit_comment | discussion_comment) body_path=.comment.body actions='created edited' ;;
-    pull_request | pull_request_target) body_path=.pull_request.body actions='opened edited' ;;
+    pull_request | pull_request_target)
+      body_path=.pull_request.body actions='opened edited'
+      # a synchronize is caused by a push to the head branch, so its context is the one of the pushed head commit (GITHUB_SHA is the merge commit)
+      if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then pushed_commit="$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"; fi
+      ;;
     pull_request_review) body_path=.review.body actions='submitted edited' ;;
     release) body_path=.release.body actions='published created released prereleased edited' ;;
     discussion) body_path=.discussion.body actions='created edited' ;;
   esac
+  if [[ "$pushed_commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+    pushed_commit_file="$push_propagation_dir/$pushed_commit"
+    sudo rm -f "$pushed_commit_file" 2>/dev/null || true
+    if cache_restore opentelemetry_propagation_"$pushed_commit" 2>/dev/null && [ -r "$pushed_commit_file" ]; then
+      caller_traceparent="$(sed -n 's/^TRACEPARENT=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+      caller_tracestate="$(sed -n 's/^TRACESTATE=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+      caller_b3="$(sed -n 's/^B3=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+      caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+    fi
+    sudo rm -f "$pushed_commit_file" 2>/dev/null || true
+  fi
   if [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
     # context comments are only ever appended, so the last one in the body is the most recent one, see the gh and node.js instrumentations
     # this is the last comment rather than the last line, because generated release notes are put after a given body, so there it comes first
