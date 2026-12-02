@@ -193,8 +193,14 @@ cache_restore_fast() {
 cache_restore_toolkit() {
   sudo_e -H node --input-type=module -e "try { const cache = await import('@actions/cache'); await cache.restoreCache(['/var/cache/apt/archives/*.deb', '/root/.cache/pip', '/root/.cache/uv', '/var/cache/opentelemetry_shell/wheels/*.whl'], '$cache_key'); } catch { console.log('::debug::Dependency cache restore was unavailable.'); }"
 }
+cache_save_paths() { # key path...
+  local key="$1"
+  shift
+  sudo_e -H node --input-type=module -e "try { const cache = await import('@actions/cache'); await cache.saveCache($(printf '%s\n' "$@" | jq -R . | jq -sc .), $(printf '%s' "$key" | jq -Rs .)); } catch { console.log('::debug::Cache save was unavailable.'); }"
+}
+export -f cache_save_paths
 cache_save_toolkit() {
-  sudo_e -H node --input-type=module -e "try { const cache = await import('@actions/cache'); await cache.saveCache(['/var/cache/apt/archives/*.deb', '/root/.cache/pip', '/root/.cache/uv', '/var/cache/opentelemetry_shell/wheels/*.whl'], '$cache_key'); } catch { console.log('::debug::Dependency cache save was unavailable.'); }"
+  cache_save_paths "$cache_key" '/var/cache/apt/archives/*.deb' '/root/.cache/pip' '/root/.cache/uv' '/var/cache/opentelemetry_shell/wheels/*.whl'
 }
 run npm --no-audit ci
 if [ "$INPUT_CACHE" = "true" ]; then
@@ -466,35 +472,19 @@ echo "::endgroup::"
 echo "::group::Resolve Trace Context"
 # pushes carry no payload that could hold a trace context, so the git instrumentation registers it per pushed commit in the actions cache instead.
 # steps cannot write to the cache (only actions get a runtime token), so they drop the context into a spool directory, and the job-level root process uploads it.
-# the version is part of what the cache matches on, it only has to be the same for writing and reading.
-export propagation_cache_version="$(printf '%s' 'opentelemetry_shell propagation 1' | sha256sum | cut -d ' ' -f 1)"
-cache_propagation_twirp() {
-  curl -sf --max-time 30 -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" -H "Content-Type: application/json" -d "$2" "${ACTIONS_RESULTS_URL%/}/twirp/github.actions.results.api.v1.CacheService/$1"
-}
-export -f cache_propagation_twirp
-cache_propagation_save() {
-  [ -n "${ACTIONS_RESULTS_URL:-}" ] && [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] || return 1
-  local url
-  url="$(cache_propagation_twirp CreateCacheEntry "$(jq -cn --arg k "$1" --arg v "$propagation_cache_version" '{key: $k, version: $v}')" | jq -r 'select(.ok == true) | .signed_upload_url // .signedUploadUrl // empty')" || return 1
-  [ -n "$url" ] || return 1 # also if the entry exists already, cache entries are immutable
-  curl -sf --max-time 30 -X PUT -H 'x-ms-blob-type: BlockBlob' --data-binary @"$2" "$url" >/dev/null || return 1
-  cache_propagation_twirp FinalizeCacheEntryUpload "$(jq -cn --arg k "$1" --arg v "$propagation_cache_version" --argjson s "$(($(wc -c <"$2")))" '{key: $k, version: $v, size_bytes: $s}')" | jq -e '.ok == true' >/dev/null
-}
-export -f cache_propagation_save
-cache_propagation_restore() {
-  [ -n "${ACTIONS_RESULTS_URL:-}" ] && [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] || return 1
-  local url
-  url="$(cache_propagation_twirp GetCacheEntryDownloadURL "$(jq -cn --arg k "$1" --arg v "$propagation_cache_version" '{key: $k, restore_keys: [], version: $v}')" | jq -r --arg k "$1" 'select(.ok == true and (.matched_key // .matchedKey // $k) == $k) | .signed_download_url // .signedDownloadUrl // empty')" || return 1
-  [ -n "$url" ] || return 1
-  curl -sf --max-time 30 -o "$2" "$url"
-}
+# the cache restores files to the path they were saved from, so every context is staged at a fixed path per commit before it is saved.
+push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
+export push_propagation_dir
 upload_push_propagations() {
   [ -n "${OTEL_SHELL_GITHUB_PUSH_PROPAGATION_DIR:-}" ] && [ -d "$OTEL_SHELL_GITHUB_PUSH_PROPAGATION_DIR" ] || return 0
   local file sha
   for file in "$OTEL_SHELL_GITHUB_PUSH_PROPAGATION_DIR"/*; do
     [ -f "$file" ] || continue
     sha="${file##*/}"
-    if [[ "$sha" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then cache_propagation_save opentelemetry_propagation_"$sha" "$file" &>/dev/null || true; fi
+    if [[ "$sha" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] && mkdir -p "$push_propagation_dir" && cp "$file" "$push_propagation_dir/$sha"; then
+      cache_save_paths opentelemetry_propagation_"$sha" "$push_propagation_dir/$sha" &>/dev/null || true # fails if the entry exists already, cache entries are immutable
+      rm -f "$push_propagation_dir/$sha" 2>/dev/null || sudo -n rm -f "$push_propagation_dir/$sha" 2>/dev/null || true
+    fi
     rm -f "$file" 2>/dev/null || sudo -n rm -f "$file" 2>/dev/null || true
   done
 }
@@ -509,7 +499,7 @@ opentelemetry_root_dir="$(mktemp -d)"
 # All other jobs download it instead, so it is resolved inside the loop, possibly more than once, rather than upfront by every job.
 resolve_caller_context() {
   unset caller_traceparent caller_tracestate caller_b3 caller_baggage caller_trace_id
-  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit_dir=''
+  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit_file=''
   case "$GITHUB_EVENT_NAME" in
     workflow_run)
       # the triggering run did not cause this run as a parent causes a child, so this run joins its trace as a separate root instead
@@ -522,14 +512,15 @@ resolve_caller_context() {
     push)
       # a pushing job that is instrumented registers its context under the pushed commit, see the git instrumentation
       if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then
-        pushed_commit_dir="$(mktemp -d)"
-        if cache_propagation_restore opentelemetry_propagation_"$GITHUB_SHA" "$pushed_commit_dir"/otel_propagation 2>/dev/null; then
-          caller_traceparent="$(sed -n 's/^TRACEPARENT=//p' "$pushed_commit_dir"/otel_propagation 2>/dev/null | head -n 1)"
-          caller_tracestate="$(sed -n 's/^TRACESTATE=//p' "$pushed_commit_dir"/otel_propagation 2>/dev/null | head -n 1)"
-          caller_b3="$(sed -n 's/^B3=//p' "$pushed_commit_dir"/otel_propagation 2>/dev/null | head -n 1)"
-          caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$pushed_commit_dir"/otel_propagation 2>/dev/null | head -n 1)"
+        pushed_commit_file="$push_propagation_dir/$GITHUB_SHA"
+        sudo rm -f "$pushed_commit_file" 2>/dev/null || true
+        if cache_restore_fast opentelemetry_propagation_"$GITHUB_SHA" 2>/dev/null && [ -r "$pushed_commit_file" ]; then
+          caller_traceparent="$(sed -n 's/^TRACEPARENT=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+          caller_tracestate="$(sed -n 's/^TRACESTATE=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+          caller_b3="$(sed -n 's/^B3=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+          caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
         fi
-        rm -rf "$pushed_commit_dir"
+        sudo rm -f "$pushed_commit_file" 2>/dev/null || true
       fi
       ;;
     repository_dispatch | workflow_dispatch)
@@ -629,7 +620,7 @@ root4job_end() {
   exec 2>/tmp/opentelemetry_shell.github.debug.log
   rm /tmp/opentelemetry_shell.github.observe_rate_limits
   upload_push_propagations
-  [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || sudo_e -H node --input-type=module -e "try { const cache = await import('@actions/cache'); await cache.saveCache(['/tmp/*.aliases'], '$INSTRUMENTATION_CACHE_KEY'); } catch {}" &>/dev/null &
+  [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || cache_save_paths "$INSTRUMENTATION_CACHE_KEY" '/tmp/*.aliases' &>/dev/null &
 
   if [ -f /tmp/opentelemetry_shell.github.error ]; then local conclusion=failure; else local conclusion=success; fi
   otel_span_attribute_typed "$span_handle" string github.actions.conclusion="$conclusion"
