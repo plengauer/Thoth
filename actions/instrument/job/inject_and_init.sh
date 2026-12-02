@@ -45,7 +45,10 @@ fi
 if [ -n "${GITHUB_JOB_ID:-}" ]; then
   for deployment_id in $(gh_deployments "$GITHUB_SHA" 2>/dev/null | jq -r '.[].id' 2>/dev/null); do
     environment="$(gh_deployment_statuses "$deployment_id" 2>/dev/null | jq -r --arg job "$GITHUB_JOB_ID" '.[] | select((.log_url // "") | endswith("/job/" + $job)) | .environment' 2>/dev/null | head -n 1)"
-    if [ -n "$environment" ]; then GITHUB_JOB_ENVIRONMENT="$environment"; break; fi
+    if [ -n "$environment" ]; then
+      GITHUB_JOB_ENVIRONMENT="$environment"
+      break
+    fi
   done
 fi
 export GITHUB_JOB_ENVIRONMENT="${GITHUB_JOB_ENVIRONMENT:-}"
@@ -167,12 +170,17 @@ if [ "$INPUT_CACHE" = "true" ]; then
   echo "::debug::Resolving cache ..."
   export INSTRUMENTATION_CACHE_KEY="${GITHUB_ACTION_REPOSITORY} ${action_tag_name} instrumentation $GITHUB_WORKFLOW $GITHUB_JOB"
   cache_restore "$INSTRUMENTATION_CACHE_KEY" || true
-  cache_key="${GITHUB_ACTION_REPOSITORY} ${action_tag_name} dependencies $({ cat /etc/os-release; arch; python3 --version || true; printenv | grep -E '^OTEL_SHELL_CONFIG_INSTALL_' || true; } | md5sum | cut -d ' ' -f 1)"
+  cache_key="${GITHUB_ACTION_REPOSITORY} ${action_tag_name} dependencies $({
+    cat /etc/os-release
+    arch
+    python3 --version || true
+    printenv | grep -E '^OTEL_SHELL_CONFIG_INSTALL_' || true
+  } | md5sum | cut -d ' ' -f 1)"
   if [ "$GITHUB_ACTION_REPOSITORY" = "$GITHUB_REPOSITORY" ] && [ -f "$GITHUB_WORKSPACE"/package.deb ]; then cache_key="$cache_key local"; fi
   if cache_restore "$cache_key"; then
-    echo "cache_restored=true" >> "$GITHUB_OUTPUT"
+    echo "cache_restored=true" >>"$GITHUB_OUTPUT"
   else
-    echo "cache_restored=false" >> "$GITHUB_OUTPUT"
+    echo "cache_restored=false" >>"$GITHUB_OUTPUT"
   fi
   [ "$(find /var/cache/apt/archives/ -name '*.deb' | wc -l)" -gt 0 ] || write_back_cache=TRUE
   # hand the restored wheelhouse to the debian postinst so its pip installs can resolve fully offline (it falls back to the network on its own if the wheelhouse is incomplete)
@@ -394,7 +402,7 @@ if type sh; then run gcc -o "$new_binary_dir"/sh forward.c -DEXECUTABLE="$(which
 if type ash; then run gcc -o "$new_binary_dir"/dash forward.c -DEXECUTABLE="$(which ash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which ash)"; fi
 if type dash; then run gcc -o "$new_binary_dir"/dash forward.c -DEXECUTABLE="$(which dash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which dash)"; fi
 if type bash; then run gcc -o "$new_binary_dir"/bash forward.c -DEXECUTABLE="$(which bash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which bash)"; fi
-for node_path in $(find -L "$(readlink -f /proc/*/exe | grep '/Runner.Worker$' | rev | cut -d / -f 4- | rev)" -maxdepth 5 -path '*/externals/node*/bin/node' -type f -print0 2> /dev/null | xargs -0 -r readlink -f | sort -u); do
+for node_path in $(find -L "$(readlink -f /proc/*/exe | grep '/Runner.Worker$' | rev | cut -d / -f 4- | rev)" -maxdepth 5 -path '*/externals/node*/bin/node' -type f -print0 2>/dev/null | xargs -0 -r readlink -f | sort -u); do
   [ -e "$node_path" ] || continue
   dir_path_new="$relocated_binary_dir"/"$(echo "$node_path" | rev | cut -d / -f 3 | rev)"-"$(echo "$node_path" | md5sum | cut -d ' ' -f 1)"
   mkdir "$dir_path_new"
@@ -438,7 +446,7 @@ if [ "$GITHUB_EVENT_NAME" = repository_dispatch ] || [ "$GITHUB_EVENT_NAME" = wo
   caller_baggage="$(jq -r '(.client_payload // .inputs).baggage // empty' "$GITHUB_EVENT_PATH" 2>/dev/null | tr -d '\r\n' || true)"
 fi
 count=0
-while [ "$count" -lt 60 ] && ! ( gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir" && [ -r "$opentelemetry_root_dir"/otel_propagation ] ); do
+while [ "$count" -lt 60 ] && ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir" && [ -r "$opentelemetry_root_dir"/otel_propagation ]); do
   if [ "$count" -gt 0 ]; then sleep $count; fi
   wait # only join within this loop, because we need to make sure everything is installed properly at this point, in most cases, it is unnecessary though and we can join later
   . otelapi.sh

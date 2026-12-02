@@ -141,8 +141,8 @@ cache_restore() {
   local encoded_key version response ok url tmpfile
   encoded_key="$(printf '%s' "$key" | jq -Rr @uri)" || return 1
   version="$(curl -sf -H "Authorization: token $INPUT_GITHUB_TOKEN" \
-    "${GITHUB_API_URL:-https://api.github.com}/repos/$GITHUB_REPOSITORY/actions/caches?key=$encoded_key" \
-    | jq -r '.actions_caches[0].version // empty' 2>/dev/null)" || return 1
+    "${GITHUB_API_URL:-https://api.github.com}/repos/$GITHUB_REPOSITORY/actions/caches?key=$encoded_key" |
+    jq -r '.actions_caches[0].version // empty' 2>/dev/null)" || return 1
   [ -n "$version" ] || return 1
   response="$(curl -sf \
     -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" \
@@ -154,11 +154,20 @@ cache_restore() {
   url="$(printf '%s' "$response" | jq -r '.signed_download_url // .signedDownloadUrl // empty' 2>/dev/null)"
   [ -n "$url" ] || return 1
   tmpfile="$(mktemp)" || return 1
-  wget -qO "$tmpfile" "$url" || { rm -f "$tmpfile"; return 1; }
-  if type zstd > /dev/null 2>&1; then
-    sudo tar -C / -P --use-compress-program="zstd -d --long=30" -xf "$tmpfile" || { rm -f "$tmpfile"; return 1; }
+  wget -qO "$tmpfile" "$url" || {
+    rm -f "$tmpfile"
+    return 1
+  }
+  if type zstd >/dev/null 2>&1; then
+    sudo tar -C / -P --use-compress-program="zstd -d --long=30" -xf "$tmpfile" || {
+      rm -f "$tmpfile"
+      return 1
+    }
   else
-    sudo tar -C / -Pzxf "$tmpfile" || { rm -f "$tmpfile"; return 1; }
+    sudo tar -C / -Pzxf "$tmpfile" || {
+      rm -f "$tmpfile"
+      return 1
+    }
   fi
   rm -f "$tmpfile"
 }
