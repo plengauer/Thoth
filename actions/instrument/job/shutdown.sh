@@ -1,6 +1,31 @@
 #!/bin/sh
 set -e
+
+run_workflow_instrumentation_if_only_job() {
+  if [ -z "${STATE_only_job_pid:-}" ]; then # not the only job, the workflow-level instrumentation runs in a separate workflow
+    return 0
+  fi
+  only_job_pid="$STATE_only_job_pid"
+  rm -f /tmp/opentelemetry_shell.github.only_job.log /tmp/opentelemetry_shell.github.only_job.exit_code
+  echo "${INPUT___JOB_STATUS:-success}" >/tmp/opentelemetry_shell.github.only_job.status
+  if [ "$(awk '/^State:/ { print $2; exit }' /proc/"$only_job_pid"/status 2>/dev/null || true)" = Z ] || ! kill -USR1 "$only_job_pid" 2>/dev/null; then # zombies swallow signals, see below
+    echo "::warning::Workflow-level instrumentation could not run as part of this job because its process $only_job_pid no longer exists. Telemetry for this workflow run is incomplete or missing."
+    return 0
+  fi
+  # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
+  timeout "${OTEL_GITHUB_JOB_SHUTDOWN_TIMEOUT:-600}" sh -c 'while kill -0 "$1" 2>/dev/null && [ "$(awk "/^State:/ { print \$2; exit }" /proc/"$1"/status 2>/dev/null || true)" != Z ]; do sleep 1; done' sh "$only_job_pid" || true
+  # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
+  if ! timeout 5s sh -c 'while pgrep -s "$1" | grep -vqx "$1"; do sleep 1; done' sh "$only_job_pid"; then # leftovers of its session (most likely the SDK still exporting) get a short grace period only
+    pkill -s "$only_job_pid" 2>/dev/null || true
+  fi
+  cat /tmp/opentelemetry_shell.github.only_job.log 2>/dev/null || true
+  if [ "$(cat /tmp/opentelemetry_shell.github.only_job.exit_code 2>/dev/null || true)" != 0 ]; then # failed or timed out
+    echo "::warning::Workflow-level instrumentation failed as part of this job. Telemetry for this workflow run is incomplete or missing. The job itself is unaffected. Please report this at https://github.com/plengauer/Thoth/issues."
+  fi
+}
+
 if [ -n "${STATE_disabled:-}" ] || [ -z "${STATE_pid:-}" ]; then
+  run_workflow_instrumentation_if_only_job
   exit 0
 fi
 if [ "$INPUT___JOB_STATUS" = failure ]; then
@@ -40,3 +65,4 @@ if [ -n "${shutdown_warning:-}" ]; then
 fi
 # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
 timeout "$shutdown_timeout" cat <"$STATE_log_file" >"$STATE_otel_shell_sdk_output_redirect" || true
+run_workflow_instrumentation_if_only_job
