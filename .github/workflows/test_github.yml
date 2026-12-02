@@ -485,7 +485,7 @@ jobs:
       - env:
           STEPS_MY_STEP_OUTPUTS_FOO: ${{ steps.my-step.outputs.foo }}
         run: |
-          [ ${STEPS_MY_STEP_OUTPUTS_FOO} = bar ]
+          [ "$STEPS_MY_STEP_OUTPUTS_FOO" = bar ]
   job-io-2:
     needs: job-io-1
     runs-on: ubuntu-26.04
@@ -508,7 +508,7 @@ jobs:
       - env:
           NEEDS_JOB_IO_1_OUTPUTS_FOO: ${{ needs.job-io-1.outputs.foo }}
         run: |
-          [ ${NEEDS_JOB_IO_1_OUTPUTS_FOO} = bar ]
+          [ "$NEEDS_JOB_IO_1_OUTPUTS_FOO" = bar ]
   job-background:
     needs: job-smoke
     runs-on: ubuntu-26.04
@@ -1376,7 +1376,7 @@ jobs:
           STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
           STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
         run: |
-          curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" -X DELETE "${GITHUB_API_URL:-https://api.github.com}"/repos/${STEPS_CONFIG_OUTPUTS_USER}/${STEPS_CONFIG_OUTPUTS_REPOSITORY} || true
+          curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" -X DELETE "${GITHUB_API_URL:-https://api.github.com}/repos/$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" || true
       - env:
           STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
           MATRIX_PRIVATE: ${{ matrix.private }}
@@ -1389,8 +1389,8 @@ jobs:
       - env:
           STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
         run: |
-          git config --global user.email ${STEPS_CONFIG_OUTPUTS_USER}@github.com
-          git config --global user.name ${STEPS_CONFIG_OUTPUTS_USER}
+          git config --global user.email "$STEPS_CONFIG_OUTPUTS_USER@github.com"
+          git config --global user.name "$STEPS_CONFIG_OUTPUTS_USER"
       - run: |
           mkdir -p .github/workflows
           echo '
@@ -1416,7 +1416,7 @@ jobs:
           STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
           MATRIX_SECRET_REDACTION_STRATEGY: ${{ matrix.secret_redaction_strategy }}
         run: |
-          printf '%s' '${{ secrets.TEST_GITHUB_TOKEN }}' | GH_TOKEN='${{ secrets.TEST_GITHUB_TOKEN }}' gh secret set DEPLOY_OBSERVABILITY_TOKEN --repo ${STEPS_CONFIG_OUTPUTS_USER}/${STEPS_CONFIG_OUTPUTS_REPOSITORY}
+          printf '%s' '${{ secrets.TEST_GITHUB_TOKEN }}' | GH_TOKEN='${{ secrets.TEST_GITHUB_TOKEN }}' gh secret set DEPLOY_OBSERVABILITY_TOKEN --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY"
           # Why: the backticks inside the single quoted sed patterns below are literal, they match the markdown code fences of the README.
           # shellcheck disable=SC2016
           wget --header "Authorization: Bearer ${{ github.token }}" https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/README.md -O - | sed -n '/```yaml/,/```/p' | grep -v '```yaml' | sed '/```/,$d' > .github/workflows/deploy_otel.yml
