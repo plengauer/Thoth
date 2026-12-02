@@ -44,7 +44,7 @@ _otel_inject_node_args() {
         _otel_escape_arg "$1"
         shift
       fi
-    elif _otel_string_starts_with "$1" -; then
+    elif _otel_string_starts_with "$1" - && ! \[ "$1" = - ] && ! \[ "$1" = -- ]; then
       _otel_escape_arg "$1"
       shift
     else

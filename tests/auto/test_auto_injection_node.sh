@@ -58,6 +58,10 @@ assert_equals "SpanKind.INTERNAL" "$(\echo "$span" | jq -r '.kind')"
 assert_not_equals null "$(\echo "$span" | jq -r '.parent_id')"
 # assert_equals $(resolve_span '.name == "echo hello world 6"' | jq -r .parent_id) $(resolve_span '.name == "TODO"' | jq -r .id)
 
+# node reads the script from stdin ('-'), arguments after it must reach the script untouched
+assert_equals 'a,b' "$(echo 'console.log(process.argv.slice(2).join(","))' | node - a b)"
+assert_equals 'a,b' "$(echo 'console.log(process.argv.slice(2).join(","))' | node -- /dev/stdin a b)"
+
 # lets check with the above test if it works on any node version, but lets not rely on instrumentations actually working
 
 \node -e "require('http').createServer(function (req, res) { console.log(req.method, req.url); res.writeHead(200); res.end(); }).listen(8081);" 1>/tmp/http.log 2>/dev/null &
