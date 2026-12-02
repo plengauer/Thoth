@@ -470,30 +470,9 @@ fi
 echo "::endgroup::"
 
 echo "::group::Resolve Trace Context"
-# pushes carry no payload that could hold a trace context, so the git instrumentation registers it per pushed commit in the actions cache instead.
-# steps cannot write to the cache (only actions get a runtime token), so they drop the context into a spool directory, and the job-level root process uploads it.
-# the cache restores files to the path they were saved from, so every context is staged at a fixed path per commit before it is saved.
+# pushes carry no payload that could hold a trace context, so the git instrumentation saves it per pushed commit in the actions cache instead.
+# the entry restores to a fixed path per commit, see the git instrumentation.
 push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
-export push_propagation_dir
-upload_push_propagations() {
-  [ -n "${OTEL_SHELL_GITHUB_PUSH_PROPAGATION_DIR:-}" ] && [ -d "$OTEL_SHELL_GITHUB_PUSH_PROPAGATION_DIR" ] || return 0
-  local file sha
-  for file in "$OTEL_SHELL_GITHUB_PUSH_PROPAGATION_DIR"/*; do
-    [ -f "$file" ] || continue
-    sha="${file##*/}"
-    if [[ "$sha" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] && mkdir -p "$push_propagation_dir" && cp "$file" "$push_propagation_dir/$sha"; then
-      cache_save_paths opentelemetry_propagation_"$sha" "$push_propagation_dir/$sha" &>/dev/null || true # fails if the entry exists already, cache entries are immutable
-      rm -f "$push_propagation_dir/$sha" 2>/dev/null || sudo -n rm -f "$push_propagation_dir/$sha" 2>/dev/null || true
-    fi
-    rm -f "$file" 2>/dev/null || sudo -n rm -f "$file" 2>/dev/null || true
-  done
-}
-export -f upload_push_propagations
-if [ -n "${ACTIONS_RESULTS_URL:-}" ] && [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ]; then
-  # not sticky, so that the root process can remove files that steps wrote as root
-  export OTEL_SHELL_GITHUB_PUSH_PROPAGATION_DIR="$(mktemp -d)"
-  chmod 777 "$OTEL_SHELL_GITHUB_PUSH_PROPAGATION_DIR"
-fi
 opentelemetry_root_dir="$(mktemp -d)"
 # The caller context is only needed by the job that wins the race to upload the trace context of the workflow run.
 # All other jobs download it instead, so it is resolved inside the loop, possibly more than once, rather than upfront by every job.
@@ -510,7 +489,7 @@ resolve_caller_context() {
       rm -rf "$triggering_run_dir"
       ;;
     push)
-      # a pushing job that is instrumented registers its context under the pushed commit, see the git instrumentation
+      # an instrumented git push in github actions saves its context under the pushed commit, see the git instrumentation
       if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then
         pushed_commit_file="$push_propagation_dir/$GITHUB_SHA"
         sudo rm -f "$pushed_commit_file" 2>/dev/null || true
@@ -619,7 +598,6 @@ root4job_end() {
   exec 1>/tmp/opentelemetry_shell.github.debug.log
   exec 2>/tmp/opentelemetry_shell.github.debug.log
   rm /tmp/opentelemetry_shell.github.observe_rate_limits
-  upload_push_propagations
   [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || cache_save_paths "$INSTRUMENTATION_CACHE_KEY" '/tmp/*.aliases' &>/dev/null &
 
   if [ -f /tmp/opentelemetry_shell.github.error ]; then local conclusion=failure; else local conclusion=success; fi
@@ -877,10 +855,7 @@ root4job() {
   trap root4job_end SIGUSR1
   exec 2>&-
   exec 1>&-
-  while true; do
-    upload_push_propagations
-    sleep 1
-  done
+  while true; do sleep 1; done
 }
 export -f root4job
 

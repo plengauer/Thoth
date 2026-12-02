@@ -51,12 +51,32 @@ _otel_inject_git_arguments() {
   done
 }
 
-# registers the trace context for every commit a push is about to send, so that the workflows triggered by the push can join the trace.
-# the job-level github instrumentation provides a spool directory and uploads every file in it to the actions cache, keyed by commit sha.
+# saves the trace context under a commit in the actions cache, so that workflows triggered by pushing that commit can join the trace (see the job-level github instrumentation).
+# the entry is an archive like the ones of the actions/cache toolkit, holding /tmp/opentelemetry_shell.github.push_propagation/<sha>.
+_otel_git_cache_context() {
+  local key="opentelemetry_propagation_$1"
+  local version=6f70656e74656c656d657472795f7368656c6c5f70726f7061676174696f6e31 # any version works, the reader looks it up
+  local service="${ACTIONS_RESULTS_URL%/}/twirp/github.actions.results.api.v1.CacheService"
+  local dir="$(\mktemp -d)"
+  \mkdir -p "$dir/tmp/opentelemetry_shell.github.push_propagation"
+  \printf '%s\n' "$2" >"$dir/tmp/opentelemetry_shell.github.push_propagation/$1"
+  if \type zstd 1>/dev/null 2>/dev/null; then
+    \tar -C "$dir" -cf - tmp | \zstd -q -c >"$dir/archive" # SKIP_DEPENDENCY_CHECK
+  else
+    \tar -C "$dir" -czf "$dir/archive" tmp
+  fi
+  local upload_url="$(\curl -sf --max-time 10 -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" -H 'Content-Type: application/json' -d "{\"key\":\"$key\",\"version\":\"$version\"}" "$service/CreateCacheEntry" 2>/dev/null | \jq -r 'select(.ok == true) | .signed_upload_url // .signedUploadUrl // empty' 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+  if \[ -n "$upload_url" ] && \curl -sf --max-time 10 -X PUT -H 'x-ms-blob-type: BlockBlob' --data-binary @"$dir/archive" "$upload_url" 1>/dev/null 2>/dev/null; then # SKIP_DEPENDENCY_CHECK
+    \curl -sf --max-time 10 -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" -H 'Content-Type: application/json' -d "{\"key\":\"$key\",\"version\":\"$version\",\"size_bytes\":$(\wc -c <"$dir/archive" | \tr -d ' ')}" "$service/FinalizeCacheEntryUpload" 1>/dev/null 2>/dev/null || true # SKIP_DEPENDENCY_CHECK
+  fi
+  \rm -rf "$dir"
+}
+
+# registers the trace context for every commit a push is about to send, right before it is sent.
+# this needs the runtime token of github actions in the environment, without it, no context is propagated.
 _otel_git_push_register() {
-  \[ "${GITHUB_ACTIONS:-}" = true ] || return 0
-  local spool_dir="${OTEL_SHELL_GITHUB_PUSH_PROPAGATION_DIR:-}"
-  \[ -n "$spool_dir" ] && \[ -d "$spool_dir" ] && \[ -w "$spool_dir" ] || return 0
+  \[ "${GITHUB_ACTIONS:-}" = true ] && \[ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${ACTIONS_RESULTS_URL:-}" ] || return 0
+  \type curl 1>/dev/null 2>/dev/null && \type jq 1>/dev/null 2>/dev/null || return 0
   local context=""
   if \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext; then
     local context="TRACEPARENT=$TRACEPARENT"
@@ -166,9 +186,7 @@ EOF
     case "$sha" in
       '' | *[!0-9a-f]*) continue ;;
     esac
-    if \printf '%s\n' "$context" >"$spool_dir/.$sha.$$" 2>/dev/null; then
-      \mv -f "$spool_dir/.$sha.$$" "$spool_dir/$sha" 2>/dev/null || \rm -f "$spool_dir/.$sha.$$" 2>/dev/null || true
-    fi
+    _otel_git_cache_context "$sha" "$context" || true
   done <<EOF
 $revisions
 EOF
