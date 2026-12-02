@@ -732,7 +732,7 @@ jobs:
         exporter_logs: ['otlp', 'console']
         exporter_metrics: ['otlp', 'console']
         exporter_traces: ['otlp', 'console']
-        protocol: ['http/protobuf', 'http/json']
+        protocol: ['http/protobuf', 'http/json'] # 'grpc'
       fail-fast: false
     permissions:
       contents: read
@@ -1439,6 +1439,9 @@ jobs:
             list|all) ! cat .github/workflows/test.yml | yq '.jobs.*.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.secrets_to_redact' | sort -u | grep -q null;;
             *) false;;
           esac
+      - run: |
+          [ "$(cat .github/workflows/test.yml | yq '.jobs.hello-world.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.only_job')" = true ]
+          ! cat .github/workflows/observability_workflow.yml | yq '.on.workflow_run.workflows[]' | grep -qxF Test
       - if: ${{ env.ASSERT_RECEIVING_DATA == 'true' }}
         run: cat /tmp/http.log | grep -q '^POST /v1/logs$'
       - if: ${{ env.ASSERT_RECEIVING_DATA == 'true' }}

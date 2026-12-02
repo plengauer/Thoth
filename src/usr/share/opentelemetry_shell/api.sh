@@ -234,6 +234,17 @@ otel_span_name() {
   _otel_sdk_communicate "SPAN_NAME" "$span_handle" "$span_name"
 }
 
+otel_span_restart() {
+  local span_handle="$1"
+  if _otel_string_starts_with "${2:-}" @; then local time="${2#@}"; else local time=auto; fi
+  _otel_sdk_communicate "SPAN_RESTART" "$span_handle" "$time"
+}
+
+otel_span_cancel() {
+  local span_handle="$1"
+  _otel_sdk_communicate "SPAN_CANCEL" "$span_handle"
+}
+
 otel_span_error() {
   local span_handle="$1"
   _otel_sdk_communicate "SPAN_ERROR" "$span_handle"

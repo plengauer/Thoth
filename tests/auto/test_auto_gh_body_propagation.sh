@@ -17,6 +17,20 @@ for arg in "$@"; do
   esac
   previous="$arg"
 done
+# like gh with GH_DEBUG=api, log the requests, so that the instrumentation can tell which one writes the body
+request() { printf '* Request to https://api.github.com%s\n> %s %s HTTP/1.1\n> Host: api.github.com\n\n< HTTP/1.1 %s OK\n\n' "$2" "$1" "$2" "$3" >&2; }
+case "$1 $2" in
+  'release create')
+    request POST /repos/octocat/hello-world/releases/generate-notes 200
+    request POST /repos/octocat/hello-world/releases 201
+    ;;
+  'release edit')
+    request GET /repos/octocat/hello-world/releases/tags/v1.0.0 200
+    request PATCH /repos/octocat/hello-world/releases/1 200
+    ;;
+  api*) request POST "/${2#/}" 201 ;;
+  *) request POST /graphql 200 ;;
+esac
 printf '%s\n' "$body"
 FAKE
 \chmod +x "$dir/gh"
@@ -26,8 +40,10 @@ normalize_flags() {
   \sed -E 's/(traceparent=00-[0-9a-f]{32}-[0-9a-f]{16})-[0-9a-f]{2}/\1-xx/g'
 }
 
+# the context is the one of the gh command, or with a fourth argument, the one of the request to that path that gh sent for it (only for the REST API)
 assert_context() {
   local span="$(resolve_span ".name == \"$1\"")"
+  if [ -n "${4:-}" ]; then local span="$(resolve_span ".parent_id == \"$(\echo "$span" | jq -r '.context.span_id')\" and .attributes.\"url.path\" == \"$4\"")"; fi
   local comment="<!-- traceparent=00-$(\echo "$span" | jq -r '.context.trace_id' | cut -d x -f 2)-$(\echo "$span" | jq -r '.context.span_id' | cut -d x -f 2)-xx -->"
   if [ -n "$2" ]; then local expected="$(\printf '%s\n\n%s' "$2" "$comment")"; else local expected="$comment"; fi
   assert_equals "$(\printf '%s' "$expected" | normalize_flags)" "$(\printf '%s' "$3" | normalize_flags)"
@@ -39,14 +55,16 @@ assert_context "gh issue comment 42 -b appended <!-- traceparent=00-ffffffffffff
 assert_context "gh issue close 42 --comment closing" closing "$($TEST_SHELL auto/gh.sh issue close 42 --comment closing)"
 \printf 'from file' >"$dir/body"
 assert_context "gh pr comment 42 -F $dir/body" 'from file' "$($TEST_SHELL auto/gh.sh pr comment 42 -F "$dir/body")"
-assert_context "gh release create v1.0.0 --notes-file -" 'from stdin' "$(\printf 'from stdin' | $TEST_SHELL auto/gh.sh release create v1.0.0 --notes-file -)"
+assert_context "gh release create v1.0.0 --notes-file -" 'from stdin' "$(\printf 'from stdin' | $TEST_SHELL auto/gh.sh release create v1.0.0 --notes-file -)" /repos/octocat/hello-world/releases
 # with generated notes, the context comment is the whole given body, gh and the API put it in front of the generated notes
-assert_context "gh release create v1.0.1 --generate-notes" '' "$($TEST_SHELL auto/gh.sh release create v1.0.1 --generate-notes)"
-assert_context "gh release create v1.0.2 --generate-notes --notes given" given "$($TEST_SHELL auto/gh.sh release create v1.0.2 --generate-notes --notes given)"
-assert_context "gh api repos/octocat/hello-world/releases -f tag_name=v1.0.3 -F generate_release_notes=true" '' "$($TEST_SHELL auto/gh.sh api repos/octocat/hello-world/releases -f tag_name=v1.0.3 -F generate_release_notes=true)"
-assert_context "gh api repos/octocat/hello-world/issues -f title=title -f body=hello" hello "$($TEST_SHELL auto/gh.sh api repos/octocat/hello-world/issues -f title=title -f body=hello)"
+assert_context "gh release create v1.0.1 --generate-notes" '' "$($TEST_SHELL auto/gh.sh release create v1.0.1 --generate-notes)" /repos/octocat/hello-world/releases
+assert_context "gh release create v1.0.2 --generate-notes --notes given" given "$($TEST_SHELL auto/gh.sh release create v1.0.2 --generate-notes --notes given)" /repos/octocat/hello-world/releases
+assert_context "gh api repos/octocat/hello-world/releases -f tag_name=v1.0.3 -F generate_release_notes=true" '' "$($TEST_SHELL auto/gh.sh api repos/octocat/hello-world/releases -f tag_name=v1.0.3 -F generate_release_notes=true)" /repos/octocat/hello-world/releases
+assert_context "gh api repos/octocat/hello-world/issues -f title=title -f body=hello" hello "$($TEST_SHELL auto/gh.sh api repos/octocat/hello-world/issues -f title=title -f body=hello)" /repos/octocat/hello-world/issues
+# gh release edit first looks the release up by its tag, the context is the one of the PATCH that writes the notes
+assert_context "gh release edit v1.0.0 --notes edited" edited "$($TEST_SHELL auto/gh.sh release edit v1.0.0 --notes edited)" /repos/octocat/hello-world/releases/1
 \printf '{"title":"title","body":"hello"}' >"$dir/input.json"
-assert_context "gh api repos/octocat/hello-world/pulls --input $dir/input.json" hello "$($TEST_SHELL auto/gh.sh api repos/octocat/hello-world/pulls --input "$dir/input.json")"
+assert_context "gh api repos/octocat/hello-world/pulls --input $dir/input.json" hello "$($TEST_SHELL auto/gh.sh api repos/octocat/hello-world/pulls --input "$dir/input.json")" /repos/octocat/hello-world/pulls
 
 assert_equals "" "$($TEST_SHELL auto/gh.sh issue close 42)"
 assert_equals "" "$($TEST_SHELL auto/gh.sh release create v1.0.4)"

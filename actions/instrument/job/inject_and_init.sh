@@ -7,6 +7,20 @@ FAST_DEB_INSTALL="${FAST_DEB_INSTALL:-TRUE}"
 ASYNC_INIT="${ASYNC_INIT:-TRUE}"
 [ -z "$INPUT_DEBUG" ] || ASYNC_INIT=FALSE
 
+if [ "${INPUT_ONLY_JOB:-false}" = true ]; then # the workflow-level instrumentation runs at the end of this job (see shutdown.sh) and needs the original environment, so lets fork it now before anything is changed below
+  only_job_run() {
+    cd ../workflow
+    . ../shared/github.sh
+    export INPUT_REPOSITORY="$GITHUB_REPOSITORY" INPUT_WORKFLOW_RUN_ID="$GITHUB_RUN_ID" INPUT_WORKFLOW_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" INPUT___ONLY_JOB_STATUS="$(cat /tmp/opentelemetry_shell.github.only_job.status)"
+    export GITHUB_EVENT_PATH="$(mktemp)"
+    gh_workflow_run "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" | jq --arg conclusion "$INPUT___ONLY_JOB_STATUS" '{ workflow_run: (.status = "completed" | .conclusion = (.conclusion // $conclusion)) }' >"$GITHUB_EVENT_PATH"
+    bash -e ./main.sh
+  }
+  export -f only_job_run
+  # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
+  nohup setsid bash -c 'echo "only_job_pid=$$" >>"$GITHUB_STATE"; trap "only_job_run &>/tmp/opentelemetry_shell.github.only_job.log; echo \$? >/tmp/opentelemetry_shell.github.only_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null &
+fi
+
 if [ "${ASYNC_INIT:-FALSE}" = TRUE ]; then
   run() {
     "$@" 2>&1 | { if type perl &>/dev/null; then perl -0777 -pe ''; else cat >/dev/null; fi; } &
@@ -843,7 +857,7 @@ echo "::endgroup::"
 
 echo "::group::Setting Up SDK Factory"
 mv sdk_factory.py sdk_factory.py.backup
-cat /usr/share/opentelemetry_shell/sdk.py | grep -E 'from|import' | while read -r line; do echo "$line"; done | sort -u >>sdk_factory.py
+cat /usr/share/opentelemetry_shell/sdk.py | grep -E '^[[:space:]]*(import|from)[[:space:]]' | while read -r line; do echo "$line"; done | sort -u >>sdk_factory.py
 cat sdk_factory.py.backup >>sdk_factory.py
 rm sdk_factory.py.backup
 echo "::endgroup::"
