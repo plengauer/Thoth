@@ -17,7 +17,7 @@ second="$(\git -C "$dir/local" rev-parse HEAD)"
 # a fake of the actions cache service, it stores uploaded archives by key and lists finalized keys
 \mkdir "$dir/blobs"
 \cat >"$dir/cache.py" <<'PYTHON'
-import http.server, json, os, sys
+import http.server, json, os, sys, urllib.parse
 directory = sys.argv[1]
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -36,7 +36,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.headers.get('Authorization') != 'Bearer token' or not request.get('version'):
             return self.reply({'ok': False})
         if self.path.endswith('/CreateCacheEntry'):
-            return self.reply({'ok': True, 'signed_upload_url': 'http://127.0.0.1:%d/blobs/%s' % (self.server.server_port, request['key'])})
+            return self.reply({'ok': True, 'signed_upload_url': 'http://127.0.0.1:%d/blobs/%s' % (self.server.server_port, urllib.parse.quote(request['key']))})
         if self.path.endswith('/FinalizeCacheEntryUpload'):
             if os.path.getsize(os.path.join(directory, 'blobs', request['key'])) != int(request['size_bytes']):
                 return self.reply({'ok': False})
@@ -46,7 +46,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_PUT(self):
         data = self.body()
         if self.headers.get('x-ms-blob-type') == 'BlockBlob':
-            with open(os.path.join(directory, 'blobs', self.path.split('/')[-1]), 'wb') as file:
+            with open(os.path.join(directory, 'blobs', urllib.parse.unquote(self.path.split('/')[-1])), 'wb') as file:
                 file.write(data)
         self.send_response(201)
         self.send_header('Content-Length', '0')
@@ -67,7 +67,7 @@ export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
 
 registered_context() {
-  \zstd -q -d --long=30 -c "$dir/blobs/opentelemetry_propagation_$1" | \tar -P -xOf - /tmp/opentelemetry_shell.github.push_propagation/"$1"
+  \zstd -q -d --long=30 -c "$dir/blobs/opentelemetry propagation $1" | \tar -P -xOf - /tmp/opentelemetry_shell.github.push_propagation/"$1"
 }
 
 assert_registered() {
@@ -94,14 +94,14 @@ assert_equals "" "$(\cat "$dir/keys")"
 
 # the source of a refspec is registered, the context is the one of the push
 $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD~1:refs/heads/d
-assert_equals "opentelemetry_propagation_$first" "$(\cat "$dir/keys")"
+assert_equals "opentelemetry propagation $first" "$(\cat "$dir/keys")"
 assert_registered "git -C $dir/local push -q $dir/remote.git HEAD~1:refs/heads/d" "$first"
 : >"$dir/keys"
 
 # without a refspec, the current branch is pushed
 \git -C "$dir/local" push -q -u "$dir/remote.git" HEAD:refs/heads/"$(\git -C "$dir/local" symbolic-ref --short HEAD)"
 $TEST_SHELL auto/git.sh -C "$dir/local" push -q
-assert_equals "opentelemetry_propagation_$second" "$(\cat "$dir/keys")"
+assert_equals "opentelemetry propagation $second" "$(\cat "$dir/keys")"
 assert_registered "git -C $dir/local push -q" "$second"
 : >"$dir/keys"
 

@@ -58,7 +58,7 @@ _otel_git_cache_context() {
   local file="/tmp/opentelemetry_shell.github.push_propagation/$1"
   \mkdir -p "${file%/*}" 2>/dev/null || return 0
   \printf '%s\n' "$2" >"$file" 2>/dev/null || return 0
-  \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "opentelemetry_propagation_$1" "$file" 1>/dev/null 2>/dev/null || true # SKIP_DEPENDENCY_CHECK
+  \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "opentelemetry propagation $1" "$file" 1>/dev/null 2>/dev/null || true # SKIP_DEPENDENCY_CHECK
   \rm -f "$file" 2>/dev/null || true
 }
 

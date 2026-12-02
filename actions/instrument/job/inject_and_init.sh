@@ -503,7 +503,7 @@ resolve_caller_context() {
     pushed_commit_file="$push_propagation_dir/$pushed_commit"
     sudo rm -f "$pushed_commit_file" 2>/dev/null || true
     # the cache is restored as root, with the owner and mode the file had where it was saved, so it is read as root too
-    if cache_restore opentelemetry_propagation_"$pushed_commit" 2>/dev/null && pushed_commit_context="$(sudo cat "$pushed_commit_file" 2>/dev/null)"; then
+    if cache_restore "opentelemetry propagation $pushed_commit" 2>/dev/null && pushed_commit_context="$(sudo cat "$pushed_commit_file" 2>/dev/null)"; then
       caller_traceparent="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^TRACEPARENT=//p' | head -n 1)"
       caller_tracestate="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^TRACESTATE=//p' | head -n 1)"
       caller_b3="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^B3=//p' | head -n 1)"
