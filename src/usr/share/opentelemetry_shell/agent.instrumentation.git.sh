@@ -51,6 +51,148 @@ _otel_inject_git_arguments() {
   done
 }
 
+# saves the trace context under a commit in the actions cache, so that workflows triggered by pushing that commit can join the trace (see the job-level github instrumentation).
+# the entry is an archive like the ones of the actions/cache toolkit, holding /tmp/opentelemetry_shell.github.push_propagation/<sha>.
+_otel_git_cache_context() {
+  local key="opentelemetry_propagation_$1"
+  local version=6f70656e74656c656d657472795f7368656c6c5f70726f7061676174696f6e31 # any version works, the reader looks it up
+  local service="${ACTIONS_RESULTS_URL%/}/twirp/github.actions.results.api.v1.CacheService"
+  local dir="$(\mktemp -d)"
+  \mkdir -p "$dir/tmp/opentelemetry_shell.github.push_propagation"
+  \printf '%s\n' "$2" >"$dir/tmp/opentelemetry_shell.github.push_propagation/$1"
+  if \type zstd 1>/dev/null 2>/dev/null; then
+    \tar -C "$dir" -cf - tmp | \zstd -q -c >"$dir/archive" # SKIP_DEPENDENCY_CHECK
+  else
+    \tar -C "$dir" -czf "$dir/archive" tmp
+  fi
+  local upload_url="$(\curl -sf --max-time 10 -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" -H 'Content-Type: application/json' -d "{\"key\":\"$key\",\"version\":\"$version\"}" "$service/CreateCacheEntry" 2>/dev/null | \jq -r 'select(.ok == true) | .signed_upload_url // .signedUploadUrl // empty' 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+  if \[ -n "$upload_url" ] && \curl -sf --max-time 10 -X PUT -H 'x-ms-blob-type: BlockBlob' --data-binary @"$dir/archive" "$upload_url" 1>/dev/null 2>/dev/null; then # SKIP_DEPENDENCY_CHECK
+    \curl -sf --max-time 10 -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" -H 'Content-Type: application/json' -d "{\"key\":\"$key\",\"version\":\"$version\",\"size_bytes\":$(\wc -c <"$dir/archive" | \tr -d ' ')}" "$service/FinalizeCacheEntryUpload" 1>/dev/null 2>/dev/null || true # SKIP_DEPENDENCY_CHECK
+  fi
+  \rm -rf "$dir"
+}
+
+# registers the trace context for every commit a push is about to send, right before it is sent.
+# this needs the runtime token of github actions in the environment, without it, no context is propagated.
+_otel_git_push_register() {
+  \[ "${GITHUB_ACTIONS:-}" = true ] && \[ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${ACTIONS_RESULTS_URL:-}" ] || return 0
+  \type curl 1>/dev/null 2>/dev/null && \type jq 1>/dev/null 2>/dev/null || return 0
+  local context=""
+  if \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext; then
+    local context="TRACEPARENT=$TRACEPARENT"
+    if \[ -n "${TRACESTATE:-}" ]; then local context="$context
+TRACESTATE=$(\printf '%s' "$TRACESTATE" | \tr -d '\r\n')"; fi
+  fi
+  if \[ -n "${B3:-}" ] && _otel_propagator_enabled b3; then local context="${context:+$context
+}B3=$B3"; fi
+  if \[ -n "${BAGGAGE:-}" ] && _otel_propagator_enabled baggage; then local context="${context:+$context
+}BAGGAGE=$(\printf '%s' "$BAGGAGE" | \tr -d '\r\n')"; fi
+  \[ -n "$context" ] || return 0
+  local executable="$1"
+  shift
+  local directory=""
+  local git_dir=""
+  while \[ "$#" -gt 0 ]; do
+    case "$1" in
+      -C)
+        case "${2:-}" in
+          /*) local directory="$2" ;;
+          *) local directory="${directory:+$directory/}${2:-}" ;;
+        esac
+        \[ "$#" -ge 2 ] || return 0
+        shift 2
+        ;;
+      -c | --work-tree | --namespace | --config-env)
+        \[ "$#" -ge 2 ] || return 0
+        shift 2
+        ;;
+      --git-dir=*)
+        local git_dir="${1#--git-dir=}"
+        shift
+        ;;
+      --git-dir)
+        \[ "$#" -ge 2 ] || return 0
+        local git_dir="$2"
+        shift 2
+        ;;
+      -*) shift ;;
+      *) break ;;
+    esac
+  done
+  \[ "${1:-}" = push ] || return 0
+  shift
+  local all=0
+  local repository_seen=0
+  local refspecs=""
+  local is_tag=0
+  while \[ "$#" -gt 0 ]; do
+    case "$1" in
+      --)
+        shift
+        break
+        ;;
+      -n | --dry-run | -d | --delete | --mirror | --prune) return 0 ;;
+      --all | --branches) local all=1 ;;
+      -o | --push-option | --receive-pack | --exec | --repo)
+        \[ "$#" -ge 2 ] || return 0
+        shift
+        ;;
+      -*) ;;
+      *)
+        if \[ "$repository_seen" = 0 ]; then local repository_seen=1; else local refspecs="$refspecs
+$1"; fi
+        ;;
+    esac
+    shift
+  done
+  while \[ "$#" -gt 0 ]; do
+    if \[ "$repository_seen" = 0 ]; then local repository_seen=1; else local refspecs="$refspecs
+$1"; fi
+    shift
+  done
+  if \[ "$all" = 1 ]; then
+    local revisions="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} for-each-ref --format='%(objectname)' refs/heads 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+  elif \[ -z "$refspecs" ]; then
+    local revisions=HEAD
+  else
+    local revisions=""
+    while IFS= \read -r refspec; do
+      if \[ "$is_tag" = 1 ]; then
+        local is_tag=0
+        local revisions="$revisions
+refs/tags/$refspec"
+        continue
+      fi
+      case "$refspec" in
+        '') continue ;;
+        tag)
+          local is_tag=1
+          continue
+          ;;
+        :* | +:* | *'*'*) continue ;; # deletions and patterns
+      esac
+      local source="${refspec#+}"
+      local source="${source%%:*}"
+      \[ -n "$source" ] || continue
+      local revisions="$revisions
+$source"
+    done <<EOF
+$refspecs
+EOF
+  fi
+  while IFS= \read -r revision; do
+    \[ -n "$revision" ] || continue
+    local sha="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} rev-parse --verify --quiet "$revision^{commit}" 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+    case "$sha" in
+      '' | *[!0-9a-f]*) continue ;;
+    esac
+    _otel_git_cache_context "$sha" "$context" || true
+  done <<EOF
+$revisions
+EOF
+  return 0
+}
+
 _otel_inject_git() {
   case "$-" in
     *m*)
@@ -76,6 +218,7 @@ _otel_inject_git() {
     *:ssh | *:'ssh '*) local ssh_assignment="GIT_SSH_COMMAND=$(_otel_escape_arg "otel4sh ${ssh_command:-ssh}")" ;;
     *) local ssh_assignment="" ;;
   esac
+  _otel_git_push_register "$@" || true
   local exit_code=0
   # shellcheck disable=SC2086 # the variable is either empty or one already escaped assignment word, it must expand to nothing or to exactly that word inside the eval
   \eval OTEL_SHELL_COMMANDLINE_OVERRIDE="$(_otel_escape_arg "$cmdline")" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE=0 OTEL_SHELL_AUTO_INJECTED=TRUE $ssh_assignment _otel_call "$(_otel_inject_git_arguments "$@")" || exit_code="$?"

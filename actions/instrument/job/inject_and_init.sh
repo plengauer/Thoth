@@ -438,12 +438,15 @@ fi
 echo "::endgroup::"
 
 echo "::group::Resolve Trace Context"
+# pushes carry no payload that could hold a trace context, so the git instrumentation saves it per pushed commit in the actions cache instead.
+# the entry restores to a fixed path per commit, see the git instrumentation.
+push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
 opentelemetry_root_dir="$(mktemp -d)"
 # The caller context is only needed by the job that wins the race to upload the trace context of the workflow run.
 # All other jobs download it instead, so it is resolved inside the loop, possibly more than once, rather than upfront by every job.
 resolve_caller_context() {
   unset caller_traceparent caller_tracestate caller_b3 caller_baggage caller_trace_id
-  local body_path='' actions='' context_comment='' triggering_run_dir=''
+  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit_file=''
   case "$GITHUB_EVENT_NAME" in
     workflow_run)
       # the triggering run did not cause this run as a parent causes a child, so this run joins its trace as a separate root instead
@@ -452,6 +455,20 @@ resolve_caller_context() {
         caller_trace_id="$(sed -n -e 's/^TRACEPARENT=[0-9a-f]*-\([0-9a-f]*\)-.*/\1/p' -e 's/^B3=\([0-9a-f]\{32\}\)-.*/\1/p' -e 's/^B3=\([0-9a-f]\{16\}\)-.*/0000000000000000\1/p' "$triggering_run_dir"/otel_propagation 2>/dev/null | head -n 1)"
       fi
       rm -rf "$triggering_run_dir"
+      ;;
+    push)
+      # an instrumented git push in github actions saves its context under the pushed commit, see the git instrumentation
+      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then
+        pushed_commit_file="$push_propagation_dir/$GITHUB_SHA"
+        sudo rm -f "$pushed_commit_file" 2>/dev/null || true
+        if cache_restore opentelemetry_propagation_"$GITHUB_SHA" 2>/dev/null && [ -r "$pushed_commit_file" ]; then
+          caller_traceparent="$(sed -n 's/^TRACEPARENT=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+          caller_tracestate="$(sed -n 's/^TRACESTATE=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+          caller_b3="$(sed -n 's/^B3=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+          caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$pushed_commit_file" 2>/dev/null | head -n 1)"
+        fi
+        sudo rm -f "$pushed_commit_file" 2>/dev/null || true
+      fi
       ;;
     repository_dispatch | workflow_dispatch)
       caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
@@ -475,7 +492,7 @@ resolve_caller_context() {
     caller_b3="$(printf '%s\n' "$context_comment" | sed -n 's/^b3=//p' | head -n 1)"
     caller_baggage="$(printf '%s\n' "$context_comment" | sed -n 's/^baggage=//p' | head -n 1)"
   fi
-  # bodies and dispatch payloads can be written by anyone who can comment or dispatch, so only well-formed single-line values are accepted
+  # bodies and dispatch payloads can be written by anyone who can comment or dispatch, so only well-formed single-line values are accepted (and the same goes for the cache)
   [[ "${caller_traceparent:-}" =~ ^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$ ]] || unset caller_traceparent caller_tracestate
   [[ "${caller_tracestate:-}" =~ ^[\ -~]{1,512}$ ]] || unset caller_tracestate
   [[ "${caller_b3:-}" =~ ^([0-9a-f]{16}|[0-9a-f]{32})-[0-9a-f]{16}(-[01d](-[0-9a-f]{16})?)?$ ]] || unset caller_b3
