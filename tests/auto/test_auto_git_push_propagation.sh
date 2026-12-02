@@ -85,9 +85,11 @@ export GITHUB_ACTIONS=true
 export ACTIONS_RUNTIME_TOKEN=token
 export ACTIONS_RESULTS_URL="$results_url"
 
-# dry runs and deletions push no commit
+# dry runs, deletions, and only tags push no commit
 $TEST_SHELL auto/git.sh -C "$dir/local" push -q --dry-run "$dir/remote.git" HEAD:refs/heads/c
 $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" :refs/heads/a
+\git -C "$dir/local" tag v1
+$TEST_SHELL auto/git.sh -C "$dir/local" push -q --tags "$dir/remote.git"
 assert_equals "" "$(\cat "$dir/keys")"
 
 # the source of a refspec is registered, the context is the one of the push

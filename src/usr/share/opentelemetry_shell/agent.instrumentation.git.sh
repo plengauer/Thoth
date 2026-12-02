@@ -111,6 +111,7 @@ TRACESTATE=$(\printf '%s' "$TRACESTATE" | \tr -d '\r\n')"; fi
   \[ "${1:-}" = push ] || return 0
   shift
   local all=0
+  local tags=0
   local repository_seen=0
   local refspecs=""
   local is_tag=0
@@ -122,6 +123,7 @@ TRACESTATE=$(\printf '%s' "$TRACESTATE" | \tr -d '\r\n')"; fi
         ;;
       -n | --dry-run | -d | --delete | --mirror | --prune) return 0 ;;
       --all | --branches) local all=1 ;;
+      --tags) local tags=1 ;;
       -o | --push-option | --receive-pack | --exec | --repo)
         \[ "$#" -ge 2 ] || return 0
         shift
@@ -142,6 +144,8 @@ $1"; fi
   if \[ "$all" = 1 ]; then
     local revisions="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} for-each-ref --format='%(objectname)' refs/heads 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
   elif \[ -z "$refspecs" ]; then
+    # without a refspec, the current branch is pushed, but not with --tags, which only pushes tags then (and a tag points at a commit pushed earlier)
+    if \[ "$tags" = 1 ]; then return 0; fi
     local revisions=HEAD
   else
     local revisions=""
