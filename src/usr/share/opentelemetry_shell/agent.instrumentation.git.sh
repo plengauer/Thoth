@@ -53,6 +53,7 @@ _otel_inject_git_arguments() {
 
 # saves the trace context under a commit in the actions cache, so that workflows triggered by pushing that commit can join the trace (see the job-level github instrumentation).
 # the cache functions of the github actions of this project are reused, the job-level instrumentation tells where to find them.
+# they run in a bash that is called with a backslash, so it is not injected, and nothing it calls is instrumented.
 _otel_git_cache_context() {
   local file="/tmp/opentelemetry_shell.github.push_propagation/$1"
   \mkdir -p "${file%/*}" 2>/dev/null || return 0
@@ -173,6 +174,10 @@ $source"
 $refspecs
 _otel_git_end_of_input
   fi
+  if \[ -z "$(\printf '%s' "$revisions" | \tr -d '\n')" ]; then return 0; fi
+  # the cache functions are written for bash (called without injection, see above), so without it the context is just not saved
+  # this runs bash like the save does, because type and command -v also report the alias of the bash instrumentation
+  \bash -c : 1>/dev/null 2>/dev/null || return 0 # SKIP_DEPENDENCY_CHECK
   while IFS= \read -r revision; do
     \[ -n "$revision" ] || continue
     local sha="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} rev-parse --verify --quiet "$revision^{commit}" 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
