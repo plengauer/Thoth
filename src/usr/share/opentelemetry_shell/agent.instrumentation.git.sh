@@ -66,7 +66,7 @@ _otel_git_cache_context() {
     \tar -C "$dir" -czf "$dir/archive" tmp
   fi
   local upload_url="$(\curl -sf --max-time 10 -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" -H 'Content-Type: application/json' -d "{\"key\":\"$key\",\"version\":\"$version\"}" "$service/CreateCacheEntry" 2>/dev/null | \jq -r 'select(.ok == true) | .signed_upload_url // .signedUploadUrl // empty' 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
-  if \[ -n "$upload_url" ] && \curl -sf --max-time 10 -X PUT -H 'x-ms-blob-type: BlockBlob' --data-binary @"$dir/archive" "$upload_url" 1>/dev/null 2>/dev/null; then # SKIP_DEPENDENCY_CHECK
+  if \[ -n "$upload_url" ] && \curl -sf --max-time 10 -X PUT -H 'x-ms-blob-type: BlockBlob' --data-binary @"$dir/archive" "$upload_url" 1>/dev/null 2>/dev/null; then
     \curl -sf --max-time 10 -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" -H 'Content-Type: application/json' -d "{\"key\":\"$key\",\"version\":\"$version\",\"size_bytes\":$(\wc -c <"$dir/archive" | \tr -d ' ')}" "$service/FinalizeCacheEntryUpload" 1>/dev/null 2>/dev/null || true # SKIP_DEPENDENCY_CHECK
   fi
   \rm -rf "$dir"
