@@ -286,7 +286,7 @@ otel_shutdown
 ```
 
 ## Configuration
-You can configure the underlying SDK with the same variables as any other OpenTelemetry SDK as described <a href="https://opentelemetry.io/docs/languages/sdk-configuration/">here</a>. Currently only the `otlp`, `console`, and `none` exporters are supported. In addition to that, use the following environment variables to further configure behavior of this project:
+You can configure the underlying SDK with the same variables as any other OpenTelemetry SDK as described <a href="https://opentelemetry.io/docs/languages/sdk-configuration/">here</a>. Currently only the `otlp`, `console`, and `none` exporters are supported. For the `otlp` exporter, the protocols `http/protobuf` (default), `http/json`, and `grpc` are supported via `OTEL_EXPORTER_OTLP_PROTOCOL` (or the signal specific `OTEL_EXPORTER_OTLP_{TRACES,METRICS,LOGS}_PROTOCOL`). The `grpc` protocol is only available on `x86_64` and `aarch64`, because the gRPC library does not provide pre-built packages for other architectures. In addition to that, use the following environment variables to further configure behavior of this project:
 
 | Variable                                    | Values          | Default                                      | Description                                                                                 | State        |
 |---------------------------------------------|-----------------|----------------------------------------------|---------------------------------------------------------------------------------------------|--------------|

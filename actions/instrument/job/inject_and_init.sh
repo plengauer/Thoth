@@ -766,7 +766,7 @@ echo "::endgroup::"
 
 echo "::group::Setting Up SDK Factory"
 mv sdk_factory.py sdk_factory.py.backup
-cat /usr/share/opentelemetry_shell/sdk.py | grep -E 'from|import' | while read -r line; do echo "$line"; done | sort -u >>sdk_factory.py
+cat /usr/share/opentelemetry_shell/sdk.py | grep -E '^[[:space:]]*(import|from)[[:space:]]' | while read -r line; do echo "$line"; done | sort -u >>sdk_factory.py
 cat sdk_factory.py.backup >>sdk_factory.py
 rm sdk_factory.py.backup
 echo "::endgroup::"

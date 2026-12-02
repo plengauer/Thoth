@@ -7,6 +7,22 @@ initialized_traces = False
 initialized_metrics = False
 initialized_logs = False
 
+def otlp_protocol(signal):
+    return os.environ.get('OTEL_EXPORTER_OTLP_' + signal + '_PROTOCOL') or os.environ.get('OTEL_EXPORTER_OTLP_PROTOCOL') or 'http/protobuf'
+
+# imported lazily, so that a protocol is only required to be available when the otlp exporter is actually selected
+def otlp_exporter(signal):
+    import importlib
+    protocol = otlp_protocol(signal)
+    package = {'http/json': 'opentelemetry.exporter.otlp.json.http', 'http/protobuf': 'opentelemetry.exporter.otlp.proto.http', 'grpc': 'opentelemetry.exporter.otlp.proto.grpc'}.get(protocol, 'opentelemetry.exporter.otlp.proto.http')
+    module, name = {'TRACES': ('trace_exporter', 'OTLPSpanExporter'), 'METRICS': ('metric_exporter', 'OTLPMetricExporter'), 'LOGS': ('_log_exporter', 'OTLPLogExporter')}[signal]
+    try:
+        return getattr(importlib.import_module(package + '.' + module), name)
+    except ImportError as e:
+        if protocol == 'grpc':
+            raise Exception('The grpc protocol is not available on this platform, use http/protobuf or http/json instead: ' + str(e)) from e
+        raise
+
 resource: dict = {}
 final_resources = None
 detected_resources = None
@@ -209,11 +225,10 @@ def handle(scope, version, command, arguments):
         from opentelemetry.sdk.trace.sampling import DEFAULT_ON, DEFAULT_OFF, TraceIdRatioBased, ParentBased
         from opentelemetry.sdk.trace.id_generator import RandomIdGenerator
         from opentelemetry.sdk.trace.export import SimpleSpanProcessor, BatchSpanProcessor, ConsoleSpanExporter
-        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         traces_exporters = os.environ.get('OTEL_TRACES_EXPORTER', 'otlp')
         sampling_strategy = os.environ.get('OTEL_TRACES_SAMPLER', 'parentbased_always_on')
         sampling_strategy_arg = os.environ.get('OTEL_TRACES_SAMPLER_ARG', '1.0')
-        # careful: actions/instrument/job/inject_and_init.sh greps this file for module-loading keywords to pre-warm its SDK factory, so those substrings must not appear in ordinary statements
+        # careful: actions/instrument/job/inject_and_init.sh hoists every line starting with an import or from statement to the top level of its SDK factory to pre-warm it, so such lines must be valid on their own and must not fail on any platform
         for propagator in get_propagators():
             if propagator not in ('tracecontext', 'b3', 'baggage', 'none'):
                 print('Unsupported propagator, ignoring: ' + propagator, file=sys.stderr)
@@ -265,7 +280,7 @@ def handle(scope, version, command, arguments):
                 elif traces_exporter == 'console':
                     tracer_provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
                 elif traces_exporter == 'otlp':
-                    tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+                    tracer_provider.add_span_processor(BatchSpanProcessor(otlp_exporter('TRACES')()))
                 else:
                     raise Exception('Unknown exporter: ' + traces_exporter)
             set_tracer_provider(tracer_provider)
@@ -275,7 +290,6 @@ def handle(scope, version, command, arguments):
         from opentelemetry.metrics import set_meter_provider
         from opentelemetry.sdk.metrics import MeterProvider
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader, ConsoleMetricExporter
-        from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
         metrics_exporters = os.environ.get('OTEL_METRICS_EXPORTER', 'otlp')
         if metrics_exporters:
             metric_readers = []
@@ -287,7 +301,7 @@ def handle(scope, version, command, arguments):
                 elif metrics_exporter == 'console':
                     metric_readers.append(PeriodicExportingMetricReader(ConsoleMetricExporter()))
                 elif metrics_exporter == 'otlp':
-                    metric_readers.append(PeriodicExportingMetricReader(OTLPMetricExporter()))
+                    metric_readers.append(PeriodicExportingMetricReader(otlp_exporter('METRICS')()))
                 else:
                     raise Exception('Unknown exporter: ' + metrics_exporter)
             set_meter_provider(MeterProvider(metric_readers = metric_readers, resource=final_resources))
@@ -297,7 +311,6 @@ def handle(scope, version, command, arguments):
         from opentelemetry._logs import set_logger_provider
         from opentelemetry.sdk._logs import LoggerProvider
         from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, ConsoleLogRecordExporter
-        from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
         logs_exporters = os.environ.get('OTEL_LOGS_EXPORTER', 'otlp')
         if logs_exporters:
             logger_provider = LoggerProvider(resource=final_resources)
@@ -309,7 +322,7 @@ def handle(scope, version, command, arguments):
                 elif logger_exporter == 'console':
                     logger_provider.add_log_record_processor(BatchLogRecordProcessor(ConsoleLogRecordExporter()))
                 elif logger_exporter == 'otlp':
-                    logger_provider.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+                    logger_provider.add_log_record_processor(BatchLogRecordProcessor(otlp_exporter('LOGS')()))
                 else:
                     raise Exception('Unknown exporter: ' + logger_exporter)
             set_logger_provider(logger_provider)

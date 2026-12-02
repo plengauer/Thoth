@@ -732,7 +732,7 @@ jobs:
         exporter_logs: ['otlp', 'console']
         exporter_metrics: ['otlp', 'console']
         exporter_traces: ['otlp', 'console']
-        protocol: ['http/protobuf', 'http/json']
+        protocol: ['http/protobuf', 'http/json'] # 'grpc'
       fail-fast: false
     permissions:
       contents: read
