@@ -467,7 +467,8 @@ resolve_caller_context() {
     discussion) body_path=.discussion.body actions='created edited' ;;
   esac
   if [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
-    # the last context comment wins, it is the one added by the most recent author of the body, see the gh instrumentation
+    # context comments are only ever appended, so the last one in the body is the most recent one, see the gh and node.js instrumentations
+    # this is the last comment rather than the last line, because generated release notes are put after a given body, so there it comes first
     context_comment="$(jq -r "$body_path // empty" "$GITHUB_EVENT_PATH" 2>/dev/null | grep -oE '<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->' | tail -n 1 | tr ' ' '\n' || true)"
     caller_traceparent="$(printf '%s\n' "$context_comment" | sed -n 's/^traceparent=//p' | head -n 1)"
     caller_tracestate="$(printf '%s\n' "$context_comment" | sed -n 's/^tracestate=//p' | head -n 1)"

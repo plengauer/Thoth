@@ -9,7 +9,6 @@ const diagnostics_channel = require('diagnostics_channel');
 const http = require('http');
 const https = require('https');
 
-const context_comment_pattern = /\s*<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->/g;
 let api_url;
 try {
   api_url = new URL(process.env.GITHUB_API_URL || 'https://api.github.com');
@@ -52,7 +51,7 @@ function context_comment() {
   return fields.length ? '<!-- ' + fields.join(' ') + ' -->' : null;
 }
 
-// returns the rewritten body, or null if the body is not a JSON object with a string body field
+// returns the rewritten payload, or null if it has neither a string body field nor generated release notes without a body
 function rewrite(text, comment) {
   let json;
   try {
@@ -60,9 +59,15 @@ function rewrite(text, comment) {
   } catch (err) {
     return null;
   }
-  if (!json || typeof json != 'object' || Array.isArray(json) || typeof json.body != 'string') return null;
-  const body = json.body.replace(context_comment_pattern, '');
-  json.body = body ? body + '\n\n' + comment : comment;
+  if (!json || typeof json != 'object' || Array.isArray(json)) return null;
+  if (typeof json.body == 'string') {
+    json.body = json.body ? json.body + '\n\n' + comment : comment;
+  } else if (json.generate_release_notes === true && json.body == null) {
+    // the API puts a given body in front of the generated notes, so the context comment ends up first rather than last in that case
+    json.body = comment;
+  } else {
+    return null;
+  }
   return JSON.stringify(json);
 }
 

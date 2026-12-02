@@ -24,6 +24,9 @@ const body = JSON.stringify({ body: 'from http' });
 const request = require('http').request(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/issues/42/comments', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } }, response => response.resume());
 request.end(body);
 CLIENT
+\cat >"$dir"/release.js <<'CLIENT'
+fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/releases', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tag_name: 'v1.0.0', generate_release_notes: true }) }).then(response => response.text());
+CLIENT
 \cat >"$dir"/other.js <<'CLIENT'
 fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/actions/runs', { method: 'POST', body: JSON.stringify({ body: 'untouched' }) }).then(response => response.text());
 CLIENT
@@ -50,7 +53,10 @@ for deep in FALSE TRUE; do
   export OTEL_SHELL_CONFIG_INJECT_DEEP="$deep"
   rm -f "$dir"/requests
   node "$dir"/fetch.js "$deep"
-  assert_context fetch /repos/octocat/hello-world/issues 'from fetch'
+  assert_context fetch /repos/octocat/hello-world/issues 'from fetch <!-- traceparent=00-ffffffffffffffffffffffffffffffff-ffffffffffffffff-01 -->'
+  node "$dir"/release.js "$deep"
+  assert_context release /repos/octocat/hello-world/releases "$(last_body /repos/octocat/hello-world/releases | grep '^<!-- traceparent=')"
+  assert_equals 1 "$(last_body /repos/octocat/hello-world/releases | grep -c .)"
   node "$dir"/http.js "$deep"
   assert_context http /repos/octocat/hello-world/issues/42/comments 'from http'
   node "$dir"/other.js
