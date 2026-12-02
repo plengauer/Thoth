@@ -378,6 +378,19 @@ Customize your spans by marking them as failed. This is only possible between `o
 otel_span_error "$span_handle"
 ```
 
+### Span Restart and Cancel
+Sometimes the context of a span is needed before the operation it represents actually starts, e.g., to hand it to a remote system. Create the span early, use its context, and then either move its start time to the actual start of the operation or throw the span away if the operation never happens. Both are only possible between `otel_span_start` and `otel_span_end` for the respective span handle. A cancelled span is never exported and its handle must not be used afterwards. Please note, that context that was already handed out will then refer to a span that does not exist.
+```bash
+span_handle="$(otel_span_start CLIENT my span)"
+# ... hand out the context of the span, prepare the operation
+otel_span_restart "$span_handle" # the span starts now (an optional @timestamp can be passed as second argument)
+# ... run the operation
+otel_span_end "$span_handle"
+
+span_handle="$(otel_span_start CLIENT my other span)"
+otel_span_cancel "$span_handle" # the span is dropped without being exported
+```
+
 ### Span Activation
 Customize your spans by marking them as failed. This is only possible between `otel_span_start` and `otel_span_end` for the respective span handle. Please note, that `span_start` does not automatically activate a span, nor does `span_end` automatically deactivate it.
 ```bash

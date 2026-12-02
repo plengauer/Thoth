@@ -26,6 +26,14 @@ _otel_workflow_has_input() {
   ' "$1"
 }
 
+_otel_gh_url_matches() {
+  # shellcheck disable=SC2254 # the pattern is deliberately a glob
+  case "$1" in
+    $2) \return 0 ;;
+    *) \return 1 ;;
+  esac
+}
+
 _otel_propagate_gh() {
   case "$-" in
     *m*)
@@ -34,11 +42,8 @@ _otel_propagate_gh() {
       ;;
     *) local job_control=0 ;;
   esac
-  local stderr_pipe="$(\mktemp -u)_opentelemetry_shell_$$.stderr.gh.pipe"
-  \mkfifo "$stderr_pipe"
-  _otel_pipe_gh_stderr <"$stderr_pipe" >&2 &
-  local stderr_pid="$!"
   local is_dispatch=0
+  local dispatch_url_pattern=""
   local input=""
   local input_file=""
   local previous=""
@@ -55,8 +60,14 @@ _otel_propagate_gh() {
   local arg
   for arg in "$@"; do
     case "$arg" in
-      repos/*/actions/workflows/*/dispatches | /repos/*/actions/workflows/*/dispatches) local workflow_path="${arg#/}" ;;
-      repos/*/dispatches | /repos/*/dispatches) local is_dispatch=1 ;;
+      repos/*/actions/workflows/*/dispatches | /repos/*/actions/workflows/*/dispatches)
+        local workflow_path="${arg#/}"
+        local dispatch_url_pattern="*/repos/*/actions/workflows/*/dispatches" # gh expands placeholders like {owner} and encodes names, and GitHub Enterprise Server prefixes /api/v3, so match generically
+        ;;
+      repos/*/dispatches | /repos/*/dispatches)
+        local is_dispatch=1
+        local dispatch_url_pattern="*/repos/*/dispatches" # gh expands placeholders like {owner} and {repo}, and GitHub Enterprise Server prefixes /api/v3, so match generically
+        ;;
       --input=*) local input="${arg#--input=}" ;;
       --repo=*) local workflow_repo="${arg#--repo=}" ;;
       --ref=*) local workflow_ref="${arg#--ref=}" ;;
@@ -87,6 +98,20 @@ _otel_propagate_gh() {
     esac
     local previous="$arg"
   done
+  # The context that is injected into a dispatch must be the one of the HTTP request that performs the dispatch.
+  # That request is only known once gh logged it (after it was sent), so a span is created up front, injected, and then claimed by the first request that looks like the dispatch.
+  if \[ "${2:-}" = workflow ] && \[ "${3:-}" = run ]; then local dispatch_url_pattern="*/repos/*/actions/workflows/*/dispatches"; fi
+  if \[ "${2:-}" != api ] && \[ "${2:-}" != workflow ]; then local dispatch_url_pattern=""; fi
+  local dispatch_span_handle=""
+  if \[ -n "$dispatch_url_pattern" ] && \[ -n "${TRACEPARENT:-}${B3:-}" ]; then
+    local dispatch_span_handle="$(otel_span_start CLIENT POST)"
+    if \[ -z "$dispatch_span_handle" ]; then local dispatch_url_pattern=""; fi
+  fi
+  local stderr_pipe="$(\mktemp -u)_opentelemetry_shell_$$.stderr.gh.pipe"
+  \mkfifo "$stderr_pipe"
+  _otel_pipe_gh_stderr "$dispatch_span_handle" "$dispatch_url_pattern" <"$stderr_pipe" >&2 &
+  local stderr_pid="$!"
+  if \[ -n "$dispatch_span_handle" ]; then otel_span_activate "$dispatch_span_handle"; fi
   if \[ "${2:-}" = api ] && \[ "$is_dispatch" = 1 ] && \[ -n "${TRACEPARENT:-}${B3:-}${BAGGAGE:-}" ]; then
     if \[ -n "$input" ]; then
       local input_file="$(\mktemp)"
@@ -171,6 +196,7 @@ _otel_propagate_gh() {
       if \[ "$add_baggage" = true ]; then \set -- "$@" -f "${prefix}baggage${suffix}=$BAGGAGE"; fi
     fi
   fi
+  if \[ -n "$dispatch_span_handle" ]; then otel_span_deactivate; fi
   local exit_code=0
   if \[ -n "$stdin_file" ]; then
     GH_DEBUG=api _otel_call "$@" 2>"$stderr_pipe" <"$stdin_file" || exit_code="$?"
@@ -220,6 +246,8 @@ _otel_propagate_gh() {
 # < X-Xss-Protection: 0
 
 _otel_pipe_gh_stderr() {
+  local dispatch_span_handle="${1:-}"
+  local dispatch_url_pattern="${2:-}"
   case "${GH_DEBUG:-false}" in
     true) is_verbose=1 ;;
     yes) is_verbose=1 ;;
@@ -308,7 +336,14 @@ _otel_pipe_gh_stderr() {
       otel_observation_attribute_typed "$observation_handle" string url.scheme="$protocol"
       otel_observation_attribute_typed "$observation_handle" string http.request.method="$method"
       otel_counter_observe "$http_client_active_requests_handle" "$observation_handle"
-      local span_handle="$(otel_span_start CLIENT "$method")"
+      if \[ -n "$dispatch_span_handle" ] && \[ "$method" = POST ] && _otel_gh_url_matches "${path_and_query%%\?*}" "$dispatch_url_pattern"; then
+        local span_handle="$dispatch_span_handle"
+        local dispatch_span_handle=""
+        otel_span_restart "$span_handle"
+        otel_span_name "$span_handle" "$method"
+      else
+        local span_handle="$(otel_span_start CLIENT "$method")"
+      fi
       local time_start="$(\date +%s.%N)"
       otel_span_attribute_typed "$span_handle" string network.transport=tcp
       otel_span_attribute_typed "$span_handle" string network.protocol.name="${protocol%s}"
@@ -404,6 +439,7 @@ _otel_pipe_gh_stderr() {
     otel_counter_observe "$http_client_open_connections_handle" "$observation_handle"
   fi
   # jscpd:ignore-end
+  if \[ -n "$dispatch_span_handle" ]; then otel_span_cancel "$dispatch_span_handle"; fi
 }
 
 _otel_alias_prepend gh _otel_propagate_gh
