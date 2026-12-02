@@ -10,7 +10,7 @@ const server = require('http').createServer((request, response) => {
   let body = '';
   request.on('data', data => body += data);
   request.on('end', () => {
-    fs.appendFileSync(process.argv[2] + '/requests', JSON.stringify({ method: request.method, path: request.url, body: (() => { try { return JSON.parse(body).body; } catch (err) { return body; } })() }) + '\n');
+    fs.appendFileSync(process.argv[2] + '/requests', JSON.stringify({ method: request.method, path: request.url, traceparent: request.headers.traceparent || null, body: (() => { try { return JSON.parse(body).body; } catch (err) { return body; } })() }) + '\n');
     response.setHeader('content-type', 'application/json');
     response.end('{}');
   });
@@ -42,11 +42,17 @@ last_body() {
   jq -rs --arg path "$1" '[.[] | select(.path == $path)] | last | .body' "$dir"/requests
 }
 
+last_traceparent() {
+  jq -rs --arg path "$1" '[.[] | select(.path == $path)] | last | .traceparent' "$dir"/requests
+}
+
 assert_context() {
   local span="$(resolve_span ".name == \"node $dir/$1.js $deep\"")"
   local body="$(last_body "$2")"
   assert_equals "$3" "$(\printf '%s' "$body" | head -n 1)"
   assert_equals "$(\echo "$span" | jq -r '.context.trace_id' | cut -d x -f 2)" "$(\printf '%s' "$body" | tail -n 1 | sed -n 's/^<!-- traceparent=00-\([0-9a-f]*\)-[0-9a-f]*-[0-9a-f]* -->$/\1/p')"
+  # with deep instrumentation, the request is a span of its own, and its context (sent as header by the instrumentation) is the one in the comment
+  if [ "$deep" = TRUE ]; then assert_equals "$(last_traceparent "$2")" "$(\printf '%s' "$body" | tail -n 1 | sed -n 's/^<!-- traceparent=\([0-9a-f-]*\) -->$/\1/p')"; fi
 }
 
 for deep in FALSE TRUE; do

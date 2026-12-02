@@ -74,3 +74,10 @@ process.on('SIGINT', () => sdk.shutdown());
 process.on('SIGQUIT', () => sdk.shutdown())
 
 sdk.start();
+
+// the propagation of the context through request bodies to the github api must see the request spans of the instrumentations, so it has to come after them
+try {
+  require('./deep.github.js').resubscribe();
+} catch (err) {
+  // never break the application because of propagation
+}
