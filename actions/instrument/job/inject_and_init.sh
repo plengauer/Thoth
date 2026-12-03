@@ -555,7 +555,10 @@ while [ "$count" -lt 60 ] && ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_R
     [ -z "${caller_b3:-}" ] || echo "B3=$caller_b3"
   } >"$opentelemetry_root_dir"/caller_otel_propagation
   [ -s "$opentelemetry_root_dir"/caller_otel_propagation ] || rm "$opentelemetry_root_dir"/caller_otel_propagation
-  gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"/* || true
+  # artifact names are not unique, so uploading does not fail if another job was faster; check again right before to keep duplicates rare (all jobs pick the oldest one anyway, see gh_artifact_download)
+  if ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$(mktemp -d)" &>/dev/null); then
+    gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"/* || true
+  fi
   rm -f "$opentelemetry_root_dir"/*
   otel_shutdown
   count=$((count + 1))

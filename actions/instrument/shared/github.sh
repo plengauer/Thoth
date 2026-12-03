@@ -90,7 +90,8 @@ export -f gh_artifacts
 gh_artifact_download() {
   local artifact_filename="$(mktemp)" status=1
   # the file must be non-empty: mktemp creates it, so a mere readability check would pass without any download
-  gh_curl /actions/runs/"$1"/artifacts'?per_page=1&'name="$3" | jq '.artifacts[0].id' | grep -v '^null$' | xargs -r -I '{}' bash -c 'gh_curl "$@"' bash /actions/artifacts/'{}'/zip --head | tr -d '\r' | grep '^location:' | cut -d ' ' -f 2- | xargs -r wget -q -O "$artifact_filename" && [ -s "$artifact_filename" ] && unzip "$artifact_filename" -d "$4" >&2 && status=0
+  # artifact names are NOT unique within a run (concurrent uploads of the same name all succeed), so everybody must agree on the same one: the oldest
+  gh_curl /actions/runs/"$1"/artifacts'?per_page=100&'name="$3" | jq '.artifacts | sort_by(.created_at, .id) | .[0].id' | grep -v '^null$' | xargs -r -I '{}' bash -c 'gh_curl "$@"' bash /actions/artifacts/'{}'/zip --head | tr -d '\r' | grep '^location:' | cut -d ' ' -f 2- | xargs -r wget -q -O "$artifact_filename" && [ -s "$artifact_filename" ] && unzip "$artifact_filename" -d "$4" >&2 && status=0
   rm -f "$artifact_filename"
   return $status
 }
@@ -115,7 +116,7 @@ export -f _gh_results_upload
 gh_artifact_upload() {
   local ids="$(_gh_results_backend_ids)" archive="$(mktemp -u).zip" url
   (cd "$(dirname "$4")" && printf '%s\n' "${@:4}" | xargs -d '\n' -n 1 basename | xargs -d '\n' python3 -m zipfile -c "$archive") || return 1
-  url="$(jq -cn --arg ids "$ids" --arg name "$3" '($ids | split(":")) as [$run, $job] | { workflow_run_backend_id: $run, workflow_job_run_backend_id: $job, name: $name, mime_type: "application/zip", version: 7 }' | _gh_results_call ArtifactService/CreateArtifact | jq -r 'select(.ok) | .signed_upload_url // .signedUploadUrl // empty')" # an artifact name is claimed by the first creator, it must fail (non-ok or http error) for everybody else
+  url="$(jq -cn --arg ids "$ids" --arg name "$3" '($ids | split(":")) as [$run, $job] | { workflow_run_backend_id: $run, workflow_job_run_backend_id: $job, name: $name, mime_type: "application/zip", version: 7 }' | _gh_results_call ArtifactService/CreateArtifact | jq -r 'select(.ok) | .signed_upload_url // .signedUploadUrl // empty')" # the backend does not enforce unique names, so concurrent uploads of the same name all succeed, see gh_artifact_download
   local status=1
   [ -n "$url" ] && _gh_results_upload "$url" "$archive" -H 'Content-Type: application/zip' && jq -cn --arg ids "$ids" --arg name "$3" --arg size "$(stat -c %s "$archive")" --arg hash "sha256:$(sha256sum "$archive" | cut -d ' ' -f 1)" '($ids | split(":")) as [$run, $job] | { workflow_run_backend_id: $run, workflow_job_run_backend_id: $job, name: $name, size: $size, hash: $hash }' | _gh_results_call ArtifactService/FinalizeArtifact | jq -e '.ok' >/dev/null && status=0
   rm -f "$archive"
