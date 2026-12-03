@@ -111,6 +111,7 @@ gh_artifact_download "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" open
 if [ ! -r "$workflow_run_dir"/otel_propagation ] && [ -r "$workflow_run_dir"/traceparent ]; then echo "TRACEPARENT=$(cat "$workflow_run_dir"/traceparent)" >"$workflow_run_dir"/otel_propagation; fi
 if [ ! -r "$workflow_run_dir"/caller_otel_propagation ] && [ -r "$workflow_run_dir"/caller_traceparent ]; then printf 'TRACEPARENT=%s\nTRACESTATE=%s\n' "$(cat "$workflow_run_dir"/caller_traceparent)" "$(cat "$workflow_run_dir"/caller_tracestate 2>/dev/null || true)" >"$workflow_run_dir"/caller_otel_propagation; fi
 if [ -r "$workflow_run_dir"/otel_propagation ]; then export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(sed -n -e 's/^TRACEPARENT=//p' -e 's/^B3=\([^-]*-[^-]*\).*/00-\1-01/p' "$workflow_run_dir"/otel_propagation | head -n 1)"; fi
+if [ -r "$workflow_run_dir"/workflow.context/traceparent ]; then export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(cat "$workflow_run_dir"/workflow.context/traceparent)"; fi # TODO b3 backup if traceparent is not available
 echo "::endgroup::"
 
 echo "::group::Export"
@@ -138,10 +139,13 @@ _otel_resource_attributes_custom() {
 }
 
 otel_init
-export OTEL_PROPAGATORS=tracecontext
-if [ -r "$workflow_run_dir"/caller_otel_propagation ]; then
+export OTEL_PROPAGATORS=tracecontext,b3
+if [ -d "$workflow_run_dir"/caller.context ]; then
   unset TRACEPARENT TRACESTATE B3
-  import_trace_context "$workflow_run_dir"/caller_otel_propagation
+  if [ -r "$workflow_run_dir"/caller.context/traceparent ]; then export TRACEPARENT="$(cat "$workflow_run_dir"/caller.context/traceparent)"
+  if [ -r "$workflow_run_dir"/caller.context/tracestate ]; then export TRACESTATE="$(cat "$workflow_run_dir"/caller.context/tracestate)"
+  if [ -r "$workflow_run_dir"/caller.context/b3 ]; then export B3="$(cat "$workflow_run_dir"/caller.context/b3)"
+  # dont need baggage, we dont do anything with it
 fi
 cicd_pipeline_run_duration_handle="$(otel_counter_create counter cicd.pipeline.run.duration s 'Duration of a pipeline run grouped by pipeline, state and result')"
 cicd_pipeline_run_errors_handle="$(otel_counter_create counter cicd.pipeline.run.errors '{error}' 'The number of errors encountered in pipeline runs')"
