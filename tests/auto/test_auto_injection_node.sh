@@ -64,7 +64,7 @@ args_file="$(mktemp)"
 echo "require('fs').writeFileSync(process.env.ARGS_FILE, process.argv.slice(2).join(','))" | ARGS_FILE="$args_file" node - a b
 assert_equals 'a,b' "$(cat "$args_file")"
 script_file="$(mktemp)"
-echo "require('fs').writeFileSync(process.env.ARGS_FILE, process.argv.slice(2).join(','))" > "$script_file"
+echo "require('fs').writeFileSync(process.env.ARGS_FILE, process.argv.slice(2).join(','))" >"$script_file"
 ARGS_FILE="$args_file" node -- "$script_file" c d
 assert_equals 'c,d' "$(cat "$args_file")"
 rm -f "$args_file" "$script_file"
