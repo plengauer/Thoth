@@ -540,7 +540,8 @@ download_workflow_run_context() {
 }
 while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
   if [ "$count" -gt 0 ]; then sleep $count; fi
-  rm -rf "$opentelemetry_root_dir"/* # whatever an unusable download left behind must not end up in the upload
+  # whatever an unusable download left behind must not end up in the upload
+  rm -rf "${opentelemetry_root_dir:?}"/*
   wait # only join within this loop, because we need to make sure everything is installed properly at this point, in most cases, it is unnecessary though and we can join later
   . otelapi.sh
   # the caller context does not change between iterations, so it is resolved (downloaded) at most once per job, not once per lost race
