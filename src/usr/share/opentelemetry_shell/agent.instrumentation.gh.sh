@@ -26,6 +26,35 @@ _otel_workflow_has_input() {
   ' "$1"
 }
 
+_otel_gh_context_comment() {
+  local context=""
+  if \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext; then
+    local context="traceparent=$TRACEPARENT"
+    local tracestate="$(\printf '%s' "${TRACESTATE:-}" | \tr -d '[:space:]')"
+    if \[ -n "$tracestate" ] && ! _otel_string_contains "$tracestate" -- && ! _otel_string_contains "$tracestate" '>'; then local context="$context tracestate=$tracestate"; fi
+  fi
+  if \[ -n "${B3:-}" ] && _otel_propagator_enabled b3; then local context="${context:+$context }b3=$B3"; fi
+  if \[ -n "${BAGGAGE:-}" ] && _otel_propagator_enabled baggage; then
+    local baggage="$(\printf '%s' "$BAGGAGE" | \tr -d '[:space:]')"
+    if ! _otel_string_contains "$baggage" -- && ! _otel_string_contains "$baggage" '>'; then local context="${context:+$context }baggage=$baggage"; fi
+  fi
+  \[ -n "$context" ] || return 1
+  \printf '<!-- %s -->' "$context"
+}
+
+_otel_gh_body_with_context() {
+  local body="$(\cat)"
+  if \[ -n "$body" ]; then \printf '%s\n\n%s\n' "$body" "$1"; else \printf '%s\n' "$1"; fi
+}
+
+_otel_gh_field_with_context() {
+  case "$2 $1" in
+    '-F @-' | '--field @-') \cat | _otel_gh_body_with_context "$3" ;;
+    '-F @'* | '--field @'*) _otel_gh_body_with_context "$3" <"${1#@}" ;;
+    *) \printf '%s' "$1" | _otel_gh_body_with_context "$3" ;;
+  esac
+}
+
 _otel_gh_url_matches() {
   # shellcheck disable=SC2254 # the pattern is deliberately a glob
   case "$1" in
@@ -43,7 +72,9 @@ _otel_propagate_gh() {
     *) local job_control=0 ;;
   esac
   local is_dispatch=0
-  local dispatch_url_pattern=""
+  local request_url_pattern=""
+  local request_methods=POST
+  local is_body_api=0
   local input=""
   local input_file=""
   local previous=""
@@ -62,11 +93,16 @@ _otel_propagate_gh() {
     case "$arg" in
       repos/*/actions/workflows/*/dispatches | /repos/*/actions/workflows/*/dispatches)
         local workflow_path="${arg#/}"
-        local dispatch_url_pattern="*/repos/*/actions/workflows/*/dispatches" # gh expands placeholders like {owner} and encodes names, and GitHub Enterprise Server prefixes /api/v3, so match generically
+        local request_url_pattern="*/repos/*/actions/workflows/*/dispatches" # gh expands placeholders like {owner} and encodes names, and GitHub Enterprise Server prefixes /api/v3, so match generically
         ;;
       repos/*/dispatches | /repos/*/dispatches)
         local is_dispatch=1
-        local dispatch_url_pattern="*/repos/*/dispatches" # gh expands placeholders like {owner} and {repo}, and GitHub Enterprise Server prefixes /api/v3, so match generically
+        local request_url_pattern="*/repos/*/dispatches" # gh expands placeholders like {owner} and {repo}, and GitHub Enterprise Server prefixes /api/v3, so match generically
+        ;;
+      repos/*/issues | repos/*/issues/* | repos/*/pulls | repos/*/pulls/* | repos/*/releases | repos/*/releases/* | repos/*/commits/*/comments | repos/*/comments/* | /repos/*/issues | /repos/*/issues/* | /repos/*/pulls | /repos/*/pulls/* | /repos/*/releases | /repos/*/releases/* | /repos/*/commits/*/comments | /repos/*/comments/*)
+        local is_body_api=1
+        local request_url_pattern="*/repos/*" # gh api sends a single request, the one that writes the body
+        local request_methods="POST PATCH PUT"
         ;;
       --input=*) local input="${arg#--input=}" ;;
       --repo=*) local workflow_repo="${arg#--repo=}" ;;
@@ -100,18 +136,28 @@ _otel_propagate_gh() {
   done
   # The context that is injected into a dispatch must be the one of the HTTP request that performs the dispatch.
   # That request is only known once gh logged it (after it was sent), so a span is created up front, injected, and then claimed by the first request that looks like the dispatch.
-  if \[ "${2:-}" = workflow ] && \[ "${3:-}" = run ]; then local dispatch_url_pattern="*/repos/*/actions/workflows/*/dispatches"; fi
-  if \[ "${2:-}" != api ] && \[ "${2:-}" != workflow ]; then local dispatch_url_pattern=""; fi
-  local dispatch_span_handle=""
-  if \[ -n "$dispatch_url_pattern" ] && \[ -n "${TRACEPARENT:-}${B3:-}" ]; then
-    local dispatch_span_handle="$(otel_span_start CLIENT POST)"
-    if \[ -z "$dispatch_span_handle" ]; then local dispatch_url_pattern=""; fi
+  # The same goes for the context comment in a body that is written via the REST API (gh api, gh release). The other commands that write bodies use GraphQL,
+  # where the request that writes the body cannot be told apart from other queries by its URL, so they inject the context of the gh command instead.
+  case "${2:-} ${3:-}" in
+    'workflow run') local request_url_pattern="*/repos/*/actions/workflows/*/dispatches" ;;
+    'release create') local request_url_pattern="*/repos/*/releases" ;; # not .../releases/generate-notes, which gh may call first
+    'release edit')
+      local request_url_pattern="*/repos/*/releases/*" # after a GET of the release by its tag
+      local request_methods=PATCH
+      ;;
+    'api '* | 'workflow '*) ;;
+    *) local request_url_pattern="" ;;
+  esac
+  local request_span_handle=""
+  if \[ -n "$request_url_pattern" ] && \[ -n "${TRACEPARENT:-}${B3:-}" ]; then
+    local request_span_handle="$(otel_span_start CLIENT POST)"
+    if \[ -z "$request_span_handle" ]; then local request_url_pattern=""; fi
   fi
   local stderr_pipe="$(\mktemp -u)_opentelemetry_shell_$$.stderr.gh.pipe"
   \mkfifo "$stderr_pipe"
-  _otel_pipe_gh_stderr "$dispatch_span_handle" "$dispatch_url_pattern" <"$stderr_pipe" >&2 &
+  _otel_pipe_gh_stderr "$request_span_handle" "$request_url_pattern" "$request_methods" <"$stderr_pipe" >&2 &
   local stderr_pid="$!"
-  if \[ -n "$dispatch_span_handle" ]; then otel_span_activate "$dispatch_span_handle"; fi
+  if \[ -n "$request_span_handle" ]; then otel_span_activate "$request_span_handle"; fi
   if \[ "${2:-}" = api ] && \[ "$is_dispatch" = 1 ] && \[ -n "${TRACEPARENT:-}${B3:-}${BAGGAGE:-}" ]; then
     if \[ -n "$input" ]; then
       local input_file="$(\mktemp)"
@@ -196,7 +242,98 @@ _otel_propagate_gh() {
       if \[ "$add_baggage" = true ]; then \set -- "$@" -f "${prefix}baggage${suffix}=$BAGGAGE"; fi
     fi
   fi
-  if \[ -n "$dispatch_span_handle" ]; then otel_span_deactivate; fi
+  local body_file=""
+  local context_comment=""
+  local text_flag=""
+  local text_short=""
+  local file_flag=""
+  case "${2:-} ${3:-}" in
+    'issue create' | 'issue comment' | 'issue edit' | 'pr create' | 'pr comment' | 'pr edit' | 'pr review') local text_flag=--body text_short=-b file_flag=--body-file ;;
+    'issue close' | 'issue reopen' | 'pr close' | 'pr reopen') local text_flag=--comment text_short=-c ;;
+    'release create' | 'release edit') local text_flag=--notes text_short=-n file_flag=--notes-file ;;
+  esac
+  if \[ -n "$text_flag" ] && context_comment="$(_otel_gh_context_comment)"; then
+    local body_mode=""
+    local body_value=""
+    local is_generated=0
+    local previous=""
+    for arg in "$@"; do
+      case "$previous" in
+        "$text_flag" | "$text_short")
+          local body_mode=text body_value="$arg" previous=""
+          continue
+          ;;
+        "${file_flag:-"$text_flag"}" | -F)
+          if \[ -n "$file_flag" ]; then local body_mode=file body_value="$arg"; fi
+          local previous=""
+          continue
+          ;;
+      esac
+      case "$arg" in
+        --)
+          local body_mode=""
+          break
+          ;;
+        "$text_flag"=*) local body_mode=text body_value="${arg#*=}" ;;
+        "$text_short"?*) local body_mode=text body_value="${arg#"$text_short"}" ;;
+        "${file_flag:-"$text_flag"}"=*) if \[ -n "$file_flag" ]; then local body_mode=file body_value="${arg#*=}"; fi ;;
+        -F?*) if \[ -n "$file_flag" ]; then local body_mode=file body_value="${arg#-F}"; fi ;;
+        --generate-notes | --generate-notes=true | --notes-from-tag | --notes-from-tag=true) if \[ "$3" = create ]; then local is_generated=1; fi ;;
+      esac
+      local previous="$arg"
+    done
+    # gh and the API put given notes in front of generated ones, so the context comment ends up first rather than last in that case
+    if \[ -z "$body_mode" ] && \[ "$is_generated" = 1 ]; then local body_mode=text; fi
+    case "$body_mode" in
+      text) \set -- "$@" "$text_flag" "$(\printf '%s' "$body_value" | _otel_gh_body_with_context "$context_comment")" ;;
+      file)
+        local body_file="$(\mktemp)"
+        if \[ "$body_value" = - ]; then \cat; else \cat "$body_value"; fi | _otel_gh_body_with_context "$context_comment" >"$body_file" && \set -- "$@" "$file_flag" "$body_file"
+        ;;
+    esac
+  fi
+  if \[ "${2:-}" = api ]; then
+    if \[ "$is_body_api" = 1 ] && context_comment="$(_otel_gh_context_comment)"; then
+      local count="$#"
+      local previous=""
+      local input=""
+      local has_body=0
+      local is_generated=0
+      while \[ "$count" -gt 0 ]; do
+        local arg="$1"
+        shift
+        local count="$((count - 1))"
+        case "$previous" in
+          -f | -F | --field | --raw-field)
+            case "$arg" in
+              body=*) \set -- "$@" --raw-field "body=$(_otel_gh_field_with_context "${arg#body=}" "$previous" "$context_comment")" && local has_body=1 ;;
+              generate_release_notes=true) \set -- "$@" "$previous" "$arg" && local is_generated=1 ;;
+              *) \set -- "$@" "$previous" "$arg" ;;
+            esac
+            local previous=""
+            continue
+            ;;
+          --input) local input="$arg" ;;
+        esac
+        case "$arg" in
+          -f | -F | --field | --raw-field) ;;
+          -fbody=* | --raw-field=body=*) \set -- "$@" --raw-field "body=$(_otel_gh_field_with_context "${arg#*body=}" -f "$context_comment")" && local has_body=1 ;;
+          -Fbody=* | --field=body=*) \set -- "$@" --raw-field "body=$(_otel_gh_field_with_context "${arg#*body=}" -F "$context_comment")" && local has_body=1 ;;
+          -fgenerate_release_notes=true | -Fgenerate_release_notes=true | --field=generate_release_notes=true | --raw-field=generate_release_notes=true) \set -- "$@" "$arg" && local is_generated=1 ;;
+          --input=*) local input="${arg#--input=}" && \set -- "$@" "$arg" ;;
+          *) \set -- "$@" "$arg" ;;
+        esac
+        local previous="$arg"
+      done
+      if \[ -n "$previous" ] && { \[ "$previous" = -f ] || \[ "$previous" = -F ] || \[ "$previous" = --field ] || \[ "$previous" = --raw-field ]; }; then \set -- "$@" "$previous"; fi
+      if \[ "$is_generated" = 1 ] && \[ "$has_body" = 0 ] && \[ -z "$input" ]; then \set -- "$@" --raw-field "body=$context_comment"; fi
+      if \[ -n "$input" ]; then
+        local body_file="$(\mktemp)"
+        if \[ "$input" = - ]; then \cat; else \cat "$input"; fi | \jq --arg context "$context_comment" 'if (type == "object") and ((.body | type) == "string") then .body |= (if . == "" then $context else . + "\n\n" + $context end) elif (type == "object") and .generate_release_notes == true and .body == null then .body = $context else . end' >"$body_file" && \set -- "$@" --input "$body_file"
+      fi
+    fi
+  fi
+  if \[ -n "$request_span_handle" ]; then otel_span_deactivate; fi
   local exit_code=0
   if \[ -n "$stdin_file" ]; then
     GH_DEBUG=api _otel_call "$@" 2>"$stderr_pipe" <"$stdin_file" || exit_code="$?"
@@ -206,6 +343,7 @@ _otel_propagate_gh() {
   \wait "$stderr_pid"
   \rm "$stderr_pipe"
   if \[ -n "$input_file" ]; then \rm -f "$input_file"; fi
+  if \[ -n "$body_file" ]; then \rm -f "$body_file"; fi
   if \[ "$job_control" = 1 ]; then \set -m; fi
   return "$exit_code"
 }
@@ -246,8 +384,9 @@ _otel_propagate_gh() {
 # < X-Xss-Protection: 0
 
 _otel_pipe_gh_stderr() {
-  local dispatch_span_handle="${1:-}"
-  local dispatch_url_pattern="${2:-}"
+  local request_span_handle="${1:-}"
+  local request_url_pattern="${2:-}"
+  local request_methods="${3:-POST}"
   case "${GH_DEBUG:-false}" in
     true) is_verbose=1 ;;
     yes) is_verbose=1 ;;
@@ -336,9 +475,9 @@ _otel_pipe_gh_stderr() {
       otel_observation_attribute_typed "$observation_handle" string url.scheme="$protocol"
       otel_observation_attribute_typed "$observation_handle" string http.request.method="$method"
       otel_counter_observe "$http_client_active_requests_handle" "$observation_handle"
-      if \[ -n "$dispatch_span_handle" ] && \[ "$method" = POST ] && _otel_gh_url_matches "${path_and_query%%\?*}" "$dispatch_url_pattern"; then
-        local span_handle="$dispatch_span_handle"
-        local dispatch_span_handle=""
+      if \[ -n "$request_span_handle" ] && _otel_string_contains " $request_methods " " $method " && _otel_gh_url_matches "${path_and_query%%\?*}" "$request_url_pattern"; then
+        local span_handle="$request_span_handle"
+        local request_span_handle=""
         otel_span_restart "$span_handle"
         otel_span_name "$span_handle" "$method"
       else
@@ -439,7 +578,7 @@ _otel_pipe_gh_stderr() {
     otel_counter_observe "$http_client_open_connections_handle" "$observation_handle"
   fi
   # jscpd:ignore-end
-  if \[ -n "$dispatch_span_handle" ]; then otel_span_cancel "$dispatch_span_handle"; fi
+  if \[ -n "$request_span_handle" ]; then otel_span_cancel "$request_span_handle"; fi
 }
 
 _otel_alias_prepend gh _otel_propagate_gh

@@ -452,24 +452,98 @@ fi
 echo "::endgroup::"
 
 echo "::group::Resolve Trace Context"
+# pushes carry no payload that could hold a trace context, so the git instrumentation saves it per pushed commit in the actions cache instead.
+# the entry restores to a fixed path per commit, see the git instrumentation, which saves it with the same cache functions as here.
+push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
+export OTEL_SHELL_GITHUB_FUNCTIONS="$(readlink -f ../shared/github.sh)"
 opentelemetry_root_dir="$(mktemp -d)"
-if [ "$GITHUB_EVENT_NAME" = repository_dispatch ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-  caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
-  caller_tracestate="$(jq -r '(.client_payload // .inputs).tracestate // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
-  caller_b3="$(jq -r '(.client_payload // .inputs).b3 // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
-  caller_baggage="$(jq -r '(.client_payload // .inputs).baggage // empty' "$GITHUB_EVENT_PATH" 2>/dev/null | tr -d '\r\n' || true)"
-fi
+# The caller context is only needed by the job that wins the race to upload the trace context of the workflow run.
+# All other jobs download it instead, so it is resolved inside the loop, possibly more than once, rather than upfront by every job.
+resolve_caller_context() {
+  unset caller_traceparent caller_tracestate caller_b3 caller_baggage
+  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit='' pushed_commit_file='' pushed_commit_context=''
+  case "$GITHUB_EVENT_NAME" in
+    workflow_run)
+      # the context in the artifact of the triggering run is the one of its workflow span (see the workflow-level instrumentation), which becomes the parent
+      triggering_run_dir="$(mktemp -d)"
+      if gh_artifact_download "$(jq -r '.workflow_run.id // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" "" opentelemetry_workflow_run_"$(jq -r '.workflow_run.run_attempt // 1' "$GITHUB_EVENT_PATH" 2>/dev/null || echo 1)" "$triggering_run_dir" 2>/dev/null; then
+        caller_traceparent="$(sed -n 's/^TRACEPARENT=//p' "$triggering_run_dir"/otel_propagation 2>/dev/null | head -n 1)"
+        caller_tracestate="$(sed -n 's/^TRACESTATE=//p' "$triggering_run_dir"/otel_propagation 2>/dev/null | head -n 1)"
+        caller_b3="$(sed -n 's/^B3=//p' "$triggering_run_dir"/otel_propagation 2>/dev/null | head -n 1)"
+        caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$triggering_run_dir"/otel_propagation 2>/dev/null | head -n 1)"
+      fi
+      rm -rf "$triggering_run_dir"
+      ;;
+    push)
+      # an instrumented git push in github actions saves its context under the pushed commit, see the git instrumentation
+      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then pushed_commit="$GITHUB_SHA"; fi
+      ;;
+    check_suite)
+      # actions only runs workflows when a check suite of another app completes, which ran for a pushed commit
+      pushed_commit="$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      ;;
+    repository_dispatch | workflow_dispatch)
+      caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      caller_tracestate="$(jq -r '(.client_payload // .inputs).tracestate // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      caller_b3="$(jq -r '(.client_payload // .inputs).b3 // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      caller_baggage="$(jq -r '(.client_payload // .inputs).baggage // empty' "$GITHUB_EVENT_PATH" 2>/dev/null | tr -d '\r\n' || true)"
+      ;;
+    issues) body_path=.issue.body actions='opened edited' ;;
+    issue_comment | pull_request_review_comment | commit_comment | discussion_comment) body_path=.comment.body actions='created edited' ;;
+    pull_request | pull_request_target)
+      body_path=.pull_request.body actions='opened edited'
+      # a synchronize is caused by a push to the head branch, so its context is the one of the pushed head commit (GITHUB_SHA is the merge commit)
+      if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then pushed_commit="$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"; fi
+      ;;
+    pull_request_review) body_path=.review.body actions='submitted edited' ;;
+    release) body_path=.release.body actions='published created released prereleased edited' ;;
+    discussion) body_path=.discussion.body actions='created edited' ;;
+  esac
+  if [[ "$pushed_commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+    pushed_commit_file="$push_propagation_dir/$pushed_commit"
+    sudo rm -f "$pushed_commit_file" 2>/dev/null || true
+    # the cache is restored as root, with the owner and mode the file had where it was saved, so it is read as root too
+    if cache_restore "opentelemetry propagation $pushed_commit" 2>/dev/null && pushed_commit_context="$(sudo cat "$pushed_commit_file" 2>/dev/null)"; then
+      caller_traceparent="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^TRACEPARENT=//p' | head -n 1)"
+      caller_tracestate="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^TRACESTATE=//p' | head -n 1)"
+      caller_b3="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^B3=//p' | head -n 1)"
+      caller_baggage="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^BAGGAGE=//p' | head -n 1)"
+    fi
+    sudo rm -f "$pushed_commit_file" 2>/dev/null || true
+    # restoring creates the directory as root if it did not exist, which would keep later pushes in this job from saving their context there (see the git instrumentation)
+    sudo rmdir "$push_propagation_dir" 2>/dev/null || true
+  fi
+  if [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
+    # context comments are only ever appended, so the last one in the body is the most recent one, see the gh and node.js instrumentations
+    # this is the last comment rather than the last line, because generated release notes are put after a given body, so there it comes first
+    context_comment="$(jq -r "$body_path // empty" "$GITHUB_EVENT_PATH" 2>/dev/null | grep -oE '<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->' | tail -n 1 | tr ' ' '\n' || true)"
+    caller_traceparent="$(printf '%s\n' "$context_comment" | sed -n 's/^traceparent=//p' | head -n 1)"
+    caller_tracestate="$(printf '%s\n' "$context_comment" | sed -n 's/^tracestate=//p' | head -n 1)"
+    caller_b3="$(printf '%s\n' "$context_comment" | sed -n 's/^b3=//p' | head -n 1)"
+    caller_baggage="$(printf '%s\n' "$context_comment" | sed -n 's/^baggage=//p' | head -n 1)"
+  fi
+  # bodies and dispatch payloads can be written by anyone who can comment or dispatch, so only well-formed single-line values are accepted (and the same goes for the cache)
+  [[ "${caller_traceparent:-}" =~ ^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$ ]] || unset caller_traceparent caller_tracestate
+  [[ "${caller_tracestate:-}" =~ ^[\ -~]{1,512}$ ]] || unset caller_tracestate
+  [[ "${caller_b3:-}" =~ ^([0-9a-f]{16}|[0-9a-f]{32})-[0-9a-f]{16}(-[01d](-[0-9a-f]{16})?)?$ ]] || unset caller_b3
+  [[ "${caller_baggage:-}" =~ ^[\ -~]{1,8192}$ ]] || unset caller_baggage
+  _otel_propagator_enabled tracecontext || unset caller_traceparent caller_tracestate
+  _otel_propagator_enabled b3 || unset caller_b3
+  _otel_propagator_enabled baggage || unset caller_baggage
+}
 count=0
 while [ "$count" -lt 60 ] && ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir" && [ -r "$opentelemetry_root_dir"/otel_propagation ]); do
   if [ "$count" -gt 0 ]; then sleep $count; fi
   wait # only join within this loop, because we need to make sure everything is installed properly at this point, in most cases, it is unnecessary though and we can join later
   . otelapi.sh
+  resolve_caller_context
   otel_init
-  _otel_propagator_enabled tracecontext || unset caller_traceparent caller_tracestate
-  _otel_propagator_enabled b3 || unset caller_b3
   dummy_span_handle="$(TRACEPARENT="${caller_traceparent:-${TRACEPARENT:-}}" TRACESTATE="${caller_tracestate:-${TRACESTATE:-}}" B3="${caller_b3:-${B3:-}}" otel_span_start INTERNAL dummy)"
   otel_span_activate "$dummy_span_handle"
-  printenv | grep -E '^TRACEPARENT=|^TRACESTATE=|^B3=' >"$opentelemetry_root_dir"/otel_propagation || true
+  {
+    printenv | grep -E '^TRACEPARENT=|^TRACESTATE=|^B3=' || true
+    [ -z "${caller_baggage:-}" ] || echo "BAGGAGE=$caller_baggage"
+  } >"$opentelemetry_root_dir"/otel_propagation
   otel_span_deactivate "$dummy_span_handle"
   {
     [ -z "${caller_traceparent:-}" ] || echo "TRACEPARENT=$caller_traceparent"
@@ -484,6 +558,7 @@ while [ "$count" -lt 60 ] && ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_R
 done
 [ -r "$opentelemetry_root_dir"/otel_propagation ] || (echo "::error ::Cannot sync trace id via artifacts. This is most likely a token permission issue, please consult the README." && false)
 import_trace_context "$opentelemetry_root_dir"/otel_propagation
+caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$opentelemetry_root_dir"/otel_propagation | head -n 1)"
 rm -rf "$opentelemetry_root_dir"
 echo "::endgroup::"
 

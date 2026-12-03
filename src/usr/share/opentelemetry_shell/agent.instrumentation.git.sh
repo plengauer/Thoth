@@ -51,6 +51,146 @@ _otel_inject_git_arguments() {
   done
 }
 
+# saves the trace context under a commit in the actions cache, so that workflows triggered by pushing that commit can join the trace (see the job-level github instrumentation).
+# the cache functions of the github actions of this project are reused, the job-level instrumentation tells where to find them.
+# they run in a bash that is called with a backslash, so it is not injected, and nothing it calls is instrumented.
+_otel_git_cache_context() {
+  local file="/tmp/opentelemetry_shell.github.push_propagation/$1"
+  \mkdir -p "${file%/*}" 2>/dev/null || return 0
+  \printf '%s\n' "$2" >"$file" 2>/dev/null || return 0
+  \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "opentelemetry propagation $1" "$file" 1>/dev/null 2>/dev/null || true # SKIP_DEPENDENCY_CHECK
+  \rm -f "$file" 2>/dev/null || true
+}
+
+# registers the trace context for every commit a push is about to send, right before it is sent.
+# this needs the runtime token of github actions in the environment, without it, no context is propagated.
+_otel_git_push_register() {
+  \[ "${GITHUB_ACTIONS:-}" = true ] && \[ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${ACTIONS_RESULTS_URL:-}" ] || return 0
+  \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ] || return 0
+  local context=""
+  if \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext; then
+    local context="TRACEPARENT=$TRACEPARENT"
+    if \[ -n "${TRACESTATE:-}" ]; then local context="$context
+TRACESTATE=$(\printf '%s' "$TRACESTATE" | \tr -d '\r\n')"; fi
+  fi
+  if \[ -n "${B3:-}" ] && _otel_propagator_enabled b3; then local context="${context:+$context
+}B3=$B3"; fi
+  if \[ -n "${BAGGAGE:-}" ] && _otel_propagator_enabled baggage; then local context="${context:+$context
+}BAGGAGE=$(\printf '%s' "$BAGGAGE" | \tr -d '\r\n')"; fi
+  \[ -n "$context" ] || return 0
+  local executable="$1"
+  shift
+  local directory=""
+  local git_dir=""
+  while \[ "$#" -gt 0 ]; do
+    case "$1" in
+      -C)
+        case "${2:-}" in
+          /*) local directory="$2" ;;
+          *) local directory="${directory:+$directory/}${2:-}" ;;
+        esac
+        \[ "$#" -ge 2 ] || return 0
+        shift 2
+        ;;
+      -c | --work-tree | --namespace | --config-env)
+        \[ "$#" -ge 2 ] || return 0
+        shift 2
+        ;;
+      --git-dir=*)
+        local git_dir="${1#--git-dir=}"
+        shift
+        ;;
+      --git-dir)
+        \[ "$#" -ge 2 ] || return 0
+        local git_dir="$2"
+        shift 2
+        ;;
+      -*) shift ;;
+      *) break ;;
+    esac
+  done
+  \[ "${1:-}" = push ] || return 0
+  shift
+  local all=0
+  local tags=0
+  local repository_seen=0
+  local refspecs=""
+  local is_tag=0
+  while \[ "$#" -gt 0 ]; do
+    case "$1" in
+      --)
+        shift
+        break
+        ;;
+      -n | --dry-run | -d | --delete | --mirror | --prune) return 0 ;;
+      --all | --branches) local all=1 ;;
+      --tags) local tags=1 ;;
+      -o | --push-option | --receive-pack | --exec | --repo)
+        \[ "$#" -ge 2 ] || return 0
+        shift
+        ;;
+      -*) ;;
+      *)
+        if \[ "$repository_seen" = 0 ]; then local repository_seen=1; else local refspecs="$refspecs
+$1"; fi
+        ;;
+    esac
+    shift
+  done
+  while \[ "$#" -gt 0 ]; do
+    if \[ "$repository_seen" = 0 ]; then local repository_seen=1; else local refspecs="$refspecs
+$1"; fi
+    shift
+  done
+  if \[ "$all" = 1 ]; then
+    local revisions="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} for-each-ref --format='%(objectname)' refs/heads 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+  elif \[ -z "$refspecs" ]; then
+    # without a refspec, the current branch is pushed, but not with --tags, which only pushes tags then (and a tag points at a commit pushed earlier)
+    if \[ "$tags" = 1 ]; then return 0; fi
+    local revisions=HEAD
+  else
+    local revisions=""
+    while IFS= \read -r refspec; do
+      if \[ "$is_tag" = 1 ]; then
+        local is_tag=0
+        local revisions="$revisions
+refs/tags/$refspec"
+        continue
+      fi
+      case "$refspec" in
+        '') continue ;;
+        tag)
+          local is_tag=1
+          continue
+          ;;
+        :* | +:* | *'*'*) continue ;; # deletions and patterns
+      esac
+      local source="${refspec#+}"
+      local source="${source%%:*}"
+      \[ -n "$source" ] || continue
+      local revisions="$revisions
+$source"
+    done <<_otel_git_end_of_input
+$refspecs
+_otel_git_end_of_input
+  fi
+  if \[ -z "$(\printf '%s' "$revisions" | \tr -d '\n')" ]; then return 0; fi
+  # the cache functions are written for bash (called without injection, see above), so without it the context is just not saved
+  # this runs bash like the save does, because type and command -v also report the alias of the bash instrumentation
+  \bash -c : 1>/dev/null 2>/dev/null || return 0 # SKIP_DEPENDENCY_CHECK
+  while IFS= \read -r revision; do
+    \[ -n "$revision" ] || continue
+    local sha="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} rev-parse --verify --quiet "$revision^{commit}" 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+    case "$sha" in
+      '' | *[!0-9a-f]*) continue ;;
+    esac
+    _otel_git_cache_context "$sha" "$context" || true
+  done <<_otel_git_end_of_input
+$revisions
+_otel_git_end_of_input
+  return 0
+}
+
 _otel_inject_git() {
   case "$-" in
     *m*)
@@ -76,6 +216,7 @@ _otel_inject_git() {
     *:ssh | *:'ssh '*) local ssh_assignment="GIT_SSH_COMMAND=$(_otel_escape_arg "otel4sh ${ssh_command:-ssh}")" ;;
     *) local ssh_assignment="" ;;
   esac
+  _otel_git_push_register "$@" || true
   local exit_code=0
   # shellcheck disable=SC2086 # the variable is either empty or one already escaped assignment word, it must expand to nothing or to exactly that word inside the eval
   \eval OTEL_SHELL_COMMANDLINE_OVERRIDE="$(_otel_escape_arg "$cmdline")" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE=0 OTEL_SHELL_AUTO_INJECTED=TRUE $ssh_assignment _otel_call "$(_otel_inject_git_arguments "$@")" || exit_code="$?"
