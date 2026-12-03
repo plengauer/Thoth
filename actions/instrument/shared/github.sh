@@ -91,7 +91,7 @@ gh_artifact_download() {
   local artifact_filename="$(mktemp)" status=1
   # the file must be non-empty: mktemp creates it, so a mere readability check would pass without any download
   # artifact names are NOT unique within a run (concurrent uploads of the same name all succeed), so everybody must agree on the same one: the oldest
-  gh_curl /actions/runs/"$1"/artifacts'?per_page=100&'name="$3" | jq '.artifacts | sort_by(.created_at, .id) | .[0].id' | grep -v '^null$' | xargs -r -I '{}' bash -c 'gh_curl "$@"' bash /actions/artifacts/'{}'/zip --head | tr -d '\r' | grep '^location:' | cut -d ' ' -f 2- | xargs -r wget -q -O "$artifact_filename" && [ -s "$artifact_filename" ] && unzip "$artifact_filename" -d "$4" >&2 && status=0
+  gh_curl /actions/runs/"$1"/artifacts'?per_page=100&'name="$3" | jq '.artifacts | sort_by(.created_at, .id) | .[0].id' | grep -v '^null$' | xargs -r -I '{}' bash -c 'gh_curl "$@"' bash /actions/artifacts/'{}'/zip --head | tr -d '\r' | grep '^location:' | cut -d ' ' -f 2- | xargs -r wget -q -O "$artifact_filename" && [ -s "$artifact_filename" ] && unzip -o "$artifact_filename" -d "$4" >&2 && status=0
   rm -f "$artifact_filename"
   return $status
 }

@@ -532,8 +532,15 @@ resolve_caller_context() {
   _otel_propagator_enabled baggage || unset caller_baggage
 }
 count=0
-while [ "$count" -lt 60 ] && ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir" && [ -r "$opentelemetry_root_dir"/otel_propagation ]); do
+# jobs of the same run may run different versions of this action, older ones upload a plain traceparent file instead of otel_propagation, which must be accepted too or the loop would never end
+download_workflow_run_context() {
+  gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir" || return 1
+  if [ ! -r "$opentelemetry_root_dir"/otel_propagation ] && [ -s "$opentelemetry_root_dir"/traceparent ]; then echo "TRACEPARENT=$(cat "$opentelemetry_root_dir"/traceparent)" >"$opentelemetry_root_dir"/otel_propagation; fi
+  [ -r "$opentelemetry_root_dir"/otel_propagation ]
+}
+while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
   if [ "$count" -gt 0 ]; then sleep $count; fi
+  rm -rf "$opentelemetry_root_dir"/* # whatever an unusable download left behind must not end up in the upload
   wait # only join within this loop, because we need to make sure everything is installed properly at this point, in most cases, it is unnecessary though and we can join later
   . otelapi.sh
   # the caller context does not change between iterations, so it is resolved (downloaded) at most once per job, not once per lost race
@@ -555,10 +562,7 @@ while [ "$count" -lt 60 ] && ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_R
     [ -z "${caller_b3:-}" ] || echo "B3=$caller_b3"
   } >"$opentelemetry_root_dir"/caller_otel_propagation
   [ -s "$opentelemetry_root_dir"/caller_otel_propagation ] || rm "$opentelemetry_root_dir"/caller_otel_propagation
-  # artifact names are not unique, so uploading does not fail if another job was faster; check again right before to keep duplicates rare (all jobs pick the oldest one anyway, see gh_artifact_download)
-  if ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$(mktemp -d)" &>/dev/null); then
-    gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"/* || true
-  fi
+  gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"/* || true
   rm -f "$opentelemetry_root_dir"/*
   otel_shutdown
   count=$((count + 1))
