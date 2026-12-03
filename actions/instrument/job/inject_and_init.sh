@@ -452,13 +452,8 @@ fi
 echo "::endgroup::"
 
 echo "::group::Resolve Trace Context"
-# pushes carry no payload that could hold a trace context, so the git instrumentation saves it per pushed commit in the actions cache instead.
-# the entry restores to a fixed path per commit, see the git instrumentation, which saves it with the same cache functions as here.
-push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
 export OTEL_SHELL_GITHUB_FUNCTIONS="$(readlink -f ../shared/github.sh)"
 opentelemetry_root_dir="$(mktemp -d)"
-# The caller context is only needed by the job that wins the race to upload the trace context of the workflow run.
-# All other jobs download it instead, so it is resolved inside the loop, possibly more than once, rather than upfront by every job.
 resolve_caller_context() {
   unset caller_traceparent caller_tracestate caller_b3 caller_baggage
   local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit='' pushed_commit_file='' pushed_commit_context=''
@@ -500,6 +495,7 @@ resolve_caller_context() {
     discussion) body_path=.discussion.body actions='created edited' ;;
   esac
   if [[ "$pushed_commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+    push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
     pushed_commit_file="$push_propagation_dir/$pushed_commit"
     sudo rm -f "$pushed_commit_file" 2>/dev/null || true
     # the cache is restored as root, with the owner and mode the file had where it was saved, so it is read as root too
@@ -552,24 +548,22 @@ while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
   otel_init
   dummy_span_handle="$(TRACEPARENT="${caller_traceparent:-${TRACEPARENT:-}}" TRACESTATE="${caller_tracestate:-${TRACESTATE:-}}" B3="${caller_b3:-${B3:-}}" otel_span_start INTERNAL dummy)"
   otel_span_activate "$dummy_span_handle"
-  {
-    printenv | grep -E '^TRACEPARENT=|^TRACESTATE=|^B3=' || true
-    [ -z "${caller_baggage:-}" ] || echo "BAGGAGE=$caller_baggage"
-  } >"$opentelemetry_root_dir"/otel_propagation
+  [ -z "${TRACEPARENT:-}" ] || echo "$TRACEPARENT" >>"$opentelemetry_root_dir"/workflow.context/traceparent
+  [ -z "${TRACESTATE:-}" ] || echo "$TRACESTATE" >>"$opentelemetry_root_dir"/workflow.context/tracestate
+  [ -z "${B3:-}" ] || echo "$B3" >>"$opentelemetry_root_dir"/workflow.context/b3
+  [ -z "${BAGGAGE:-}" ] || echo "$BAGGAGE" >>"$opentelemetry_root_dir"/workflow.context/baggage
   otel_span_deactivate "$dummy_span_handle"
-  {
-    [ -z "${caller_traceparent:-}" ] || echo "TRACEPARENT=$caller_traceparent"
-    [ -z "${caller_tracestate:-}" ] || echo "TRACESTATE=$caller_tracestate"
-    [ -z "${caller_b3:-}" ] || echo "B3=$caller_b3"
-  } >"$opentelemetry_root_dir"/caller_otel_propagation
-  [ -s "$opentelemetry_root_dir"/caller_otel_propagation ] || rm "$opentelemetry_root_dir"/caller_otel_propagation
-  gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"/* || true
+  [ -z "${caller_traceparent:-}" ] || echo "$caller_traceparent" >"$opentelemetry_root_dir"/caller.context/traceparent
+  [ -z "${caller_tracestate:-}" ] || echo "$caller_tracestate" >"$opentelemetry_root_dir"/caller.context/tracestate
+  [ -z "${caller_b3:-}" ] || echo "$caller_b3" >"$opentelemetry_root_dir"/caller.context/b3
+  [ -z "${BAGGAGE:-}" ] || echo "$BAGGAGE" >"$opentelemetry_root_dir"/caller.context/baggage
+  gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"/*/* || true
   rm -f "$opentelemetry_root_dir"/*
   otel_shutdown
   count=$((count + 1))
 done
 [ -r "$opentelemetry_root_dir"/otel_propagation ] || (echo "::error ::Cannot sync trace id via artifacts. This is most likely a token permission issue, please consult the README." && false)
-import_trace_context "$opentelemetry_root_dir"/otel_propagation
+import_trace_context "$opentelemetry_root_dir"/workflow.context
 caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$opentelemetry_root_dir"/otel_propagation | head -n 1)"
 rm -rf "$opentelemetry_root_dir"
 echo "::endgroup::"
