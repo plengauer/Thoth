@@ -113,6 +113,11 @@ elif [ -r "$workflow_run_dir"/workflow.context/b3 ]; then
   # b3 is {trace id}-{span id}[-{sampled}[-{parent span id}]], where a 64-bit trace id is left-padded to 128 bits
   b3="$(cat "$workflow_run_dir"/workflow.context/b3)"
   export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="00-$(printf '%032s' "$(echo "$b3" | cut -d - -f 1)" | tr ' ' 0)-$(echo "$b3" | cut -d - -f 2)-01"
+# released job-level actions upload otel_propagation (v5.68) or a plain traceparent (up to v5.67), and may still be used with this workflow-level action
+elif [ -r "$workflow_run_dir"/otel_propagation ]; then
+  export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(sed -n -e 's/^TRACEPARENT=//p' -e 's/^B3=\([^-]*-[^-]*\).*/00-\1-01/p' "$workflow_run_dir"/otel_propagation | head -n 1)"
+elif [ -r "$workflow_run_dir"/traceparent ]; then
+  export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(cat "$workflow_run_dir"/traceparent)"
 fi
 echo "::endgroup::"
 
