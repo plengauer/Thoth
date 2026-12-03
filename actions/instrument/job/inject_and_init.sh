@@ -456,7 +456,7 @@ export OTEL_SHELL_GITHUB_FUNCTIONS="$(readlink -f ../shared/github.sh)"
 opentelemetry_root_dir="$(mktemp -d)"
 resolve_caller_context() {
   unset caller_traceparent caller_tracestate caller_b3 caller_baggage
-  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit='' pushed_commit_file='' pushed_commit_context=''
+  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit='' pushed_commit_dir=''
   case "$GITHUB_EVENT_NAME" in
     workflow_run)
       # the context in the artifact of the triggering run is the one of its workflow span (see the workflow-level instrumentation), which becomes the parent
@@ -496,16 +496,16 @@ resolve_caller_context() {
   esac
   if [[ "$pushed_commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
     push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
-    pushed_commit_file="$push_propagation_dir/$pushed_commit"
-    sudo rm -f "$pushed_commit_file" 2>/dev/null || true
-    # the cache is restored as root, with the owner and mode the file had where it was saved, so it is read as root too
-    if cache_restore "opentelemetry propagation $pushed_commit" 2>/dev/null && pushed_commit_context="$(sudo cat "$pushed_commit_file" 2>/dev/null)"; then
-      caller_traceparent="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^TRACEPARENT=//p' | head -n 1)"
-      caller_tracestate="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^TRACESTATE=//p' | head -n 1)"
-      caller_b3="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^B3=//p' | head -n 1)"
-      caller_baggage="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^BAGGAGE=//p' | head -n 1)"
+    pushed_commit_dir="$push_propagation_dir/$pushed_commit"
+    sudo rm -rf "$pushed_commit_dir" 2>/dev/null || true
+    # the cache is restored as root, with the owner and mode the files had where they were saved, so they are read as root too
+    if cache_restore "opentelemetry propagation $pushed_commit" 2>/dev/null; then
+      caller_traceparent="$(sudo cat "$pushed_commit_dir"/traceparent 2>/dev/null || true)"
+      caller_tracestate="$(sudo cat "$pushed_commit_dir"/tracestate 2>/dev/null || true)"
+      caller_b3="$(sudo cat "$pushed_commit_dir"/b3 2>/dev/null || true)"
+      caller_baggage="$(sudo cat "$pushed_commit_dir"/baggage 2>/dev/null || true)"
     fi
-    sudo rm -f "$pushed_commit_file" 2>/dev/null || true
+    sudo rm -rf "$pushed_commit_dir" 2>/dev/null || true
     # restoring creates the directory as root if it did not exist, which would keep later pushes in this job from saving their context there (see the git instrumentation)
     sudo rmdir "$push_propagation_dir" 2>/dev/null || true
   fi
