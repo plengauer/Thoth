@@ -1549,9 +1549,13 @@ jobs:
           done
           cat .github/workflows/observability_workflow.yml | yq '.jobs.export.steps[].uses' | grep -q '/actions/instrument/workflow@'
       # the test workflows are added after the deployment, so they are instrumented by the deployment (and not by hand)
-      - working-directory: repository
+      - env:
+          INPUT_REF: ${{ inputs.ref }}
+        working-directory: repository
         run: |
           cp "$GITHUB_WORKSPACE"/tests/github/propagation/workflows/*.yml .github/workflows/
+          # the last workflow declares the job-level instrumentation itself to check its cache usage, from the same ref as the deployment
+          sed -i -e "s~REPOSITORY_PLACEHOLDER~$GITHUB_REPOSITORY~" -e "s~REF_PLACEHOLDER~$INPUT_REF~" .github/workflows/test_issues.yml
           git add . && git commit --message "added test workflows" && git pull --rebase && git push
       - env:
           GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
@@ -1613,8 +1617,9 @@ jobs:
             sleep 30
           done
           [ "$complete" = true ]
-      # the telemetry ends up in Dynatrace, give it time and ask every 5 minutes
-      - env:
+      # the telemetry ends up in Dynatrace, give it time and ask every 5 minutes until everything is there (or we give up)
+      - name: Download spans
+        env:
           DT_API_TOKEN: ${{ secrets.DYNATRACE_MCP_TOKEN }}
           STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
           STEPS_CONFIG_OUTPUTS_DYNATRACE_ENVIRONMENT: ${{ steps.config.outputs.dynatrace_environment }}
@@ -1623,16 +1628,22 @@ jobs:
           dtctl config set-context ci --environment "$STEPS_CONFIG_OUTPUTS_DYNATRACE_ENVIRONMENT" --token-ref ci --safety-level readonly
           # shellcheck disable=SC2016
           dtctl config set-credentials ci --token '${DT_API_TOKEN}'
+          downloaded=false
           for attempt in $(seq 1 10); do
             sleep 300
-            if dtctl query --context ci "fetch spans, from:now()-6h | filter github.repository.name == \"$STEPS_CONFIG_OUTPUTS_REPOSITORY\" | limit 50000" --max-result-records 50000 -o json > "$RUNNER_TEMP/spans.json"; then
+            if dtctl query --context ci "fetch spans, from:now()-6h | filter github.repository.name == \"$STEPS_CONFIG_OUTPUTS_REPOSITORY\" | limit 50000" --max-result-records 50000 -o json > "$RUNNER_TEMP/spans.download.json" && jq -e . "$RUNNER_TEMP/spans.download.json" > /dev/null; then
+              mv "$RUNNER_TEMP/spans.download.json" "$RUNNER_TEMP/spans.json"
+              downloaded=true
               echo "attempt $attempt: $(jq 'if type == "array" then length else (.records // [] | length) end' "$RUNNER_TEMP/spans.json") spans"
+              # stop waiting as soon as everything is there, whether it is correct is for the next step to tell
               if bash tests/github/propagation/assert.sh "$RUNNER_TEMP/spans.json" --quiet; then break; fi
             else
-              echo "attempt $attempt: query failed"
+              echo "attempt $attempt: query failed or did not return json"
             fi
           done
-          bash tests/github/propagation/assert.sh "$RUNNER_TEMP/spans.json"
+          [ "$downloaded" = true ] || { echo '::error::Querying spans from Dynatrace failed in every attempt'; exit 1; }
+      - name: Assert spans
+        run: bash tests/github/propagation/assert.sh "$RUNNER_TEMP/spans.json"
       - if: ${{ always() }}
         env:
           TEST_GITHUB_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
