@@ -536,7 +536,11 @@ while [ "$count" -lt 60 ] && ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_R
   if [ "$count" -gt 0 ]; then sleep $count; fi
   wait # only join within this loop, because we need to make sure everything is installed properly at this point, in most cases, it is unnecessary though and we can join later
   . otelapi.sh
-  resolve_caller_context
+  # the caller context does not change between iterations, so it is resolved (downloaded) at most once per job, not once per lost race
+  if [ -z "${caller_context_resolved:-}" ]; then
+    resolve_caller_context
+    caller_context_resolved=true
+  fi
   otel_init
   dummy_span_handle="$(TRACEPARENT="${caller_traceparent:-${TRACEPARENT:-}}" TRACESTATE="${caller_tracestate:-${TRACESTATE:-}}" B3="${caller_b3:-${B3:-}}" otel_span_start INTERNAL dummy)"
   otel_span_activate "$dummy_span_handle"
