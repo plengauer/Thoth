@@ -1,0 +1,10 @@
+name: Test issues
+on:
+  issues:
+    types:
+      - opened
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo issue opened

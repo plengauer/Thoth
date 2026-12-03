@@ -1,0 +1,126 @@
+#!/bin/bash
+# Asserts the spans that the workflow-level and job-level instrumentation produced for the chain of test workflows in
+# tests/github/propagation/workflows (queried from Dynatrace via dtctl, all spans of the test repository).
+#
+#   assert.sh <spans.json> [--quiet]
+#
+# Exits with 0 if everything holds, with 1 otherwise (and prints every violated assertion unless --quiet).
+set -u
+
+file="${1:?usage: assert.sh <spans.json> [--quiet]}"
+quiet="${2:-}"
+
+# The chain is: Test push -> (repository dispatch) -> Test repository_dispatch -> (workflow dispatch) -> Test workflow_dispatch
+#   -> (workflow run) -> Test workflow_run -> (push) -> Test push 2 -> (issue) -> Test issues
+problems="$(jq -r '
+  # field access that works for flat records ("trace.id") as well as nested ones ({trace: {id}})
+  def f($k): .[$k] // (try getpath($k | split(".")) catch null);
+  # all ancestors of a span (the span itself included, nearest first), cycle safe
+  def ancestors($by; $id):
+    [ limit(64; $id | recurse(if . != "" and $by[.] != null then $by[.].parent else empty end) | select(. != "" and $by[.] != null) | $by[.]) ];
+
+  (if type == "array" then . elif type == "object" and has("records") then .records else [.] end
+    | map({
+        trace: f("trace.id"),
+        id: f("span.id"),
+        parent: (f("span.parent_id") // ""),
+        name: f("span.name"),
+        kind: ((f("span.kind") // "") | tostring | ascii_downcase),
+        type: f("github.actions.type"),
+        event: f("github.actions.event.name"),
+        conclusion: f("github.actions.conclusion")
+      })
+    | map(select(.id != null and .trace != null))) as $S
+  | (reduce $S[] as $s ({}; .[$s.id] = $s)) as $by
+  | [
+      { name: "Test push",                event: "push",                jobs: ["prepare", "dispatch-repository"] },
+      { name: "Test repository_dispatch", event: "repository_dispatch", jobs: ["dispatch-workflow"] },
+      { name: "Test workflow_dispatch",   event: "workflow_dispatch",   jobs: ["work"] },
+      { name: "Test workflow_run",        event: "workflow_run",        jobs: ["prepare", "push"] },
+      { name: "Test push 2",              event: "push",                jobs: ["create-issue"] },
+      { name: "Test issues",              event: "issues",              jobs: ["observe"] }
+    ] as $workflows
+  # the propagation points: the workflow span of "to" must descend from the job "job" of the workflow "from", from within the job (with
+  # the exception of workflow runs, where the workflow span of the triggering run is the parent)
+  | [
+      { from: "Test push",                to: "Test repository_dispatch", job: "dispatch-repository", exact: false },
+      { from: "Test repository_dispatch", to: "Test workflow_dispatch",   job: "dispatch-workflow",   exact: false },
+      { from: "Test workflow_dispatch",   to: "Test workflow_run",        job: null,                  exact: true },
+      { from: "Test workflow_run",        to: "Test push 2",              job: "push",                exact: false },
+      { from: "Test push 2",              to: "Test issues",              job: "create-issue",        exact: false }
+    ] as $edges
+  | ($S | map(select(.type == "workflow" and .name == "Test push")) | .[0].trace) as $trace
+  | (
+      if ($S | length) == 0 then "no spans found for the repository"
+      else empty end,
+
+      # all workflow spans and job spans are present, and correct
+      ( $workflows[] as $w
+        | ($S | map(select(.type == "workflow" and .name == $w.name))) as $ws
+        | if ($ws | length) != 1 then "workflow span \"\($w.name)\": expected exactly 1, found \($ws | length)"
+          else
+            $ws[0] as $x
+            | (if $x.event != $w.event then "workflow span \"\($w.name)\": expected event \($w.event), found \($x.event)" else empty end),
+              (if $x.conclusion != "success" then "workflow span \"\($w.name)\": expected conclusion success, found \($x.conclusion)" else empty end),
+              (if $x.kind != "consumer" then "workflow span \"\($w.name)\": expected kind consumer, found \($x.kind)" else empty end),
+              (if $trace != null and $x.trace != $trace then "workflow span \"\($w.name)\": not in the trace of \"Test push\" (\($x.trace) vs \($trace))" else empty end),
+              ( $w.jobs[] as $jn
+                | ($S | map(select(.type == "job" and .name == $jn and .parent == $x.id))) as $js
+                | if ($js | length) != 1 then "job span \"\($w.name)\" / \"\($jn)\": expected exactly 1 child of the workflow span, found \($js | length)"
+                  else
+                    (if $js[0].conclusion != "success" then "job span \"\($w.name)\" / \"\($jn)\": expected conclusion success, found \($js[0].conclusion)" else empty end),
+                    (if $js[0].kind != "server" then "job span \"\($w.name)\" / \"\($jn)\": expected kind server, found \($js[0].kind)" else empty end),
+                    (if $trace != null and $js[0].trace != $trace then "job span \"\($w.name)\" / \"\($jn)\": not in the trace of \"Test push\"" else empty end)
+                  end
+              )
+          end
+      ),
+      ( $S | map(select(.type == "workflow" and (.name | startswith("Test ")) and ([.name] | inside($workflows | map(.name)) | not)))
+        | .[] | "unexpected workflow span \"\(.name)\"" ),
+      ( $S | map(select(.type == "job")) | map(select(.parent == "" or $by[.parent] == null or $by[.parent].type != "workflow"))
+        | .[] | "job span \"\(.name)\" is not a child of a workflow span" ),
+
+      # all spans of the test workflows are in the same trace: the only trace without a workflow span of the infrastructure (deploy, export) is the one of the chain
+      ( ($S | group_by(.trace)
+          | map({ trace: .[0].trace, infrastructure: any(.[]; .type == "workflow" and (.name | startswith("Test ") | not)) })
+          | map(select(.infrastructure | not) | .trace)) as $traces
+        | if ($traces | length) != 1 then "expected all spans of the test workflows in exactly 1 trace, found \($traces | length): \($traces | join(", "))" else empty end ),
+
+      # the trace is one tree rooted at the first workflow, nothing is missing in between
+      ( if $trace == null then empty
+        else
+          ($S | map(select(.trace == $trace))) as $T
+          | ($T | map(select(.parent == ""))) as $roots
+          | ($T | map(select(.parent != "" and $by[.parent] == null))) as $orphans
+          | (if ($roots | length) != 1 or $roots[0].name != "Test push" or $roots[0].type != "workflow" then "expected exactly 1 root span (workflow \"Test push\"), found \($roots | map("\(.type // "span") \"\(.name)\"") | join(", "))" else empty end),
+            (if ($orphans | length) > 0 then "\($orphans | length) spans have a missing parent (e.g. \($orphans | .[0:5] | map("\(.type // "span") \"\(.name)\"") | join(", ")))" else empty end)
+        end ),
+
+      # the propagation points
+      ( $edges[] as $e
+        | ($S | map(select(.type == "workflow" and .name == $e.from))) as $from
+        | ($S | map(select(.type == "workflow" and .name == $e.to))) as $to
+        | if ($from | length) != 1 or ($to | length) != 1 then empty
+          else
+            $from[0] as $f | $to[0] as $t
+            | "propagation \"\($e.from)\" -> \"\($e.to)\"" as $label
+            | if $t.parent == "" then "\($label): workflow span has no parent"
+              elif $by[$t.parent] == null then "\($label): parent span of the workflow span does not exist"
+              elif $e.exact then (if $t.parent != $f.id then "\($label): expected the workflow span of the triggering run as parent" else empty end)
+              else
+                ancestors($by; $t.parent) as $a
+                | (if $t.parent == $f.id or $by[$t.parent].type == "job" then "\($label): parent must be a span within the job \"\($e.job)\", not the workflow or job span itself" else empty end),
+                  (if any($a[]; .type == "job" and .name == $e.job and .parent == $f.id) | not then "\($label): parent span does not descend from job \"\($e.job)\" of \"\($e.from)\"" else empty end),
+                  (if any($a[]; .id == $f.id) | not then "\($label): parent span does not descend from the workflow span of \"\($e.from)\"" else empty end)
+              end
+          end
+      )
+    )
+' "$file" 2>&1)" || { echo "failed to evaluate spans in $file: $problems" >&2; exit 2; }
+
+if [ -n "$problems" ]; then
+  # shellcheck disable=SC2001 # prefixing every line is not what parameter expansion is for
+  [ "$quiet" = --quiet ] || { echo "$problems" | sed 's/^/FAIL: /' >&2; }
+  exit 1
+fi
+[ "$quiet" = --quiet ] || echo "all assertions hold"
