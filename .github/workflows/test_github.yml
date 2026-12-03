@@ -1595,7 +1595,16 @@ jobs:
             [ "$stable" -lt 3 ] || break
             sleep 10
           done
-          [ "$stable" -ge 3 ]
+          [ "$stable" -ge 3 ] && exit 0
+          echo '::error::The deployment did not settle in time'
+          # diagnostics, the test repository is deleted afterwards
+          git log --oneline -n 20 || true
+          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 30 || true
+          gh pr list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --state all || true
+          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 5 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+            gh run view "$run_id" --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --log-failed 2>&1 | tail -n 60 || true
+          done
+          exit 1
       # kick off the chain, the test workflows react to each other from here
       - id: trigger
         working-directory: repository
