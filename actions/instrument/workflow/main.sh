@@ -119,8 +119,7 @@ echo "::endgroup::"
 echo "::group::Export"
 times_dir="$(mktemp -d)"
 
-# internally, only traceparent is used, but the caller context may come in any supported format, so all of them are accepted to continue from it.
-# this has to be set before the SDK starts, because it only reads it then.
+# the SDK reads this only when it starts, so all supported formats are accepted there to continue from a caller context in any of them
 export OTEL_PROPAGATORS=tracecontext,b3
 . otelapi.sh
 export OTEL_DISABLE_RESOURCE_DETECTION=TRUE
@@ -143,6 +142,8 @@ _otel_resource_attributes_custom() {
 }
 
 otel_init
+# internally, only traceparent is used, so activating a span must not export a b3 that would win over the traceparent of a job or step span when starting its children
+export OTEL_PROPAGATORS=tracecontext
 if [ -d "$workflow_run_dir"/caller.context ]; then
   unset TRACEPARENT TRACESTATE B3
   if [ -r "$workflow_run_dir"/caller.context/traceparent ]; then export TRACEPARENT="$(cat "$workflow_run_dir"/caller.context/traceparent)"; fi
