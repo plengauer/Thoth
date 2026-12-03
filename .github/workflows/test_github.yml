@@ -1540,14 +1540,25 @@ jobs:
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_HEADERS | grep -q secrets.OTEL_EXPORTER_OTLP_HEADERS
           yq -i '.jobs.deploy.steps[0].uses = "'"$GITHUB_REPOSITORY"'/actions/instrument/deploy@'"$INPUT_REF"'"' .github/workflows/deploy_otel.yml
           git add . && git commit --message "added deploy action" && git push
-      - working-directory: repository
+      - env:
+          GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+        working-directory: repository
         run: |
           for _ in $(seq 90); do
             git pull --quiet
-            if [ -r .github/workflows/observability_workflow.yml ] && cat .github/workflows/observability_workflow.yml | yq '.jobs.export.steps[].uses' | grep -q '/actions/instrument/workflow@'; then break; fi
+            if [ -r .github/workflows/observability_workflow.yml ] && cat .github/workflows/observability_workflow.yml | yq '.jobs.export.steps[].uses' | grep -q '/actions/instrument/workflow@'; then exit 0; fi
             sleep 10
           done
-          cat .github/workflows/observability_workflow.yml | yq '.jobs.export.steps[].uses' | grep -q '/actions/instrument/workflow@'
+          echo '::error::The deployment did not add the workflow-level instrumentation in time'
+          # diagnostics, the test repository is deleted afterwards
+          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 20 || true
+          gh pr list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --state all || true
+          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 5 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+            gh run view "$run_id" --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --log-failed 2>&1 | tail -n 60 || true
+          done
+          exit 1
       # the test workflows are added after the deployment, so they are instrumented by the deployment (and not by hand)
       - env:
           INPUT_REF: ${{ inputs.ref }}
