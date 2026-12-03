@@ -57,11 +57,11 @@ _otel_inject_git_arguments() {
 # the context is a directory with one file per value (traceparent, tracestate, b3, baggage), like the contexts the github instrumentation passes between jobs and workflows.
 _otel_git_cache_context() {
   local context_dir="/tmp/opentelemetry_shell.github.push_propagation/$1"
-  if \mkdir -p "$context_dir" 2>/dev/null \
-    && { \[ -z "$2" ] || \printf '%s\n' "$2" >"$context_dir"/traceparent; } 2>/dev/null \
-    && { \[ -z "$3" ] || \printf '%s\n' "$3" >"$context_dir"/tracestate; } 2>/dev/null \
-    && { \[ -z "$4" ] || \printf '%s\n' "$4" >"$context_dir"/b3; } 2>/dev/null \
-    && { \[ -z "$5" ] || \printf '%s\n' "$5" >"$context_dir"/baggage; } 2>/dev/null; then
+  if \mkdir -p "$context_dir" 2>/dev/null &&
+    { \[ -z "$2" ] || \printf '%s\n' "$2" >"$context_dir"/traceparent; } 2>/dev/null &&
+    { \[ -z "$3" ] || \printf '%s\n' "$3" >"$context_dir"/tracestate; } 2>/dev/null &&
+    { \[ -z "$4" ] || \printf '%s\n' "$4" >"$context_dir"/b3; } 2>/dev/null &&
+    { \[ -z "$5" ] || \printf '%s\n' "$5" >"$context_dir"/baggage; } 2>/dev/null; then
     \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "opentelemetry propagation $1" "$context_dir" 1>/dev/null 2>/dev/null || true # SKIP_DEPENDENCY_CHECK
   fi
   \rm -rf "$context_dir" 2>/dev/null || true

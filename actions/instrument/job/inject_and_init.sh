@@ -860,7 +860,10 @@ root4job() {
     # the upload runs in the background on a copy, because the context directory is read and deleted as soon as this function closes the debug log
     opentelemetry_job_dir="$(mktemp -d)"
     cp -r "$context_dir" "$opentelemetry_job_dir"/job.context
-    (gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_job_"$GITHUB_JOB_ID" "$opentelemetry_job_dir"/job.context; rm -rf "$opentelemetry_job_dir") &>/dev/null &
+    (
+      gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_job_"$GITHUB_JOB_ID" "$opentelemetry_job_dir"/job.context
+      rm -rf "$opentelemetry_job_dir"
+    ) &>/dev/null &
   fi
   otel_span_deactivate "$span_handle"
   trap root4job_end SIGUSR1
