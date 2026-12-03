@@ -562,9 +562,11 @@ while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
   otel_shutdown
   count=$((count + 1))
 done
-[ -r "$opentelemetry_root_dir"/otel_propagation ] || (echo "::error ::Cannot sync trace id via artifacts. This is most likely a token permission issue, please consult the README." && false)
-import_trace_context "$opentelemetry_root_dir"/workflow.context
-caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$opentelemetry_root_dir"/otel_propagation | head -n 1)"
+if ! [ -d "$opentelemetry_root_dir"/workflow.context ]; then echo "::error ::Cannot sync trace id via artifacts. This is most likely a token permission issue, please consult the README."; fi
+if [ -r "$opentelemetry_root_dir"/workflow.context/traceparent ]; then export TRACEPARENT="$(cat "$opentelemetry_root_dir"/workflow.context/traceparent)"; fi
+if [ -r "$opentelemetry_root_dir"/workflow.context/tracestate ]; then export TRACESTATE="$(cat "$opentelemetry_root_dir"/workflow.context/tracestate)"; fi
+if [ -r "$opentelemetry_root_dir"/workflow.context/b3 ]; then export B3="$(cat "$opentelemetry_root_dir"/workflow.context/b3)"; fi
+if [ -r "$opentelemetry_root_dir"/workflow.context/baggage ]; then export BAGGAGE="$(cat "$opentelemetry_root_dir"/workflow.context/baggage)"; fi
 rm -rf "$opentelemetry_root_dir"
 echo "::endgroup::"
 
@@ -785,7 +787,7 @@ root4job() {
   OTEL_COLLECTOR_PID="$!"
   rm -rf collector.yml 2>/dev/null
   rm /tmp/opentelemetry_shell.github.error 2>/dev/null
-  traceparent_file="$1"
+  context_dir="$1"
   . otelapi.sh
   # shellcheck disable=SC2329 # the function is invoked indirectly by the sourced instrumentation library or by the test harness
   _otel_resource_attributes_process() {
@@ -829,7 +831,10 @@ root4job() {
   otel_span_attribute_typed "$span_handle" string github.actions.runner.arch="$RUNNER_ARCH"
   otel_span_attribute_typed "$span_handle" string github.actions.runner.environment="$RUNNER_ENVIRONMENT"
   otel_span_activate "$span_handle"
-  printenv | grep -E '^TRACEPARENT=|^TRACESTATE=|^B3=' >"$traceparent_file"
+  [ -z "${TRACEPARENT:-}" ] || echo "$TRACEPARENT" >"$context_dir"/traceparent
+  [ -z "${TRACESTATE:-}" ] || echo "$TRACESTATE" >"$context_dir"/tracestate
+  [ -z "${B3:-}" ] || echo "$B3" >"$context_dir"/b3
+  [ -z "${BAGGAGE:-}" ] || echo "$baggage" >"$context_dir"/baggage
   if [ -n "${GITHUB_JOB_ID:-}" ]; then
     job_json="$(gh_job "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB_ID" 2>/dev/null || true)"
     if [ -n "$job_json" ]; then
@@ -843,9 +848,7 @@ root4job() {
         [ -z "$job_queue_duration_s" ] || otel_span_attribute_typed "$span_handle" float github.actions.job.queue.duration="$job_queue_duration_s"
       fi
     fi
-    opentelemetry_job_dir="$(mktemp -d)"
-    cp "$traceparent_file" "$opentelemetry_job_dir"/otel_propagation
-    (gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_job_"$GITHUB_JOB_ID" "$opentelemetry_job_dir"/otel_propagation && rm -rf "$opentelemetry_job_dir") &>/dev/null &
+    (gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_job_"$GITHUB_JOB_ID" "$context_dir" && rm -rf "$opentelemetry_job_dir") &>/dev/null &
   fi
   otel_span_deactivate "$span_handle"
   trap root4job_end SIGUSR1
@@ -867,20 +870,22 @@ rm sdk_factory.py.backup
 echo "::endgroup::"
 
 echo "::group::Start Observation"
-traceparent_file="$(mktemp -u)"
+job_context_dir="$(mktemp -d)"
 mkdir -p /tmp/otel_shell
 mkfifo /tmp/opentelemetry_shell.github.debug.log /tmp/otel_shell/sdk_factory."$USER".pipe # subdirectory to avoid sticky bit
 sudo find /tmp | grep -qE '.aliases$' && unset INSTRUMENTATION_CACHE_KEY || true
 nohup /opt/opentelemetry_shell/venv/bin/python sdk_factory.py /tmp/otel_shell/sdk_factory."$USER".pipe &>/dev/null &
-nohup bash -c 'root4job "$@"' bash "$traceparent_file" &>/dev/null &
+nohup bash -c 'root4job "$@"' bash "$job_context_dir" &>/dev/null &
 echo "pid=$!" >>"$GITHUB_STATE"
 cat /tmp/opentelemetry_shell.github.debug.log
 echo "::endgroup::"
 
-echo "::group::Propagate Trace Context to Steps"
-import_trace_context "$traceparent_file"
-rm "$traceparent_file"
-[ -z "${caller_baggage:-}" ] || ! (. otelapi.sh && _otel_propagator_enabled baggage) || export BAGGAGE="$caller_baggage"
+echo "::group::Propagate Config and Context to Steps"
+if [ -r "$job_context_dir"traceparent ]; then export TRACEPARENT="$(cat "$job_context_dir"/traceparent)"
+if [ -r "$job_context_dir"/tracestate ]; then export TRACESTATE="$(cat "$job_context_dir"/tracestate)"
+if [ -r "$job_context_dir"/b3 ]; then export B3="$(cat "$job_context_dir"/b3)"
+if [ -r "$job_context_dir"/baggage ]; then export BAGGAGE="$(cat "$job_context_dir"/baggage)"
+rm "$job_context_dir"
 printenv | grep -E '^OTEL_|^TRACEPARENT=|^TRACESTATE=|^B3=|^BAGGAGE=|^COPILOT_OTEL_ENABLED=' >>"$GITHUB_ENV"
 echo "::endgroup::"
 
