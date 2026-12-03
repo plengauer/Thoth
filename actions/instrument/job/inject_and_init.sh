@@ -532,11 +532,23 @@ resolve_caller_context() {
   _otel_propagator_enabled baggage || unset caller_baggage
 }
 count=0
-while [ "$count" -lt 60 ] && ! (gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir" && [ -r "$opentelemetry_root_dir"/otel_propagation ]); do
+# jobs of the same run may run different versions of this action, older ones upload a plain traceparent file instead of otel_propagation, which must be accepted too or the loop would never end
+download_workflow_run_context() {
+  gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir" || return 1
+  if [ ! -r "$opentelemetry_root_dir"/otel_propagation ] && [ -s "$opentelemetry_root_dir"/traceparent ]; then echo "TRACEPARENT=$(cat "$opentelemetry_root_dir"/traceparent)" >"$opentelemetry_root_dir"/otel_propagation; fi
+  [ -r "$opentelemetry_root_dir"/otel_propagation ]
+}
+while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
   if [ "$count" -gt 0 ]; then sleep $count; fi
+  # whatever an unusable download left behind must not end up in the upload
+  rm -rf "${opentelemetry_root_dir:?}"/*
   wait # only join within this loop, because we need to make sure everything is installed properly at this point, in most cases, it is unnecessary though and we can join later
   . otelapi.sh
-  resolve_caller_context
+  # the caller context does not change between iterations, so it is resolved (downloaded) at most once per job, not once per lost race
+  if [ -z "${caller_context_resolved:-}" ]; then
+    resolve_caller_context
+    caller_context_resolved=true
+  fi
   otel_init
   dummy_span_handle="$(TRACEPARENT="${caller_traceparent:-${TRACEPARENT:-}}" TRACESTATE="${caller_tracestate:-${TRACESTATE:-}}" B3="${caller_b3:-${B3:-}}" otel_span_start INTERNAL dummy)"
   otel_span_activate "$dummy_span_handle"
