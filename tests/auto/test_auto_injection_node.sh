@@ -59,8 +59,15 @@ assert_not_equals null "$(\echo "$span" | jq -r '.parent_id')"
 # assert_equals $(resolve_span '.name == "echo hello world 6"' | jq -r .parent_id) $(resolve_span '.name == "TODO"' | jq -r .id)
 
 # node reads the script from stdin ('-'), arguments after it must reach the script untouched
-assert_equals 'a,b' "$(echo 'console.log(process.argv.slice(2).join(","))' | node - a b)"
-assert_equals 'a,b' "$(echo 'console.log(process.argv.slice(2).join(","))' | node -- /dev/stdin a b)"
+# (deep instrumentation may print to stdout, so the script reports its arguments through a file)
+args_file="$(mktemp)"
+echo "require('fs').writeFileSync(process.env.ARGS_FILE, process.argv.slice(2).join(','))" | ARGS_FILE="$args_file" node - a b
+assert_equals 'a,b' "$(cat "$args_file")"
+script_file="$(mktemp)"
+echo "require('fs').writeFileSync(process.env.ARGS_FILE, process.argv.slice(2).join(','))" > "$script_file"
+ARGS_FILE="$args_file" node -- "$script_file" c d
+assert_equals 'c,d' "$(cat "$args_file")"
+rm -f "$args_file" "$script_file"
 
 # lets check with the above test if it works on any node version, but lets not rely on instrumentations actually working
 
