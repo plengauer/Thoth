@@ -454,9 +454,21 @@ echo "::endgroup::"
 echo "::group::Resolve Trace Context"
 export OTEL_SHELL_GITHUB_FUNCTIONS="$(readlink -f ../shared/github.sh)"
 opentelemetry_root_dir="$(mktemp -d)"
+# labelings and assignments carry no context in the event, an instrumented gh in github actions saves it under the item, the action, and the hash of the lower case label or login, see the gh instrumentation
+resolve_item_propagation_id() {
+  local value=''
+  case "$event_action" in
+    labeled | unlabeled) value="$(jq -r "$1.number as \$n | (.label.name // empty) | if . == \"\" then empty else \"\\(\$n) \\(.)\" end" "$GITHUB_EVENT_PATH" 2>/dev/null || true)" ;;
+    assigned | unassigned) value="$(jq -r "$1.number as \$n | (.assignee.login // empty) | if . == \"\" then empty else \"\\(\$n) \\(.)\" end" "$GITHUB_EVENT_PATH" 2>/dev/null || true)" ;;
+    *) return 0 ;;
+  esac
+  [ -n "$value" ] || return 0
+  propagation_id="item-${value%% *}-$event_action-$(printf '%s' "${value#* }" | tr '[:upper:]' '[:lower:]' | sha256sum | cut -d ' ' -f 1)"
+}
 resolve_caller_context() {
   unset caller_traceparent caller_tracestate caller_b3 caller_baggage
-  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit='' pushed_commit_dir=''
+  local body_path='' actions='' context_comment='' triggering_run_dir='' propagation_id='' propagation_dir='' event_action=''
+  event_action="$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
   case "$GITHUB_EVENT_NAME" in
     workflow_run)
       # the context in the artifact of the triggering run is the one of its workflow span (see the workflow-level instrumentation), which becomes the parent
@@ -471,11 +483,11 @@ resolve_caller_context() {
       ;;
     push)
       # an instrumented git push in github actions saves its context under the pushed commit, see the git instrumentation
-      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then pushed_commit="$GITHUB_SHA"; fi
+      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then propagation_id="$GITHUB_SHA"; fi
       ;;
     check_suite)
       # actions only runs workflows when a check suite of another app completes, which ran for a pushed commit
-      pushed_commit="$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      propagation_id="$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
       ;;
     repository_dispatch | workflow_dispatch)
       caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
@@ -483,33 +495,37 @@ resolve_caller_context() {
       caller_b3="$(jq -r '(.client_payload // .inputs).b3 // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
       caller_baggage="$(jq -r '(.client_payload // .inputs).baggage // empty' "$GITHUB_EVENT_PATH" 2>/dev/null | tr -d '\r\n' || true)"
       ;;
-    issues) body_path=.issue.body actions='opened edited' ;;
+    issues)
+      body_path=.issue.body actions='opened edited'
+      resolve_item_propagation_id .issue
+      ;;
     issue_comment | pull_request_review_comment | commit_comment | discussion_comment) body_path=.comment.body actions='created edited' ;;
     pull_request | pull_request_target)
       body_path=.pull_request.body actions='opened edited'
+      resolve_item_propagation_id .pull_request
       # a synchronize is caused by a push to the head branch, so its context is the one of the pushed head commit (GITHUB_SHA is the merge commit)
-      if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then pushed_commit="$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"; fi
+      if [ "$event_action" = synchronize ]; then propagation_id="$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"; fi
       ;;
     pull_request_review) body_path=.review.body actions='submitted edited' ;;
     release) body_path=.release.body actions='published created released prereleased edited' ;;
     discussion) body_path=.discussion.body actions='created edited' ;;
   esac
-  if [[ "$pushed_commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
-    push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
-    pushed_commit_dir="$push_propagation_dir/$pushed_commit"
-    sudo rm -rf "$pushed_commit_dir" 2>/dev/null || true
+  if [[ "$propagation_id" =~ ^([0-9a-f]{40}|[0-9a-f]{64}|item-[0-9]+-[a-z]+-[0-9a-f]{64})$ ]]; then
+    propagation_root_dir=/tmp/opentelemetry_shell.github.propagation
+    propagation_dir="$propagation_root_dir/$propagation_id"
+    sudo rm -rf "$propagation_dir" 2>/dev/null || true
     # the cache is restored as root, with the owner and mode the files had where they were saved, so they are read as root too
-    if cache_restore "opentelemetry propagation $pushed_commit" 2>/dev/null; then
-      caller_traceparent="$(sudo cat "$pushed_commit_dir"/traceparent 2>/dev/null || true)"
-      caller_tracestate="$(sudo cat "$pushed_commit_dir"/tracestate 2>/dev/null || true)"
-      caller_b3="$(sudo cat "$pushed_commit_dir"/b3 2>/dev/null || true)"
-      caller_baggage="$(sudo cat "$pushed_commit_dir"/baggage 2>/dev/null || true)"
+    if cache_restore "opentelemetry propagation $propagation_id" 2>/dev/null; then
+      caller_traceparent="$(sudo cat "$propagation_dir"/traceparent 2>/dev/null || true)"
+      caller_tracestate="$(sudo cat "$propagation_dir"/tracestate 2>/dev/null || true)"
+      caller_b3="$(sudo cat "$propagation_dir"/b3 2>/dev/null || true)"
+      caller_baggage="$(sudo cat "$propagation_dir"/baggage 2>/dev/null || true)"
     fi
-    sudo rm -rf "$pushed_commit_dir" 2>/dev/null || true
-    # restoring creates the directory as root if it did not exist, which would keep later pushes in this job from saving their context there (see the git instrumentation)
-    sudo rmdir "$push_propagation_dir" 2>/dev/null || true
+    sudo rm -rf "$propagation_dir" 2>/dev/null || true
+    # restoring creates the directory as root if it did not exist, which would keep later saves in this job from using it (see the instrumentation of git and gh)
+    sudo rmdir "$propagation_root_dir" 2>/dev/null || true
   fi
-  if [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
+  if [ -n "$body_path" ] && [[ " $actions " == *" $event_action "* ]]; then
     # context comments are only ever appended, so the last one in the body is the most recent one, see the gh and node.js instrumentations
     # this is the last comment rather than the last line, because generated release notes are put after a given body, so there it comes first
     context_comment="$(jq -r "$body_path // empty" "$GITHUB_EVENT_PATH" 2>/dev/null | grep -oE '<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->' | tail -n 1 | tr ' ' '\n' || true)"
