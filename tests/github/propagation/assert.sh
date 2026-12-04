@@ -116,7 +116,9 @@ problems="$(jq -r '
           end
       )
     )
-' "$file" 2>&1)" || { echo "failed to evaluate spans in $file: $problems" >&2; exit 2; }
+' "$file" 2>&1)" || {
+  echo "failed to evaluate spans in $file: $problems" >&2; exit 2
+}
 
 if [ -n "$problems" ]; then
   # shellcheck disable=SC2001 # prefixing every line is not what parameter expansion is for
