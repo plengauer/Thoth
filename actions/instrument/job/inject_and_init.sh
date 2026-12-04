@@ -452,25 +452,20 @@ fi
 echo "::endgroup::"
 
 echo "::group::Resolve Trace Context"
-# pushes carry no payload that could hold a trace context, so the git instrumentation saves it per pushed commit in the actions cache instead.
-# the entry restores to a fixed path per commit, see the git instrumentation, which saves it with the same cache functions as here.
-push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
 export OTEL_SHELL_GITHUB_FUNCTIONS="$(readlink -f ../shared/github.sh)"
 opentelemetry_root_dir="$(mktemp -d)"
-# The caller context is only needed by the job that wins the race to upload the trace context of the workflow run.
-# All other jobs download it instead, so it is resolved inside the loop, possibly more than once, rather than upfront by every job.
 resolve_caller_context() {
   unset caller_traceparent caller_tracestate caller_b3 caller_baggage
-  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit='' pushed_commit_file='' pushed_commit_context=''
+  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit='' pushed_commit_dir=''
   case "$GITHUB_EVENT_NAME" in
     workflow_run)
       # the context in the artifact of the triggering run is the one of its workflow span (see the workflow-level instrumentation), which becomes the parent
       triggering_run_dir="$(mktemp -d)"
       if gh_artifact_download "$(jq -r '.workflow_run.id // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" "" opentelemetry_workflow_run_"$(jq -r '.workflow_run.run_attempt // 1' "$GITHUB_EVENT_PATH" 2>/dev/null || echo 1)" "$triggering_run_dir" 2>/dev/null; then
-        caller_traceparent="$(sed -n 's/^TRACEPARENT=//p' "$triggering_run_dir"/otel_propagation 2>/dev/null | head -n 1)"
-        caller_tracestate="$(sed -n 's/^TRACESTATE=//p' "$triggering_run_dir"/otel_propagation 2>/dev/null | head -n 1)"
-        caller_b3="$(sed -n 's/^B3=//p' "$triggering_run_dir"/otel_propagation 2>/dev/null | head -n 1)"
-        caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$triggering_run_dir"/otel_propagation 2>/dev/null | head -n 1)"
+        caller_traceparent="$(cat "$triggering_run_dir"/workflow.context/traceparent 2>/dev/null || true)"
+        caller_tracestate="$(cat "$triggering_run_dir"/workflow.context/tracestate 2>/dev/null || true)"
+        caller_b3="$(cat "$triggering_run_dir"/workflow.context/b3 2>/dev/null || true)"
+        caller_baggage="$(cat "$triggering_run_dir"/workflow.context/baggage 2>/dev/null || true)"
       fi
       rm -rf "$triggering_run_dir"
       ;;
@@ -500,16 +495,17 @@ resolve_caller_context() {
     discussion) body_path=.discussion.body actions='created edited' ;;
   esac
   if [[ "$pushed_commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
-    pushed_commit_file="$push_propagation_dir/$pushed_commit"
-    sudo rm -f "$pushed_commit_file" 2>/dev/null || true
-    # the cache is restored as root, with the owner and mode the file had where it was saved, so it is read as root too
-    if cache_restore "opentelemetry propagation $pushed_commit" 2>/dev/null && pushed_commit_context="$(sudo cat "$pushed_commit_file" 2>/dev/null)"; then
-      caller_traceparent="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^TRACEPARENT=//p' | head -n 1)"
-      caller_tracestate="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^TRACESTATE=//p' | head -n 1)"
-      caller_b3="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^B3=//p' | head -n 1)"
-      caller_baggage="$(printf '%s\n' "$pushed_commit_context" | sed -n 's/^BAGGAGE=//p' | head -n 1)"
+    push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
+    pushed_commit_dir="$push_propagation_dir/$pushed_commit"
+    sudo rm -rf "$pushed_commit_dir" 2>/dev/null || true
+    # the cache is restored as root, with the owner and mode the files had where they were saved, so they are read as root too
+    if cache_restore "opentelemetry propagation $pushed_commit" 2>/dev/null; then
+      caller_traceparent="$(sudo cat "$pushed_commit_dir"/traceparent 2>/dev/null || true)"
+      caller_tracestate="$(sudo cat "$pushed_commit_dir"/tracestate 2>/dev/null || true)"
+      caller_b3="$(sudo cat "$pushed_commit_dir"/b3 2>/dev/null || true)"
+      caller_baggage="$(sudo cat "$pushed_commit_dir"/baggage 2>/dev/null || true)"
     fi
-    sudo rm -f "$pushed_commit_file" 2>/dev/null || true
+    sudo rm -rf "$pushed_commit_dir" 2>/dev/null || true
     # restoring creates the directory as root if it did not exist, which would keep later pushes in this job from saving their context there (see the git instrumentation)
     sudo rmdir "$push_propagation_dir" 2>/dev/null || true
   fi
@@ -532,11 +528,9 @@ resolve_caller_context() {
   _otel_propagator_enabled baggage || unset caller_baggage
 }
 count=0
-# jobs of the same run may run different versions of this action, older ones upload a plain traceparent file instead of otel_propagation, which must be accepted too or the loop would never end
+# any artifact ends the loop, even one of an older version of this action without a workflow.context, which only leaves the trace disconnected
 download_workflow_run_context() {
-  gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir" || return 1
-  if [ ! -r "$opentelemetry_root_dir"/otel_propagation ] && [ -s "$opentelemetry_root_dir"/traceparent ]; then echo "TRACEPARENT=$(cat "$opentelemetry_root_dir"/traceparent)" >"$opentelemetry_root_dir"/otel_propagation; fi
-  [ -r "$opentelemetry_root_dir"/otel_propagation ]
+  gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"
 }
 while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
   if [ "$count" -gt 0 ]; then sleep $count; fi
@@ -550,27 +544,38 @@ while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
     caller_context_resolved=true
   fi
   otel_init
+  mkdir -p "$opentelemetry_root_dir"/workflow.context "$opentelemetry_root_dir"/caller.context
   dummy_span_handle="$(TRACEPARENT="${caller_traceparent:-${TRACEPARENT:-}}" TRACESTATE="${caller_tracestate:-${TRACESTATE:-}}" B3="${caller_b3:-${B3:-}}" otel_span_start INTERNAL dummy)"
   otel_span_activate "$dummy_span_handle"
-  {
-    printenv | grep -E '^TRACEPARENT=|^TRACESTATE=|^B3=' || true
-    [ -z "${caller_baggage:-}" ] || echo "BAGGAGE=$caller_baggage"
-  } >"$opentelemetry_root_dir"/otel_propagation
+  [ -z "${TRACEPARENT:-}" ] || echo "$TRACEPARENT" >"$opentelemetry_root_dir"/workflow.context/traceparent
+  [ -z "${TRACESTATE:-}" ] || echo "$TRACESTATE" >"$opentelemetry_root_dir"/workflow.context/tracestate
+  [ -z "${B3:-}" ] || echo "$B3" >"$opentelemetry_root_dir"/workflow.context/b3
+  # only the job that wins the race resolves the caller context, so its baggage travels with the workflow context to reach the steps of every job
+  [ -z "${caller_baggage:-}" ] || echo "$caller_baggage" >"$opentelemetry_root_dir"/workflow.context/baggage
   otel_span_deactivate "$dummy_span_handle"
-  {
-    [ -z "${caller_traceparent:-}" ] || echo "TRACEPARENT=$caller_traceparent"
-    [ -z "${caller_tracestate:-}" ] || echo "TRACESTATE=$caller_tracestate"
-    [ -z "${caller_b3:-}" ] || echo "B3=$caller_b3"
-  } >"$opentelemetry_root_dir"/caller_otel_propagation
-  [ -s "$opentelemetry_root_dir"/caller_otel_propagation ] || rm "$opentelemetry_root_dir"/caller_otel_propagation
+  # no baggage here, the workflow-level instrumentation does not use it
+  [ -z "${caller_traceparent:-}" ] || echo "$caller_traceparent" >"$opentelemetry_root_dir"/caller.context/traceparent
+  [ -z "${caller_tracestate:-}" ] || echo "$caller_tracestate" >"$opentelemetry_root_dir"/caller.context/tracestate
+  [ -z "${caller_b3:-}" ] || echo "$caller_b3" >"$opentelemetry_root_dir"/caller.context/b3
+  # without a caller, there must be no caller.context at all, see the workflow-level instrumentation
+  rmdir "$opentelemetry_root_dir"/caller.context 2>/dev/null || true
   gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"/* || true
-  rm -f "$opentelemetry_root_dir"/*
+  rm -rf "${opentelemetry_root_dir:?}"/*
   otel_shutdown
   count=$((count + 1))
 done
-[ -r "$opentelemetry_root_dir"/otel_propagation ] || (echo "::error ::Cannot sync trace id via artifacts. This is most likely a token permission issue, please consult the README." && false)
-import_trace_context "$opentelemetry_root_dir"/otel_propagation
-caller_baggage="$(sed -n 's/^BAGGAGE=//p' "$opentelemetry_root_dir"/otel_propagation | head -n 1)"
+# the loop only runs out of attempts if no download ever succeeded
+if [ "$count" -ge 60 ]; then echo "::error ::Cannot sync trace id via artifacts. This is most likely a token permission issue, please consult the README."; fi
+if [ -r "$opentelemetry_root_dir"/workflow.context/traceparent ]; then export TRACEPARENT="$(cat "$opentelemetry_root_dir"/workflow.context/traceparent)"; fi
+if [ -r "$opentelemetry_root_dir"/workflow.context/tracestate ]; then export TRACESTATE="$(cat "$opentelemetry_root_dir"/workflow.context/tracestate)"; fi
+if [ -r "$opentelemetry_root_dir"/workflow.context/b3 ]; then export B3="$(cat "$opentelemetry_root_dir"/workflow.context/b3)"; fi
+# baggage set in the env of the workflow or job cannot be merged by the user, so the caller baggage is merged into it rather than replacing it.
+# when parsed, the later of duplicate keys wins, so what is set explicitly goes last. a merge exceeding the size limit would be dropped as a whole when parsed, so then only what is set explicitly is kept.
+caller_baggage="$(cat "$opentelemetry_root_dir"/workflow.context/baggage 2>/dev/null || true)"
+if [ -n "$caller_baggage" ] && (. otelapi.sh && _otel_propagator_enabled baggage); then
+  merged_baggage="$caller_baggage${BAGGAGE:+,$BAGGAGE}"
+  if [ "$(printf '%s' "$merged_baggage" | wc -c)" -le 8192 ]; then export BAGGAGE="$merged_baggage"; fi
+fi
 rm -rf "$opentelemetry_root_dir"
 echo "::endgroup::"
 
@@ -791,7 +796,7 @@ root4job() {
   OTEL_COLLECTOR_PID="$!"
   rm -rf collector.yml 2>/dev/null
   rm /tmp/opentelemetry_shell.github.error 2>/dev/null
-  traceparent_file="$1"
+  context_dir="$1"
   . otelapi.sh
   # shellcheck disable=SC2329 # the function is invoked indirectly by the sourced instrumentation library or by the test harness
   _otel_resource_attributes_process() {
@@ -835,7 +840,10 @@ root4job() {
   otel_span_attribute_typed "$span_handle" string github.actions.runner.arch="$RUNNER_ARCH"
   otel_span_attribute_typed "$span_handle" string github.actions.runner.environment="$RUNNER_ENVIRONMENT"
   otel_span_activate "$span_handle"
-  printenv | grep -E '^TRACEPARENT=|^TRACESTATE=|^B3=' >"$traceparent_file"
+  [ -z "${TRACEPARENT:-}" ] || echo "$TRACEPARENT" >"$context_dir"/traceparent
+  [ -z "${TRACESTATE:-}" ] || echo "$TRACESTATE" >"$context_dir"/tracestate
+  [ -z "${B3:-}" ] || echo "$B3" >"$context_dir"/b3
+  [ -z "${BAGGAGE:-}" ] || echo "$BAGGAGE" >"$context_dir"/baggage
   if [ -n "${GITHUB_JOB_ID:-}" ]; then
     job_json="$(gh_job "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB_ID" 2>/dev/null || true)"
     if [ -n "$job_json" ]; then
@@ -849,9 +857,13 @@ root4job() {
         [ -z "$job_queue_duration_s" ] || otel_span_attribute_typed "$span_handle" float github.actions.job.queue.duration="$job_queue_duration_s"
       fi
     fi
+    # the upload runs in the background on a copy, because the context directory is read and deleted as soon as this function closes the debug log
     opentelemetry_job_dir="$(mktemp -d)"
-    cp "$traceparent_file" "$opentelemetry_job_dir"/otel_propagation
-    (gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_job_"$GITHUB_JOB_ID" "$opentelemetry_job_dir"/otel_propagation && rm -rf "$opentelemetry_job_dir") &>/dev/null &
+    cp -r "$context_dir" "$opentelemetry_job_dir"/job.context
+    (
+      gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_job_"$GITHUB_JOB_ID" "$opentelemetry_job_dir"/job.context
+      rm -rf "$opentelemetry_job_dir"
+    ) &>/dev/null &
   fi
   otel_span_deactivate "$span_handle"
   trap root4job_end SIGUSR1
@@ -873,20 +885,22 @@ rm sdk_factory.py.backup
 echo "::endgroup::"
 
 echo "::group::Start Observation"
-traceparent_file="$(mktemp -u)"
+job_context_dir="$(mktemp -d)"
 mkdir -p /tmp/otel_shell
 mkfifo /tmp/opentelemetry_shell.github.debug.log /tmp/otel_shell/sdk_factory."$USER".pipe # subdirectory to avoid sticky bit
 sudo find /tmp | grep -qE '.aliases$' && unset INSTRUMENTATION_CACHE_KEY || true
 nohup /opt/opentelemetry_shell/venv/bin/python sdk_factory.py /tmp/otel_shell/sdk_factory."$USER".pipe &>/dev/null &
-nohup bash -c 'root4job "$@"' bash "$traceparent_file" &>/dev/null &
+nohup bash -c 'root4job "$@"' bash "$job_context_dir" &>/dev/null &
 echo "pid=$!" >>"$GITHUB_STATE"
 cat /tmp/opentelemetry_shell.github.debug.log
 echo "::endgroup::"
 
-echo "::group::Propagate Trace Context to Steps"
-import_trace_context "$traceparent_file"
-rm "$traceparent_file"
-[ -z "${caller_baggage:-}" ] || ! (. otelapi.sh && _otel_propagator_enabled baggage) || export BAGGAGE="$caller_baggage"
+echo "::group::Propagate Config and Context to Steps"
+if [ -r "$job_context_dir"/traceparent ]; then export TRACEPARENT="$(cat "$job_context_dir"/traceparent)"; fi
+if [ -r "$job_context_dir"/tracestate ]; then export TRACESTATE="$(cat "$job_context_dir"/tracestate)"; fi
+if [ -r "$job_context_dir"/b3 ]; then export B3="$(cat "$job_context_dir"/b3)"; fi
+if [ -r "$job_context_dir"/baggage ]; then export BAGGAGE="$(cat "$job_context_dir"/baggage)"; fi
+rm -rf "$job_context_dir"
 printenv | grep -E '^OTEL_|^TRACEPARENT=|^TRACESTATE=|^B3=|^BAGGAGE=|^COPILOT_OTEL_ENABLED=' >>"$GITHUB_ENV"
 echo "::endgroup::"
 
