@@ -1453,3 +1453,222 @@ jobs:
           STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
         run: |
           curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" -X DELETE "${GITHUB_API_URL:-https://api.github.com}/repos/${STEPS_CONFIG_OUTPUTS_USER}/${STEPS_CONFIG_OUTPUTS_REPOSITORY}" || true
+  deploy-integration-workflow-job-instrumentation:
+    if: ${{ !github.event.repository.fork && needs.deploy-smoke.outputs.secret_available == 'true' }}
+    needs: [job-smoke, workflow-smoke, checksuite-smoke, repository-smoke, deploy-smoke]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read
+    env:
+      OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
+      # the chain of test workflows in the test repository, see tests/github/propagation
+      EXPECTED_WORKFLOWS: 'Test push|Test repository_dispatch|Test workflow_dispatch|Test workflow_run|Test push 2|Test issues'
+      # workflows with exactly one job run workflow-level instrumentation as part of the job, all others are exported by the OpenTelemetry workflow
+      EXPECTED_EXPORTED_WORKFLOWS: 'Test push|Test workflow_run'
+    steps:
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@af82b8c3e169f06062ac75ffa55f40e221299d36 # v5.67.0
+        with:
+          secrets_to_redact: '["${{ github.token }}","${{ secrets.TEST_GITHUB_TOKEN }}","${{ secrets.DYNATRACE_MCP_TOKEN }}"]'
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: '${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}'
+          OTEL_EXPORTER_OTLP_HEADERS: '${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: Install dtctl
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dtctl" "$HOME/.local/bin"
+          gh release download --repo Dynatrace/dtctl --pattern '*_linux_amd64.tar.gz' --dir "$RUNNER_TEMP/dtctl"
+          tar -xzf "$RUNNER_TEMP"/dtctl/*_linux_amd64.tar.gz -C "$HOME/.local/bin" dtctl
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - id: config
+        env:
+          TEST_GITHUB_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+        run: |
+          {
+            echo "user=$(curl -fsSL -H "Authorization: Bearer $TEST_GITHUB_TOKEN" "${GITHUB_API_URL:-https://api.github.com}"/user | jq -r .login)"
+            echo "repository=thoth-propagation-test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            # the Dynatrace environment is the one the telemetry is sent to
+            echo "dynatrace_environment=$(printf '%s' "$OTLP_ENDPOINT" | sed -E 's~^(https://[^/]+).*~\1~; s~\.live\.dynatrace\.com~.apps.dynatrace.com~; s~\.sprint\.dynatracelabs\.com~.sprint.apps.dynatracelabs.com~')"
+          } >> "$GITHUB_OUTPUT"
+      - env:
+          TEST_GITHUB_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $TEST_GITHUB_TOKEN" "${GITHUB_API_URL:-https://api.github.com}"/user/repos -d "{\"name\":\"$STEPS_CONFIG_OUTPUTS_REPOSITORY\",\"private\":false,\"auto_init\":true}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] credentials are needed to push to the test repository
+        with:
+          repository: "${{ steps.config.outputs.user }}/${{ steps.config.outputs.repository }}"
+          token: ${{ secrets.TEST_GITHUB_TOKEN }}
+          path: repository
+      - env:
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+        run: |
+          git config --global user.email "$STEPS_CONFIG_OUTPUTS_USER@github.com"
+          git config --global user.name "$STEPS_CONFIG_OUTPUTS_USER"
+      # same endpoint and headers as this repository, the deployed workflows pick them up from the secrets of the test repository
+      - env:
+          GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+          SECRET_OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          SECRET_OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+          SECRET_DEPLOY_OBSERVABILITY_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+        run: |
+          for name in OTEL_EXPORTER_OTLP_ENDPOINT OTEL_EXPORTER_OTLP_HEADERS DEPLOY_OBSERVABILITY_TOKEN; do
+            value="SECRET_$name"
+            printf '%s' "${!value}" | gh secret set "$name" --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY"
+          done
+      # deploy, using the action from the ref this test runs on
+      - env:
+          INPUT_REF: ${{ inputs.ref }}
+        working-directory: repository
+        run: |
+          mkdir -p .github/workflows
+          # Why: the backticks inside the single quoted sed patterns below are literal, they match the markdown code fences of the README.
+          # shellcheck disable=SC2016
+          sed -n '/```yaml/,/```/p' "$GITHUB_WORKSPACE"/README.md | grep -v '```yaml' | sed '/```/,$d' > .github/workflows/deploy_otel.yml
+          cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].uses | grep -q '/actions/instrument/deploy@'
+          cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].with.github_token | grep -q secrets.DEPLOY_OBSERVABILITY_TOKEN
+          cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_ENDPOINT | grep -q secrets.OTEL_EXPORTER_OTLP_ENDPOINT
+          cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_HEADERS | grep -q secrets.OTEL_EXPORTER_OTLP_HEADERS
+          yq -i '.jobs.deploy.steps[0].uses = "'"$GITHUB_REPOSITORY"'/actions/instrument/deploy@'"$INPUT_REF"'"' .github/workflows/deploy_otel.yml
+          git add . && git commit --message "added deploy action" && git push
+      - env:
+          GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+        working-directory: repository
+        run: |
+          for _ in $(seq 90); do
+            git pull --quiet
+            if [ -r .github/workflows/observability_workflow.yml ] && cat .github/workflows/observability_workflow.yml | yq '.jobs.export.steps[].uses' | grep -q '/actions/instrument/workflow@'; then exit 0; fi
+            sleep 10
+          done
+          echo '::error::The deployment did not add the workflow-level instrumentation in time'
+          # diagnostics, the test repository is deleted afterwards
+          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 20 || true
+          gh pr list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --state all || true
+          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 5 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+            gh run view "$run_id" --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --log-failed 2>&1 | tail -n 60 || true
+          done
+          exit 1
+      # the test workflows are added after the deployment, so they are instrumented by the deployment (and not by hand)
+      - env:
+          INPUT_REF: ${{ inputs.ref }}
+        working-directory: repository
+        run: |
+          cp "$GITHUB_WORKSPACE"/tests/github/propagation/workflows/*.yml .github/workflows/
+          # the last workflow declares the job-level instrumentation itself to check its cache usage, from the same ref as the deployment
+          sed -i -e "s~REPOSITORY_PLACEHOLDER~$GITHUB_REPOSITORY~" -e "s~REF_PLACEHOLDER~$INPUT_REF~" .github/workflows/test_issues.yml
+          git add . && git commit --message "added test workflows" && git pull --rebase && git push
+      - env:
+          GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+        working-directory: repository
+        run: |
+          deployed() {
+            for file in .github/workflows/test_*.yml; do
+              for job in $(cat "$file" | yq '.jobs | keys | .[]'); do
+                cat "$file" | yq ".jobs.$job.steps[].uses" | grep -q '/actions/instrument/job@' || { echo "$file/$job is not instrumented yet"; return 1; }
+              done
+            done
+            [ "$(cat .github/workflows/test_workflow_dispatch.yml | yq '.on.workflow_dispatch.inputs.traceparent.type')" = string ] || { echo "dispatch inputs are not deployed yet"; return 1; }
+            while IFS= read -r name; do
+              cat .github/workflows/observability_workflow.yml | yq '.on.workflow_run.workflows[]' | grep -qxF "$name" || { echo "$name is not exported by the workflow-level instrumentation yet"; return 1; }
+            done < <(echo "$EXPECTED_EXPORTED_WORKFLOWS" | tr '|' '\n')
+            ! cat .github/workflows/observability_workflow.yml | yq '.on.workflow_run.workflows[]' | grep -qxF -e 'Test repository_dispatch' -e 'Test workflow_dispatch' -e 'Test push 2' -e 'Test issues' || { echo "single job workflows are still exported by the workflow-level instrumentation"; return 1; }
+            [ "$(for file in test_repository_dispatch test_workflow_dispatch test_push_2 test_issues; do cat ".github/workflows/$file.yml" | yq '.jobs.*.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.only_job'; done | grep -cx true)" = 4 ] || { echo "single job workflows do not run the workflow-level instrumentation themselves yet"; return 1; }
+          }
+          idle() { [ "$(gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')" = 0 ]; }
+          stable=0
+          for _ in $(seq 90); do
+            git pull --quiet
+            if deployed && idle; then stable=$((stable + 1)); else stable=0; fi
+            [ "$stable" -lt 3 ] || break
+            sleep 10
+          done
+          [ "$stable" -ge 3 ] && exit 0
+          echo '::error::The deployment did not settle in time'
+          # diagnostics, the test repository is deleted afterwards
+          git log --oneline -n 20 || true
+          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 30 || true
+          gh pr list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --state all || true
+          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 5 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+            gh run view "$run_id" --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --log-failed 2>&1 | tail -n 60 || true
+          done
+          exit 1
+      # kick off the chain, the test workflows react to each other from here
+      - id: trigger
+        working-directory: repository
+        run: |
+          git pull --quiet
+          mkdir -p trigger
+          echo "$GITHUB_RUN_ID" > trigger/start.txt
+          git add trigger/start.txt && git commit --message "start" && git push
+          echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - env:
+          GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+        run: |
+          repository="$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY"
+          for _ in $(seq 120); do
+            runs="$(gh run list --repo "$repository" --limit 100 --json workflowName,status,conclusion)"
+            echo "$runs" | jq -r '.[] | [.workflowName, .status, .conclusion] | @tsv'
+            if echo "$runs" | jq -e '[.[] | select(.status == "completed" and .conclusion != "success" and (.workflowName | startswith("Test ") or . == "OpenTelemetry"))] | length > 0' > /dev/null; then
+              echo '::error::A workflow of the chain failed'
+              exit 1
+            fi
+            complete=true
+            while IFS= read -r name; do
+              echo "$runs" | jq -e --arg name "$name" '[.[] | select(.workflowName == $name and .status == "completed")] | length == 1' > /dev/null || complete=false
+            done < <(echo "$EXPECTED_WORKFLOWS" | tr '|' '\n')
+            # one export per workflow with more than one job
+            [ "$(echo "$runs" | jq '[.[] | select(.workflowName == "OpenTelemetry" and .status == "completed")] | length')" -ge "$(echo "$EXPECTED_EXPORTED_WORKFLOWS" | tr '|' '\n' | wc -l)" ] || complete=false
+            [ "$complete" = false ] || break
+            sleep 30
+          done
+          [ "$complete" = true ]
+      # the telemetry ends up in Dynatrace, give it time and ask every 5 minutes until everything is there (or we give up)
+      - name: Download spans
+        env:
+          DT_API_TOKEN: ${{ secrets.DYNATRACE_MCP_TOKEN }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+          STEPS_CONFIG_OUTPUTS_DYNATRACE_ENVIRONMENT: ${{ steps.config.outputs.dynatrace_environment }}
+        run: |
+          # the credential is a reference to the environment variable, the token itself is not written to disk
+          dtctl config set-context ci --environment "$STEPS_CONFIG_OUTPUTS_DYNATRACE_ENVIRONMENT" --token-ref ci --safety-level readonly
+          # shellcheck disable=SC2016
+          dtctl config set-credentials ci --token '${DT_API_TOKEN}'
+          downloaded=false
+          for attempt in $(seq 1 10); do
+            sleep 300
+            if dtctl query --context ci "fetch spans, from:now()-6h | filter github.repository.name == \"$STEPS_CONFIG_OUTPUTS_REPOSITORY\" | limit 50000" --max-result-records 50000 -o json > "$RUNNER_TEMP/spans.download.json" && jq -e . "$RUNNER_TEMP/spans.download.json" > /dev/null; then
+              mv "$RUNNER_TEMP/spans.download.json" "$RUNNER_TEMP/spans.json"
+              downloaded=true
+              echo "attempt $attempt: $(jq 'if type == "array" then length else (.records // [] | length) end' "$RUNNER_TEMP/spans.json") spans"
+              # stop waiting as soon as everything is there, whether it is correct is for the next step to tell
+              if bash tests/github/propagation/assert.sh "$RUNNER_TEMP/spans.json" --quiet; then break; fi
+            else
+              echo "attempt $attempt: query failed or did not return json"
+            fi
+          done
+          [ "$downloaded" = true ] || { echo '::error::Querying spans from Dynatrace failed in every attempt'; exit 1; }
+      - name: Assert spans
+        run: bash tests/github/propagation/assert.sh "$RUNNER_TEMP/spans.json"
+      - if: ${{ always() }}
+        env:
+          TEST_GITHUB_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+        run: |
+          [ -n "$STEPS_CONFIG_OUTPUTS_USER" ] && [ -n "$STEPS_CONFIG_OUTPUTS_REPOSITORY" ] || exit 0
+          curl -L -H "Authorization: Bearer $TEST_GITHUB_TOKEN" -X DELETE "${GITHUB_API_URL:-https://api.github.com}/repos/$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" || true
