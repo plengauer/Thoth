@@ -398,7 +398,9 @@ jobs:
           jar cmf manifest.txt gradlehttppropagationagent.jar GradleHttpPropagationAgent*.class
       - run: |
           cd src/usr/share/opentelemetry_shell/agent.instrumentation.java
-          echo "${{ steps.determine-minimum-version.outputs.version }}" > version
+          echo "$MINIMUM_VERSION" > version
+        env:
+          MINIMUM_VERSION: ${{ steps.determine-minimum-version.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: java_${{ inputs.ref }}
@@ -513,9 +515,11 @@ jobs:
       - run: cp -r meta/debian src/DEBIAN
       - run: sed -i "s/__VERSION__/$(cat VERSION)/g" src/DEBIAN/control
       - run: |
-          printf '%s' "${{ needs.list-python-versions.outputs.versions }}" | jq -r '.[]' | while read -r version; do
+          printf '%s' "$PYTHON_VERSIONS" | jq -r '.[]' | while read -r version; do
             grep 'python3$' src/DEBIAN/triggers | sed "s~/python3~/python$version~g" | tee -a src/DEBIAN/triggers > /dev/null
           done
+        env:
+          PYTHON_VERSIONS: ${{ needs.list-python-versions.outputs.versions }}
       - run: |
           cd src
           replaced_binaries="$(mktemp -d)"
