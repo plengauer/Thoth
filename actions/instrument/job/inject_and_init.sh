@@ -18,7 +18,7 @@ if [ "${INPUT_ONLY_JOB:-false}" = true ]; then # the workflow-level instrumentat
   }
   export -f only_job_run
   # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
-  nohup setsid bash -c 'echo "only_job_pid=$$" >>"$GITHUB_STATE"; trap "only_job_run &>/tmp/opentelemetry_shell.github.only_job.log; echo \$? >/tmp/opentelemetry_shell.github.only_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null &
+  ( nohup setsid bash -c 'echo "only_job_pid=$$" >>"$GITHUB_STATE"; trap "only_job_run &>/tmp/opentelemetry_shell.github.only_job.log; echo \$? >/tmp/opentelemetry_shell.github.only_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null & )
 fi
 
 if [ "${ASYNC_INIT:-FALSE}" = TRUE ]; then
