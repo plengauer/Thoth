@@ -1,16 +1,22 @@
 """A fake of the actions cache service for tests.
 
-It stores uploaded archives by key in <directory>/blobs and lists finalized
-keys in <directory>/keys. Its port is written to <directory>/port.
+It stores uploaded archives in <directory>/blobs, in a file named by the
+SHA-256 of the key, and lists finalized keys in <directory>/keys. Its port is
+written to <directory>/port.
 """
 
+import hashlib
 import http.server
 import json
 import os
+import re
 import sys
-import urllib.parse
 
 directory = sys.argv[1]
+
+
+def blob_name(key):
+    return hashlib.sha256(key.encode()).hexdigest()
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -35,11 +41,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply({'ok': False})
         if self.path.endswith('/CreateCacheEntry'):
             port = self.server.server_port
-            key = urllib.parse.quote(request['key'])
-            url = f'http://127.0.0.1:{port}/blobs/{key}'
+            name = blob_name(request['key'])
+            url = f'http://127.0.0.1:{port}/blobs/{name}'
             return self.reply({'ok': True, 'signed_upload_url': url})
         if self.path.endswith('/FinalizeCacheEntryUpload'):
-            blob = os.path.join(directory, 'blobs', request['key'])
+            blob = os.path.join(directory, 'blobs', blob_name(request['key']))
             if os.path.getsize(blob) != int(request['size_bytes']):
                 return self.reply({'ok': False})
             with open(os.path.join(directory, 'keys'), 'a') as file:
@@ -49,9 +55,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_PUT(self):
         data = self.body()
         if self.headers.get('x-ms-blob-type') == 'BlockBlob':
-            name = urllib.parse.unquote(self.path.split('/')[-1])
-            with open(os.path.join(directory, 'blobs', name), 'wb') as file:
-                file.write(data)
+            name = self.path.split('/')[-1]
+            if re.fullmatch('[0-9a-f]{64}', name):
+                blob = os.path.join(directory, 'blobs', name)
+                with open(blob, 'wb') as file:
+                    file.write(data)
         self.send_response(201)
         self.send_header('Content-Length', '0')
         self.end_headers()

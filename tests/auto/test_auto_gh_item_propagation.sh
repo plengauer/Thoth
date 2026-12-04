@@ -33,7 +33,7 @@ item_id() {
 }
 
 registered_context() {
-  \zstd -q -d --long=30 -c "$dir/blobs/opentelemetry propagation $1" | \tar -P -xOf - /tmp/opentelemetry_shell.github.propagation/"$1"/traceparent
+  \zstd -q -d --long=30 -c "$dir/blobs/$(\printf '%s' "opentelemetry propagation $1" | \sha256sum | \cut -d ' ' -f 1)" | \tar -P -xOf - /tmp/opentelemetry_shell.github.propagation/"$1"/traceparent
 }
 
 assert_registered() {

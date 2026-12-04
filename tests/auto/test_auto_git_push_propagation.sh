@@ -27,7 +27,7 @@ export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
 
 registered_context() {
-  \zstd -q -d --long=30 -c "$dir/blobs/opentelemetry propagation $1" | \tar -P -xOf - /tmp/opentelemetry_shell.github.propagation/"$1"/"$2"
+  \zstd -q -d --long=30 -c "$dir/blobs/$(\printf '%s' "opentelemetry propagation $1" | \sha256sum | \cut -d ' ' -f 1)" | \tar -P -xOf - /tmp/opentelemetry_shell.github.propagation/"$1"/"$2"
 }
 
 assert_registered() {
