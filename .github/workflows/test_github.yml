@@ -1453,7 +1453,7 @@ jobs:
           STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
         run: |
           curl -L -H "Authorization: Bearer ${{ secrets.TEST_GITHUB_TOKEN }}" -X DELETE "${GITHUB_API_URL:-https://api.github.com}/repos/${STEPS_CONFIG_OUTPUTS_USER}/${STEPS_CONFIG_OUTPUTS_REPOSITORY}" || true
-  integration-workflow-job-instrumentation:
+  deploy-integration-workflow-job-instrumentation:
     if: ${{ !github.event.repository.fork && needs.deploy-smoke.outputs.secret_available == 'true' }}
     needs: [job-smoke, workflow-smoke, checksuite-smoke, repository-smoke, deploy-smoke]
     runs-on: ubuntu-26.04
