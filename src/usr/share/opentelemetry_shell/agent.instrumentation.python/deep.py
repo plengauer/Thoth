@@ -11,7 +11,6 @@ def inject_env_minimal(env, file, args):
     env["OTEL_SHELL_AUTO_INSTRUMENTATION_HINT"] = file
     env["OTEL_SHELL_COMMANDLINE_OVERRIDE"] = " ".join(args)
     env["OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE"] = str(os.getpid())
-    # the shell wrapping the subprocess is an implementation detail and must not record a span of its own (the command itself is observed by the wrapper, like in the node and java injections)
     env["OTEL_SHELL_AUTO_INJECTED"] = "TRUE"
     return env
 
