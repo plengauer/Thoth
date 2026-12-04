@@ -117,7 +117,8 @@ problems="$(jq -r '
       )
     )
 ' "$file" 2>&1)" || {
-  echo "failed to evaluate spans in $file: $problems" >&2; exit 2
+  echo "failed to evaluate spans in $file: $problems" >&2
+  exit 2
 }
 
 if [ -n "$problems" ]; then
