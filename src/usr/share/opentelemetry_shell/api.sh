@@ -35,7 +35,7 @@ _otel_propagator_enabled() {
   esac
 }
 
-# GitHub events like pushes, labelings, or assignments carry no payload for a trace context, so it is saved in the actions cache under an id of the event instead.
+# GitHub events like pushes, or changes of labels or assignees carry no payload for a trace context, so it is saved in the actions cache under an id of the event instead.
 # a workflow run triggered by that event looks it up and joins the trace (see the job-level github instrumentation).
 # the cache functions of the github actions of this project are reused, the job-level instrumentation tells where to find them.
 # they run in a bash that is called with a backslash, so it is not injected, and nothing it calls is instrumented.

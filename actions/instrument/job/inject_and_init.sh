@@ -454,7 +454,7 @@ echo "::endgroup::"
 echo "::group::Resolve Trace Context"
 export OTEL_SHELL_GITHUB_FUNCTIONS="$(readlink -f ../shared/github.sh)"
 opentelemetry_root_dir="$(mktemp -d)"
-# labelings and assignments carry no context in the event, an instrumented gh in github actions saves it under the item, the action, and the hash of the lower case label or login, see the gh instrumentation
+# label and assignee changes carry no context in the event, an instrumented gh in github actions saves it under the item, the action, and the hash of the lower case label or login, see the gh instrumentation
 resolve_item_propagation_id() {
   local value=''
   case "$event_action" in

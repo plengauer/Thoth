@@ -24,7 +24,7 @@ while ! [ -s "$dir/port" ]; do \sleep 0.1; done
 
 unset ACTIONS_RUNTIME_TOKEN ACTIONS_RESULTS_URL GITHUB_ACTIONS GH_REPO
 export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
-export GITHUB_REPOSITORY=octocat/hello-world
+export GITHUB_REPOSITORY=owner/project
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
 
 # the id the job-level instrumentation derives from an event
@@ -57,22 +57,22 @@ export ACTIONS_RUNTIME_TOKEN=token
 export ACTIONS_RESULTS_URL="$results_url"
 
 # labels are compared in lower case, several can be given at once, and @me cannot be resolved
-$TEST_SHELL auto/gh.sh issue edit 42 --add-label Bug,good\ first\ issue --add-assignee @me,Octo
-assert_keys "$(item_id 42 labeled bug)" "$(item_id 42 labeled 'good first issue')" "$(item_id 42 assigned octo)"
-assert_registered "gh issue edit 42 --add-label Bug,good first issue --add-assignee @me,Octo" "$(item_id 42 labeled bug)"
+$TEST_SHELL auto/gh.sh issue edit 42 --add-label Bug,good\ first\ issue --add-assignee @me,Alice
+assert_keys "$(item_id 42 labeled bug)" "$(item_id 42 labeled 'good first issue')" "$(item_id 42 assigned alice)"
+assert_registered "gh issue edit 42 --add-label Bug,good first issue --add-assignee @me,Alice" "$(item_id 42 labeled bug)"
 
-$TEST_SHELL auto/gh.sh pr edit 7 --remove-label=bug --remove-assignee octo
-assert_keys "$(item_id 7 unlabeled bug)" "$(item_id 7 unassigned octo)"
+$TEST_SHELL auto/gh.sh pr edit 7 --remove-label=bug --remove-assignee alice
+assert_keys "$(item_id 7 unlabeled bug)" "$(item_id 7 unassigned alice)"
 
 # the api, a label to remove is part of the path
-$TEST_SHELL auto/gh.sh api repos/octocat/hello-world/issues/5/labels -f 'labels[]=bug' -f 'labels[]=help wanted'
+$TEST_SHELL auto/gh.sh api repos/owner/project/issues/5/labels -f 'labels[]=bug' -f 'labels[]=help wanted'
 assert_keys "$(item_id 5 labeled bug)" "$(item_id 5 labeled 'help wanted')"
-$TEST_SHELL auto/gh.sh api -X DELETE repos/octocat/hello-world/issues/5/labels/help%20wanted
+$TEST_SHELL auto/gh.sh api -X DELETE repos/owner/project/issues/5/labels/help%20wanted
 assert_keys "$(item_id 5 unlabeled 'help wanted')"
-$TEST_SHELL auto/gh.sh api repos/octocat/hello-world/issues/5/assignees -f 'assignees[]=octo'
-assert_keys "$(item_id 5 assigned octo)"
-$TEST_SHELL auto/gh.sh api --method DELETE -H 'Accept: application/json' repos/octocat/hello-world/issues/5/assignees -f 'assignees[]=octo'
-assert_keys "$(item_id 5 unassigned octo)"
+$TEST_SHELL auto/gh.sh api repos/owner/project/issues/5/assignees -f 'assignees[]=alice'
+assert_keys "$(item_id 5 assigned alice)"
+$TEST_SHELL auto/gh.sh api --method DELETE -H 'Accept: application/json' repos/owner/project/issues/5/assignees -f 'assignees[]=alice'
+assert_keys "$(item_id 5 unassigned alice)"
 
 # other repositories do not find the cache of this one, and other commands register nothing
 $TEST_SHELL auto/gh.sh issue edit 42 --add-label bug -R other/repo
@@ -80,7 +80,7 @@ GH_REPO=other/repo $TEST_SHELL auto/gh.sh issue edit 42 --add-label bug
 $TEST_SHELL auto/gh.sh api repos/other/repo/issues/5/labels -f 'labels[]=bug'
 $TEST_SHELL auto/gh.sh issue edit 42 --title 'a title' --body text
 $TEST_SHELL auto/gh.sh issue comment 42 --body text
-$TEST_SHELL auto/gh.sh api repos/octocat/hello-world/issues/5/labels
+$TEST_SHELL auto/gh.sh api repos/owner/project/issues/5/labels
 assert_keys
 
 OTEL_PROPAGATORS=none $TEST_SHELL auto/gh.sh issue edit 42 --add-label bug

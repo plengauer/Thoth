@@ -63,11 +63,11 @@ _otel_gh_url_matches() {
   esac
 }
 
-# labelings and assignments carry no payload for a trace context either, so it is saved in the actions cache under an id of the event (see _otel_github_propagation_register).
+# label and assignee changes carry no payload for a trace context either, so it is saved in the actions cache under an id of the event (see _otel_github_propagation_register).
 # the id is the number of the issue or pull request, the action as the event has it, and the hash of the lower case label name or user login, which must be the one the job-level github instrumentation derives from the event.
 # only what can be derived without asking: the labels and assignees named in the command, events of other repositories do not find the cache of this one, and @me is not resolved.
 # an entry is never replaced, so only the first of identical events on the same item is registered.
-_otel_gh_urldecode() {
+_otel_gh_percent_decode() {
   \printf '%b' "$(\printf '%s' "$1" | \sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')"
 }
 
@@ -165,7 +165,7 @@ ${arg%%=*} ${arg#*=}"; fi ;;
       *) \return 0 ;;
     esac
     case "$rest $method" in
-      'labels/'*DELETE) local items="--remove-label $(_otel_gh_urldecode "${rest#labels/}")" ;;
+      'labels/'*DELETE) local items="--remove-label $(_otel_gh_percent_decode "${rest#labels/}")" ;;
       'labels/'*) \return 0 ;;
       'assignees DELETE') local items="$(\printf '%s' "$items" | \sed 's/^--add-assignee /--remove-assignee /')" ;;
     esac
