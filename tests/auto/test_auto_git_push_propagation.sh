@@ -67,12 +67,12 @@ export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
 
 registered_context() {
-  \zstd -q -d --long=30 -c "$dir/blobs/opentelemetry propagation $1" | \tar -P -xOf - /tmp/opentelemetry_shell.github.push_propagation/"$1"
+  \zstd -q -d --long=30 -c "$dir/blobs/opentelemetry propagation $1" | \tar -P -xOf - /tmp/opentelemetry_shell.github.push_propagation/"$1"/"$2"
 }
 
 assert_registered() {
   local span="$(resolve_span ".name == \"$1\"")"
-  assert_equals "TRACEPARENT=00-$(\echo "$span" | jq -r '.context.trace_id' | cut -d x -f 2)-$(\echo "$span" | jq -r '.context.span_id' | cut -d x -f 2)" "$(registered_context "$2" | cut -d - -f 1-3)"
+  assert_equals "00-$(\echo "$span" | jq -r '.context.trace_id' | cut -d x -f 2)-$(\echo "$span" | jq -r '.context.span_id' | cut -d x -f 2)" "$(registered_context "$2" traceparent | cut -d - -f 1-3)"
 }
 
 # outside of github actions, without the runtime token, or without the cache functions of the job-level instrumentation, nothing is registered

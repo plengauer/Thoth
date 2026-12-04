@@ -79,7 +79,7 @@ count=1
 if [ -n "${INPUT___ONLY_JOB_STATUS:-}" ]; then # logs are only available once the workflow run completed, the only job is observed by job-level instrumentation anyway
   count=60
 fi
-while [ "$count" -lt 60 ] && ! (gh_workflow_run_logs "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" "$logs_zip" && { unzip -t "$logs_zip" 1> /dev/null 2> /dev/null || [ "$(wc -c <"$logs_zip")" -eq 22 ]; }); do # sometimes downloads fail; runs without executed jobs yield an empty 22-byte zip that unzip -t rejects
+while [ "$count" -lt 60 ] && ! (gh_workflow_run_logs "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" "$logs_zip" && { unzip -t "$logs_zip" 1>/dev/null 2>/dev/null || [ "$(wc -c <"$logs_zip")" -eq 22 ]; }); do # sometimes downloads fail; runs without executed jobs yield an empty 22-byte zip that unzip -t rejects
   sleep "$count"
   count=$((count * 2))
 done
@@ -107,16 +107,25 @@ echo "::endgroup::"
 echo "::group::Determine Trace ID"
 workflow_run_dir="$(mktemp -d)"
 gh_artifact_download "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" opentelemetry_workflow_run_"$INPUT_WORKFLOW_RUN_ATTEMPT" "$workflow_run_dir" || true
-# artifacts of older job actions
-if [ ! -r "$workflow_run_dir"/otel_propagation ] && [ -r "$workflow_run_dir"/traceparent ]; then echo "TRACEPARENT=$(cat "$workflow_run_dir"/traceparent)" >"$workflow_run_dir"/otel_propagation; fi
-if [ ! -r "$workflow_run_dir"/caller_otel_propagation ] && [ -r "$workflow_run_dir"/caller_traceparent ]; then printf 'TRACEPARENT=%s\nTRACESTATE=%s\n' "$(cat "$workflow_run_dir"/caller_traceparent)" "$(cat "$workflow_run_dir"/caller_tracestate 2>/dev/null || true)" >"$workflow_run_dir"/caller_otel_propagation; fi
-if [ -r "$workflow_run_dir"/otel_propagation ]; then export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(sed -n -e 's/^TRACEPARENT=//p' -e 's/^B3=\([^-]*-[^-]*\).*/00-\1-01/p' "$workflow_run_dir"/otel_propagation | head -n 1)"; fi
+if [ -r "$workflow_run_dir"/workflow.context/traceparent ]; then
+  export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(cat "$workflow_run_dir"/workflow.context/traceparent)"
+elif [ -r "$workflow_run_dir"/workflow.context/b3 ]; then
+  # b3 is {trace id}-{span id}[-{sampled}[-{parent span id}]], where a 64-bit trace id is left-padded to 128 bits
+  b3="$(cat "$workflow_run_dir"/workflow.context/b3)"
+  export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="00-$(printf '%032s' "$(echo "$b3" | cut -d - -f 1)" | tr ' ' 0)-$(echo "$b3" | cut -d - -f 2)-01"
+# released job-level actions upload otel_propagation (v5.68) or a plain traceparent (up to v5.67), and may still be used with this workflow-level action
+elif [ -r "$workflow_run_dir"/otel_propagation ]; then
+  export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(sed -n -e 's/^TRACEPARENT=//p' -e 's/^B3=\([^-]*-[^-]*\).*/00-\1-01/p' "$workflow_run_dir"/otel_propagation | head -n 1)"
+elif [ -r "$workflow_run_dir"/traceparent ]; then
+  export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(cat "$workflow_run_dir"/traceparent)"
+fi
 echo "::endgroup::"
 
 echo "::group::Export"
 times_dir="$(mktemp -d)"
 
-export OTEL_PROPAGATORS="${OTEL_PROPAGATORS:-tracecontext,baggage},tracecontext"
+# the SDK reads this only when it starts, so all supported formats are accepted there to continue from a caller context in any of them
+export OTEL_PROPAGATORS=tracecontext,b3
 . otelapi.sh
 export OTEL_DISABLE_RESOURCE_DETECTION=TRUE
 repo_properties="$(gh_repo_properties 2>/dev/null || echo '[]')"
@@ -138,10 +147,13 @@ _otel_resource_attributes_custom() {
 }
 
 otel_init
+# internally, only traceparent is used, so activating a span must not export a b3 that would win over the traceparent of a job or step span when starting its children
 export OTEL_PROPAGATORS=tracecontext
-if [ -r "$workflow_run_dir"/caller_otel_propagation ]; then
+if [ -d "$workflow_run_dir"/caller.context ]; then
   unset TRACEPARENT TRACESTATE B3
-  import_trace_context "$workflow_run_dir"/caller_otel_propagation
+  if [ -r "$workflow_run_dir"/caller.context/traceparent ]; then export TRACEPARENT="$(cat "$workflow_run_dir"/caller.context/traceparent)"; fi
+  if [ -r "$workflow_run_dir"/caller.context/tracestate ]; then export TRACESTATE="$(cat "$workflow_run_dir"/caller.context/tracestate)"; fi
+  if [ -r "$workflow_run_dir"/caller.context/b3 ]; then export B3="$(cat "$workflow_run_dir"/caller.context/b3)"; fi
 fi
 cicd_pipeline_run_duration_handle="$(otel_counter_create counter cicd.pipeline.run.duration s 'Duration of a pipeline run grouped by pipeline, state and result')"
 cicd_pipeline_run_errors_handle="$(otel_counter_create counter cicd.pipeline.run.errors '{error}' 'The number of errors encountered in pipeline runs')"
@@ -205,8 +217,9 @@ workflow_triggering_actor="$(jq <"$workflow_json" -r '.triggering_actor.login //
 [ -z "$workflow_triggering_actor" ] || [ "$workflow_triggering_actor" = "$(jq <"$workflow_json" -r .actor.login)" ] || otel_span_attribute_typed "$workflow_span_handle" string github.actions.triggering_actor.name="$workflow_triggering_actor"
 jq <"$workflow_json" -r '.pull_requests[]?.number | tostring' 2>/dev/null | while read -r pr_number; do otel_span_attribute_typed "$workflow_span_handle" +string[1] github.actions.pull_request.numbers="$pr_number"; done
 if [ "$INPUT_WORKFLOW_RUN_ATTEMPT" -gt 1 ] && gh_artifact_download "$INPUT_WORKFLOW_RUN_ID" "$((INPUT_WORKFLOW_RUN_ATTEMPT - 1))" opentelemetry_workflow_run_"$((INPUT_WORKFLOW_RUN_ATTEMPT - 1))" opentelemetry_workflow_run_prev; then
-  if [ ! -r opentelemetry_workflow_run_prev/otel_propagation ]; then echo "TRACEPARENT=$(cat opentelemetry_workflow_run_prev/traceparent 2>/dev/null || true)" >opentelemetry_workflow_run_prev/otel_propagation; fi
-  otel_link_add "$(otel_link_create "$(sed -n 's/^TRACEPARENT=//p' opentelemetry_workflow_run_prev/otel_propagation)" "" "$(sed -n 's/^B3=//p' opentelemetry_workflow_run_prev/otel_propagation)")" "$workflow_span_handle"
+  previous_traceparent="$(cat opentelemetry_workflow_run_prev/workflow.context/traceparent 2>/dev/null || true)"
+  previous_b3="$(cat opentelemetry_workflow_run_prev/workflow.context/b3 2>/dev/null || true)"
+  if [ -n "$previous_traceparent$previous_b3" ]; then otel_link_add "$(otel_link_create "$previous_traceparent" "" "$previous_b3")" "$workflow_span_handle"; fi
 fi
 otel_span_activate "$workflow_span_handle"
 [ -z "${INPUT_DEBUG}" ] || echo "span workflow $TRACEPARENT $(jq <"$workflow_json" -r .name)" >&2
