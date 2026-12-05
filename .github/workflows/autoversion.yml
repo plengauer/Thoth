@@ -2,6 +2,19 @@ name: Autoversion
 
 on:
   workflow_dispatch:
+    inputs:
+      traceparent:
+        description: Trace context traceparent
+        required: false
+        type: string
+      tracestate:
+        description: Trace context tracestate
+        required: false
+        type: string
+      baggage:
+        description: Trace context baggage
+        required: false
+        type: string
   schedule:
     - cron: '0 0 1 * *'
   push:
