@@ -1,4 +1,5 @@
 name: Autorerun
+# zizmor: ignore[dangerous-triggers]
 on:
   workflow_run:
     workflows: ['Test', 'Publish', 'Refresh Demos', 'Workflow Example', 'Autobackport']
