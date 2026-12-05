@@ -717,7 +717,7 @@ jobs:
           OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://localhost:8080/v1/traces
           OTEL_SHELL_CONFIG_GITHUB_INJECT_ON_MAIN: 'TRUE'
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
-      - run: echo hello world >&2
+      - run: echo ::notice::hello world >&2
       - run: sleep 60
       - run: cat /tmp/http.log | sort -u
       - run: cat /tmp/http.log | grep -q '^POST /v1/logs$'
@@ -775,7 +775,7 @@ jobs:
           OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:8080
           OTEL_SHELL_CONFIG_GITHUB_INJECT_ON_MAIN: 'TRUE'
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
-      - run: echo hello world >&2
+      - run: echo ::notice::hello world >&2
       - run: sleep 60
       - run: cat /tmp/http.log | sort -u
       - run: cat /tmp/http.log | grep -q '^POST /v1/logs$'
