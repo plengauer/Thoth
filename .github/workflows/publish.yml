@@ -32,7 +32,7 @@ jobs:
           fetch-tags: true
       - id: dynamic
         run: |
-          cat '${{ github.event_path }}' | jq '.commits[].id' -r | while read -r ref; do
+          cat "$GITHUB_EVENT_PATH" | jq '.commits[].id' -r | while read -r ref; do
             if git diff-tree --root --no-commit-id --name-only -r "$ref" | grep -qE '^VERSION$' || ( git tag --points-at "$ref" | grep -qE '^v' && ! curl -s --fail -H "Authorization: Bearer ${{ github.token }}" "${GITHUB_API_URL:-https://api.github.com}"/repos/"$GITHUB_REPOSITORY"/releases/tags/"$(git tag --points-at "$ref")" ); then
               echo "$ref"
             fi
