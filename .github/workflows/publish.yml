@@ -20,7 +20,7 @@ jobs:
     env:
       OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@af82b8c3e169f06062ac75ffa55f40e221299d36 # v5.67.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -32,7 +32,7 @@ jobs:
           fetch-tags: true
       - id: dynamic
         run: |
-          cat '${{ github.event_path }}' | jq '.commits[].id' -r | while read -r ref; do
+          cat "$GITHUB_EVENT_PATH" | jq '.commits[].id' -r | while read -r ref; do
             if git diff-tree --root --no-commit-id --name-only -r "$ref" | grep -qE '^VERSION$' || ( git tag --points-at "$ref" | grep -qE '^v' && ! curl -s --fail -H "Authorization: Bearer ${{ github.token }}" "${GITHUB_API_URL:-https://api.github.com}"/repos/"$GITHUB_REPOSITORY"/releases/tags/"$(git tag --points-at "$ref")" ); then
               echo "$ref"
             fi
@@ -59,7 +59,7 @@ jobs:
       security-events: none
       statuses: none
     secrets: inherit
-    uses: $/.github/workflows/ci.yml
+    uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ matrix.ref }}
 
@@ -81,7 +81,7 @@ jobs:
     env:
       OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@af82b8c3e169f06062ac75ffa55f40e221299d36 # v5.67.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         with:
           secrets_to_redact: |-
             ${{ github.token }}
@@ -118,7 +118,7 @@ jobs:
           major=$(echo "$version" | cut -d . -f 1)
           minor=$(echo "$version" | cut -d . -f 2)
           patch=$(echo "$version" | cut -d . -f 3)
-          echo ${{ github.token }} | sudo docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          echo ${{ github.token }} | sudo docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           find . -iname '*.image' | while read -r image_file; do
             sudo docker load --input "$image_file"
             image_name="$image_file"

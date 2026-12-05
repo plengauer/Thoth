@@ -3,6 +3,7 @@ name: Test Package Repositories
 on:
   schedule:
     - cron: '0 0 * * *'
+  # zizmor: ignore[dangerous-triggers]
   workflow_run:
     workflows: ['Update Package Repository']
     types:
@@ -19,7 +20,7 @@ jobs:
       actions: read
     steps:
       - run: |
-          echo "deb [arch=all trusted=yes] https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }} stable main" | sudo tee /etc/apt/sources.list.d/otel.list
+          echo "deb [arch=all trusted=yes] https://${GITHUB_REPOSITORY%/*}.github.io/${GITHUB_REPOSITORY#*/} stable main" | sudo tee /etc/apt/sources.list.d/otel.list
           sudo apt-get update
           sudo apt-get install -y opentelemetry-shell
       - run: |
