@@ -3,6 +3,7 @@ name: Test Package Repositories
 on:
   schedule:
     - cron: '0 0 * * *'
+  # zizmor: ignore[dangerous-triggers]
   workflow_run:
     workflows: ['Update Package Repository']
     types:
