@@ -1,5 +1,5 @@
 name: Greetings
-on: [pull_request_target, issues]
+on: [issues]
 jobs:
   greeting:
     runs-on: ubuntu-slim
