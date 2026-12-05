@@ -1,0 +1,19 @@
+name: Test issues
+on:
+  issues:
+    types:
+      - opened
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    steps:
+      # this is the last workflow of the chain, by now earlier jobs have populated the cache, so the installation must be restored from it.
+      # the step is declared here (the deployment leaves existing steps alone) to be able to read its output.
+      - id: instrumentation
+        uses: REPOSITORY_PLACEHOLDER/actions/instrument/job@REF_PLACEHOLDER
+      - env:
+          CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
+        run: |
+          echo "cache_restored=$CACHE_RESTORED"
+          [ "$CACHE_RESTORED" = true ]
+      - run: echo issue opened
