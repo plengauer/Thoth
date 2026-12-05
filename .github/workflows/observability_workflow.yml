@@ -1,6 +1,6 @@
 name: OpenTelemetry
-# zizmor: ignore[dangerous-triggers]
 on:
+  # zizmor: ignore[dangerous-triggers]
   workflow_run:
     workflows:
       - .github/workflows/copilot-setup-steps.yml
