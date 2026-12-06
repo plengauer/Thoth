@@ -62,6 +62,18 @@ on:
         description: "Agent caller context (Reserved for Agentic Workflows)."
         required: false
         type: string
+      traceparent:
+        description: Trace context traceparent
+        required: false
+        type: string
+      tracestate:
+        description: Trace context tracestate
+        required: false
+        type: string
+      baggage:
+        description: Trace context baggage
+        required: false
+        type: string
 # Jobs receive only their explicitly declared permissions.
 permissions: {}
 
@@ -522,7 +534,6 @@ jobs:
     permissions:
       contents: read
       issues: read # Read issues and comments for workflow context.
-      actions: read
     cache-mode: read
     concurrency:
       group: "gh-aw-copilot-${{ github.workflow }}"
@@ -1781,7 +1792,6 @@ jobs:
     # Permissions for the detection job (workflow permissions default to none).
     permissions:
       contents: read
-      actions: read
     timeout-minutes: 10
     env:
       GH_AW_RUNTIME_FEATURES: ${{ vars.GH_AW_RUNTIME_FEATURES }}
