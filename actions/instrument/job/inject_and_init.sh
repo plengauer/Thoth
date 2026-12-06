@@ -7,7 +7,7 @@ FAST_DEB_INSTALL="${FAST_DEB_INSTALL:-TRUE}"
 ASYNC_INIT="${ASYNC_INIT:-TRUE}"
 [ -z "$INPUT_DEBUG" ] || ASYNC_INIT=FALSE
 
-if [ "${INPUT_ONLY_JOB:-false}" = true ] || "${INPUT_IS_FINALLY_JOB:-false}" = true; then # the workflow-level instrumentation runs at the end of this job (see shutdown.sh) and needs the original environment, so lets fork it now before anything is changed below
+if "${INPUT_IS_FINALLY_JOB:-${INPUT_ONLY_JOB:-false}}" = true; then # the workflow-level instrumentation runs at the end of this job (see shutdown.sh) and needs the original environment, so lets fork it now before anything is changed below
   finally_job_run() {
     cd ../workflow
     . ../shared/github.sh
