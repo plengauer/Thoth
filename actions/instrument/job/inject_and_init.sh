@@ -7,7 +7,7 @@ FAST_DEB_INSTALL="${FAST_DEB_INSTALL:-TRUE}"
 ASYNC_INIT="${ASYNC_INIT:-TRUE}"
 [ -z "$INPUT_DEBUG" ] || ASYNC_INIT=FALSE
 
-if "${INPUT_IS_FINALLY_JOB:-${INPUT_ONLY_JOB:-false}}" = true; then # the workflow-level instrumentation runs at the end of this job (see shutdown.sh) and needs the original environment, so lets fork it now before anything is changed below
+if [ "${INPUT_IS_FINALLY_JOB:-${INPUT_ONLY_JOB:-false}}" = true ]; then # the workflow-level instrumentation runs at the end of this job (see shutdown.sh) and needs the original environment, so lets fork it now before anything is changed below
   finally_job_run() {
     cd ../workflow
     . ../shared/github.sh
@@ -18,7 +18,7 @@ if "${INPUT_IS_FINALLY_JOB:-${INPUT_ONLY_JOB:-false}}" = true; then # the workfl
   }
   export -f finally_job_run
   # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
-  ( nohup setsid bash -c 'echo "finally_job_pid=$$" >>"$GITHUB_STATE"; trap "finally_job_run &>/tmp/opentelemetry_shell.github.finally_job.log; echo \$? >/tmp/opentelemetry_shell.github.finally_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null & )
+  (nohup setsid bash -c 'echo "finally_job_pid=$$" >>"$GITHUB_STATE"; trap "finally_job_run &>/tmp/opentelemetry_shell.github.finally_job.log; echo \$? >/tmp/opentelemetry_shell.github.finally_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null &)
 fi
 
 if [ "${ASYNC_INIT:-FALSE}" = TRUE ]; then
