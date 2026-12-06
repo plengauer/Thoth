@@ -25,10 +25,10 @@ inputs:
   debug:
     description: 'Enable debug logging'
     default: '${{ runner.debug }}'
-  only_job:
+  only_job: # deprecated - use finally_job
     description: 'Whether this job is guaranteed to be the only job of the workflow run. If true, the workflow-level instrumentation is run directly at the end of this job instead of in a separate workflow, saving the scheduling of an extra job. Only set this if the workflow has exactly one job (without a matrix), and exclude the workflow from the triggers of the workflow-level instrumentation. The deploy action configures this automatically.'
     default: 'false'
-  final_always_job:
+  finally_job:
     description: 'Whether this job is guaranteed to be the last of the workflow run that runs always. If true, the workflow-level instrumentation is run directly at the end of this job instead of in a separate workflow, saving the scheduling of an extra job. Only set this if the workflow has exactly one job (without a matrix), and exclude the workflow from the triggers of the workflow-level instrumentation. The deploy action configures this automatically.'
     default: 'false'
   __kill_switch:
