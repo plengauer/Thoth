@@ -497,7 +497,7 @@ runs:
             sed -i "s~^\([[:space:]]*- uses: ${{ steps.determine-repository.outputs.repository }}/actions/instrument/$target@$version\)\$~\1 # $version_nice~" "$workflow_file"
           done
           for target in workflow checksuite repository; do
-            sed -i "s~^\([[:space:]]*- container: ghcr.io/${{ steps.determine-repository.outputs.repository_owner }}/opentelemetry-github-workflow-instrumentation-runner:$version\)\$~\1 # $version_nice~" "$workflow_file"
+            sed -i "s~^\([[:space:]]*- container: ghcr.io/${{ github.repository_owner }}/opentelemetry-github-workflow-instrumentation-runner:$version\)\$~\1 # $version_nice~" "$workflow_file"
           done
         done
     - name: "Restore blank lines"
