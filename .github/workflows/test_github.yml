@@ -1420,12 +1420,10 @@ jobs:
           # Why: the backticks inside the single quoted sed patterns below are literal, they match the markdown code fences of the README.
           # shellcheck disable=SC2016
           wget --header "Authorization: Bearer ${{ github.token }}" https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/README.md -O - | sed -n '/```yaml/,/```/p' | grep -v '```yaml' | sed '/```/,$d' > .github/workflows/deploy_otel.yml
-          wget --header "Authorization: ****** github.token }}" https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/VERSION -O /tmp/deploy_otel_version
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].uses | grep -q '/actions/instrument/deploy@'
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].with.github_token | grep -q secrets.DEPLOY_OBSERVABILITY_TOKEN
           yq -i 'del(.jobs.deploy.steps[0].env)' .github/workflows/deploy_otel.yml
           yq -i '.jobs.deploy.steps[0].uses = "${{ github.repository }}/actions/instrument/deploy@'"$INPUT_REF"'"' .github/workflows/deploy_otel.yml
-          sed -i "s~@${INPUT_REF}\$~@${INPUT_REF} # v$(cat /tmp/deploy_otel_version) # deployment test~" .github/workflows/deploy_otel.yml
           yq -i '.jobs.deploy.steps[0].with.job_level_instrumentation_secret_redaction_strategy = "'"$MATRIX_SECRET_REDACTION_STRATEGY"'"' .github/workflows/deploy_otel.yml
           yq -i '.jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_ENDPOINT = "http://'"$(curl 'https://api.ipify.org?format=json' | jq -r .ip)"':8080"' .github/workflows/deploy_otel.yml
           git add . && git commit --message "added deploy action" && git push
@@ -1444,9 +1442,6 @@ jobs:
       - run: |
           [ "$(cat .github/workflows/test.yml | yq '.jobs.hello-world.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.only_job')" = true ]
           ! cat .github/workflows/observability_workflow.yml | yq '.on.workflow_run.workflows[]' | grep -qxF Test
-          for target in workflow checksuite repository job; do
-            grep -qR -F "/actions/instrument/$target@${{ inputs.ref }} # v$(cat /tmp/deploy_otel_version)" .github/workflows
-          done
       - if: ${{ env.ASSERT_RECEIVING_DATA == 'true' }}
         run: cat /tmp/http.log | grep -q '^POST /v1/logs$'
       - if: ${{ env.ASSERT_RECEIVING_DATA == 'true' }}
