@@ -491,12 +491,13 @@ runs:
       run: |
         version='${{ steps.determine-instrumentation-version.outputs.version }}'
         version_nice='${{ steps.determine-instrumentation-version-nice.outputs.version }}'
+        [ "$version" != "$version_nice" ] || exit 0
         (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
           for target in workflow checksuite repository job deploy deploy-local; do
             sed -i "s~^\([[:space:]]*- uses: ${{ steps.determine-repository.outputs.repository }}/actions/instrument/$target@$version\)\$~\1 # $version_nice~" "$workflow_file"
           done
           for target in workflow checksuite repository; do
-            # TODO
+            sed -i "s~^\([[:space:]]*- container: ghcr.io/${{ steps.determine-repository.outputs.repository_owner }}/opentelemetry-github-workflow-instrumentation-runner:$version\)\$~\1 # $version_nice~" "$workflow_file"
           done
         done
     - name: "Restore blank lines"
