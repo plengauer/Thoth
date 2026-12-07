@@ -133,18 +133,12 @@ runs:
           cat "${{ steps.find-self.outputs.path }}" | yq -r '.jobs[].steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/deploy*") | .uses' | cut -d @ -f 2
         else
           echo '${{ inputs.action_version }}'
-        fi | xargs -I '{}' echo version='{}' >> "$GITHUB_OUTPUT"
-    - name: "Determine version comment"
-      id: determine-instrumentation-version-comment
+        fi | xargs -r -I '{}' echo version='{}' >> "$GITHUB_OUTPUT"
+    - name: "Determine nice version"
+      id: determine-instrumentation-version-nice
       shell: bash
       run: |
-        comment=
-        if [ "${{ inputs.action_version }}" = same ]; then
-          comment="$(grep -E '/actions/instrument/deploy[^@[:space:]]*@' "${{ steps.find-self.outputs.path }}" | grep -oE '#[[:space:]]*v[0-9][^[:space:]]*' | head -n 1 | sed 's/^#[[:space:]]*//' || true)"
-        elif echo '${{ inputs.action_version }}' | grep -qE '^v[0-9]'; then
-          comment='${{ inputs.action_version }}'
-        fi
-        [ -z "$comment" ] || echo "comment=# $comment" >> "$GITHUB_OUTPUT"
+        wget https://raw.githubusercontent.com/'${{ steps.determine-repository.outputs.repository }}'/'${{ steps.determine-instrumentation-version.outputs.version }}'/VERSION -O - 2> /dev/null | xargs -r -I '{}' echo version=v'{}' >> "$GITHUB_OUTPUT"
     - name: Canonicalize
       shell: bash
       run: |
@@ -490,15 +484,17 @@ runs:
           done
         done
     - name: "Annotate instrumentation action versions"
-      if: ${{ steps.determine-instrumentation-version-comment.outputs.comment != '' }}
+      if: ${{ steps.determine-instrumentation-version-nice.outputs.version != '' }}
       shell: bash
       run: |
         version='${{ steps.determine-instrumentation-version.outputs.version }}'
-        echo "$version" | grep -qE '^[0-9a-f]{40}$' || exit 0
-        comment='${{ steps.determine-instrumentation-version-comment.outputs.comment }}'
+        version_nice='${{ steps.determine-instrumentation-version-nice.outputs.version }}'
         (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
-          for target in workflow checksuite repository job; do
-            sed -i "s~^\([[:space:]]*- uses: ${{ steps.determine-repository.outputs.repository }}/actions/instrument/$target@$version\)\$~\1 $comment~" "$workflow_file"
+          for target in workflow checksuite repository job deploy deploy-local; do
+            sed -i "s~^\([[:space:]]*- uses: ${{ steps.determine-repository.outputs.repository }}/actions/instrument/$target@$version\)\$~\1 # $version_nice~" "$workflow_file"
+          done
+          for target in workflow checksuite repository; do
+            # TODO
           done
         done
     - name: "Restore blank lines"
