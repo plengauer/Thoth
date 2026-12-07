@@ -137,8 +137,10 @@ runs:
     - name: "Determine nice version"
       id: determine-instrumentation-version-nice
       shell: bash
+      env:
+        GITHUB_REPOSITORY: ${{ steps.determine-repository.outputs.repository }}
       run: |
-        wget https://raw.githubusercontent.com/'${{ steps.determine-repository.outputs.repository }}'/'${{ steps.determine-instrumentation-version.outputs.version }}'/VERSION -O - 2> /dev/null | xargs -r -I '{}' echo version=v'{}' >> "$GITHUB_OUTPUT"
+        gh_curl /contents/VERSION'?'ref='${{ steps.determine-instrumentation-version.outputs.version }}' | xargs -r -I '{}' echo version=v'{}' >> "$GITHUB_OUTPUT"
     - name: Canonicalize
       shell: bash
       run: |
