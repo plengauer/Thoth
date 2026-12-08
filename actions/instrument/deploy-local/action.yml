@@ -160,25 +160,6 @@ runs:
             sed -i 's~'"$repository"'~${{ steps.determine-repository.outputs.repository }}~g' "$workflow_file"
           done
         done
-    - name: "Repair legacy deployments"
-      # Older deployments from commit-pinned deploy actions left pins that renovate cannot bump and that redeployments never touch again:
-      # commit-tagged runner images, and instrumentation actions pinned to bare commits without a semantic version comment.
-      if: ${{ steps.determine-instrumentation-version-nice.outputs.version != '' }}
-      shell: bash
-      env:
-        REPOSITORY: ${{ steps.determine-repository.outputs.repository }}
-        VERSION: ${{ steps.determine-instrumentation-version.outputs.version }}
-        VERSION_NICE: ${{ steps.determine-instrumentation-version-nice.outputs.version }}
-      run: |
-        [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || [ "$VERSION" = "$VERSION_NICE" ] || exit 0
-        (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
-          # commit-tagged runner images => semantic tag (existing semantic tags are left to renovate)
-          sed -E -i 's~^([[:space:]]*(- )?(container|image):[[:space:]]*ghcr\.io/[^/[:space:]]+/opentelemetry-github-workflow-instrumentation-runner):[0-9a-f]{40}[[:space:]]*$~\1:'"$VERSION_NICE"'~' "$workflow_file"
-          # bare commit pins without a version comment => current pin (annotated later)
-          for target in workflow checksuite repository job; do
-            sed -E -i 's~^([[:space:]]*(- )?uses:[[:space:]]*'"$REPOSITORY"'/actions/instrument/'"$target"')@[0-9a-f]{40}[[:space:]]*$~\1@'"$VERSION"'~' "$workflow_file"
-          done
-        done
     - name: "Find workflow-level observability"
       id: find-workflow-level-instrumentation
       shell: bash
@@ -542,6 +523,24 @@ runs:
             fi
           fi
           rm -f "$workflow_file".patch "$workflow_file".rej "$workflow_file".orig
+        done
+    - name: "Repair legacy deployments"
+      # Older deployments from commit-pinned deploy actions left pins that renovate cannot bump and that redeployments never touch again:
+      # commit-tagged runner images, and instrumentation actions pinned to bare commits without a semantic version comment.
+      # Line-level edits only, nothing else in the files is touched.
+      if: ${{ steps.determine-instrumentation-version-nice.outputs.version != '' }}
+      shell: bash
+      env:
+        REPOSITORY: ${{ steps.determine-repository.outputs.repository }}
+        VERSION: ${{ steps.determine-instrumentation-version.outputs.version }}
+        VERSION_NICE: ${{ steps.determine-instrumentation-version-nice.outputs.version }}
+      run: |
+        if [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]]; then pin="$VERSION # $VERSION_NICE"; elif [ "$VERSION" = "$VERSION_NICE" ]; then pin="$VERSION"; else exit 0; fi
+        (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
+          sed -E -i 's~^([[:space:]]*(- )?(container|image):[[:space:]]*ghcr\.io/[^/[:space:]]+/opentelemetry-github-workflow-instrumentation-runner):[0-9a-f]{40}[[:space:]]*$~\1:'"$VERSION_NICE"'~' "$workflow_file"
+          for target in workflow checksuite repository job; do
+            sed -E -i 's~^([[:space:]]*(- )?uses:[[:space:]]*'"$REPOSITORY"'/actions/instrument/'"$target"')@[0-9a-f]{40}[[:space:]]*$~\1@'"$pin"'~' "$workflow_file"
+          done
         done
     - name: Log
       if: ${{ inputs.dry_run == 'true' }}
