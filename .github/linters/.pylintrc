@@ -1,0 +1,11 @@
+# Why: MegaLinter runs pylint in its own container, where none of the Python
+# packages the code imports are installed (opentelemetry-*, requests, ...).
+# Every import of them was reported as E0401 (import-error): 57 findings on
+# sdk.py alone, none of them real, as the packages are installed at runtime by
+# the installation scripts. MegaLinter's default pylintrc only reports errors
+# (convention, refactor and warning messages are not part of its output), which
+# is kept here, because supplying a rcfile replaces the default one entirely.
+# It also contains `suggestion-mode`, which pylint 4 no longer knows and
+# reports as E0015 (unrecognized-option); the file here does not repeat it.
+[MESSAGES CONTROL]
+disable=C,R,W,import-error
