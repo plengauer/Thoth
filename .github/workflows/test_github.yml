@@ -1550,10 +1550,8 @@ jobs:
           for _ in $(seq 90); do
             git pull --quiet
             if [ -r .github/workflows/observability_workflow.yml ]; then
-              action_repository="$(yq '.jobs.deploy.steps[0].uses' .github/workflows/deploy_otel.yml | sed 's~/actions/instrument/deploy@.*~~')"
+              action_repository="$(yq '.jobs.deploy.steps[].uses | select(test("/actions/instrument/deploy@"))' .github/workflows/deploy_otel.yml | sed 's~/actions/instrument/deploy@.*~~')"
               yq '.jobs.export.steps[].uses' .github/workflows/observability_workflow.yml | grep -Fxq "$action_repository/actions/instrument/workflow@$INPUT_REF" && exit 0
-              echo '::error::The workflow-level instrumentation does not use the requested ref'
-              break
             fi
             sleep 10
           done
@@ -1594,7 +1592,7 @@ jobs:
         working-directory: repository
         run: |
           deployed() {
-            action_repository="$(yq '.jobs.deploy.steps[0].uses' .github/workflows/deploy_otel.yml | sed 's~/actions/instrument/deploy@.*~~')"
+            action_repository="$(yq '.jobs.deploy.steps[].uses | select(test("/actions/instrument/deploy@"))' .github/workflows/deploy_otel.yml | sed 's~/actions/instrument/deploy@.*~~')"
             for file in .github/workflows/test_*.yml; do
               for job in $(cat "$file" | yq '.jobs | keys | .[]'); do
                 cat "$file" | yq ".jobs.$job.steps[].uses" | grep -Fxq "$action_repository/actions/instrument/job@$INPUT_REF" || { echo "$file/$job is not instrumented with the requested ref yet"; return 1; }
