@@ -48,6 +48,8 @@ public final class SubprocessInjectionAgent {
         private InjectCommandAdvice() {
         }
 
+        // Advice bodies are inlined into the target class and cannot call helper methods
+        @SuppressWarnings("PMD.NPathComplexity")
         @Advice.OnMethodEnter
         public static void onEnter(@Advice.Argument(value = 0, readOnly = false) String[] cmdarray, @Advice.Argument(value = 1, readOnly = false) Map<String, String> environment) {
             if (environment == null) {
