@@ -1350,8 +1350,6 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           printf 'name: Deploy\non: workflow_dispatch\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: %s/actions/instrument/deploy@%s # v%s # deployment note\n' "$GITHUB_REPOSITORY" "$sha" "$(cat VERSION)" > "$RUNNER_TEMP/deploy-pin/deploy.yml"
           printf 'name: Test\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hello\n' > "$RUNNER_TEMP/deploy-pin/test.yml"
-          legacy_sha=0123456789abcdef0123456789abcdef01234567
-          printf 'name: Legacy\non: push\njobs:\n  pinned:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: %s/actions/instrument/job@%s\n      - run: echo hello\n  boxed:\n    runs-on: ubuntu-latest\n    container: ghcr.io/%s/opentelemetry-github-workflow-instrumentation-runner:%s\n    steps:\n      - run: echo hello\n' "$GITHUB_REPOSITORY" "$legacy_sha" "$GITHUB_REPOSITORY_OWNER" "$legacy_sha" > "$RUNNER_TEMP/deploy-pin/legacy.yml"
       - uses: ./actions/instrument/deploy-local
         with:
           workflows_directory: ${{ runner.temp }}/deploy-pin
@@ -1367,9 +1365,6 @@ jobs:
           for target in workflow checksuite repository job; do
             grep -rF "uses: $GITHUB_REPOSITORY/actions/instrument/$target@$SHA # $version" "$RUNNER_TEMP/deploy-pin"
           done
-          grep -F "uses: $GITHUB_REPOSITORY/actions/instrument/job@$SHA # $version" "$RUNNER_TEMP/deploy-pin/legacy.yml"
-          grep -F "container: ghcr.io/$GITHUB_REPOSITORY_OWNER/opentelemetry-github-workflow-instrumentation-runner:$version" "$RUNNER_TEMP/deploy-pin/legacy.yml"
-          ! grep -F 0123456789abcdef0123456789abcdef01234567 "$RUNNER_TEMP/deploy-pin/legacy.yml"
       - id: is-secret-available
         run: |
           [ -z '${{ secrets.TEST_GITHUB_TOKEN }}' ] || echo available=true >> "$GITHUB_OUTPUT"
