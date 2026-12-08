@@ -158,7 +158,6 @@ def guess_cloud_resource_detectors():
 
 def detect_resources(scope, version):
     from opentelemetry.sdk.resources import Resource, OTELResourceDetector, OsResourceDetector, get_aggregated_resources
-    from opentelemetry.sdk.version import __version__
     from opentelemetry_resourcedetector_docker import DockerResourceDetector
     from opentelemetry_resourcedetector_kubernetes import KubernetesResourceDetector
     detectors = []
