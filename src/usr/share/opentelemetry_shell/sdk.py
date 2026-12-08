@@ -156,8 +156,8 @@ def guess_cloud_resource_detectors():
             AwsEc2ResourceDetector(),
         ]
 
-def detect_resources(scope, version):
-    from opentelemetry.sdk.resources import Resource, OTELResourceDetector, OsResourceDetector, get_aggregated_resources
+def detect_resources():
+    from opentelemetry.sdk.resources import Resource, OTELResourceDetector, OsResourceDetector, HostResourceDetector, get_aggregated_resources
     from opentelemetry_resourcedetector_docker import DockerResourceDetector
     from opentelemetry_resourcedetector_kubernetes import KubernetesResourceDetector
     detectors = []
@@ -166,6 +166,7 @@ def detect_resources(scope, version):
             KubernetesResourceDetector(),
             DockerResourceDetector(),
             OsResourceDetector(),
+            HostResourceDetector()
         ]
     detectors.append(OTELResourceDetector())
     return get_aggregated_resources(
