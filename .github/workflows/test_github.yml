@@ -1326,6 +1326,7 @@ jobs:
       secret_available: ${{ steps.is-secret-available.outputs.available }}
     permissions:
       actions: read
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1342,6 +1343,28 @@ jobs:
           OTEL_LOGS_EXPORTER: console
           OTEL_TRACES_EXPORTER: console
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
+      - id: deploy-pin
+        run: |
+          mkdir -p "$RUNNER_TEMP/deploy-pin"
+          sha="$(git rev-parse HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          printf 'name: Deploy\non: workflow_dispatch\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: %s/actions/instrument/deploy@%s # v%s # deployment note\n' "$GITHUB_REPOSITORY" "$sha" "$(cat VERSION)" > "$RUNNER_TEMP/deploy-pin/deploy.yml"
+          printf 'name: Test\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hello\n' > "$RUNNER_TEMP/deploy-pin/test.yml"
+      - uses: ./actions/instrument/deploy-local
+        with:
+          workflows_directory: ${{ runner.temp }}/deploy-pin
+          __repository_level_instrumentation_file_name_override: ${{ runner.temp }}/deploy-pin/deploy.yml
+          action_repository: ${{ github.repository }}
+          workflow_level_instrumentation_use_container: false
+          check_suite_level_instrumentation_use_container: false
+          repository_level_instrumentation_use_container: false
+      - env:
+          SHA: ${{ steps.deploy-pin.outputs.sha }}
+        run: |
+          version="v$(cat VERSION)"
+          for target in workflow checksuite repository job; do
+            grep -rF "uses: $GITHUB_REPOSITORY/actions/instrument/$target@$SHA # $version" "$RUNNER_TEMP/deploy-pin"
+          done
       - id: is-secret-available
         run: |
           [ -z '${{ secrets.TEST_GITHUB_TOKEN }}' ] || echo available=true >> "$GITHUB_OUTPUT"

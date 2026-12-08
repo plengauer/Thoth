@@ -141,8 +141,17 @@ runs:
       shell: bash
       env:
         GITHUB_REPOSITORY: ${{ steps.determine-repository.outputs.repository }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github_token }}
+        ACTION_VERSION: ${{ steps.determine-instrumentation-version.outputs.version }}
       run: |
-        gh_curl /contents/VERSION'?'ref='${{ steps.determine-instrumentation-version.outputs.version }}' | xargs -r -I '{}' echo version=v'{}' >> "$GITHUB_OUTPUT"
+        case "$GITHUB_REPOSITORY" in .|./*) exit 0 ;; esac
+        [ -n "$ACTION_VERSION" ] || exit 0
+        . "$GITHUB_ACTION_PATH/../shared/github.sh"
+        ref="$(printf '%s' "$ACTION_VERSION" | jq -sRr @uri)"
+        version="$(gh_curl "/contents/VERSION?ref=$ref" | jq -r '.content | @base64d' || true)"
+        if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+          echo "version=v$version" >> "$GITHUB_OUTPUT"
+        fi
     - name: Canonicalize
       shell: bash
       run: |
