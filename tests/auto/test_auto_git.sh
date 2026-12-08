@@ -50,3 +50,8 @@ assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.bod
 assert_equals "$(\echo "$span" | jq -r '.attributes."http.request.header.content-length"[0]')" "$(\echo "$span" | jq -r '.attributes."http.request.body.size"')"
 assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.size"')"
 assert_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.header.authorization"')"
+if \echo x | \grep --line-buffered -q x 1>/dev/null 2>/dev/null; then
+  # with a grep that can filter the trace, the data is traced too, so the size of the response is known even though it is sent in chunks
+  assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.response.body.size"')"
+  assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.response.size"')"
+fi

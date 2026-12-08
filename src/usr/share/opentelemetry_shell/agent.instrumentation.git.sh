@@ -196,6 +196,14 @@ _otel_git_end_of_input
   return 0
 }
 
+# the data of the trace can only be filtered with a grep that passes on every line right away (busybox grep, for example, cannot), the answer is kept for the rest of the shell.
+_otel_git_trace_can_filter() {
+  if \[ -z "${_otel_git_trace_filter:-}" ]; then
+    if \echo x | \grep --line-buffered -q x 1>/dev/null 2>/dev/null; then _otel_git_trace_filter=1; else _otel_git_trace_filter=0; fi
+  fi
+  \[ "$_otel_git_trace_filter" = 1 ]
+}
+
 _otel_inject_git() {
   case "$-" in
     *m*)
@@ -210,10 +218,23 @@ _otel_inject_git() {
     # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
     local trace_pipe="$(\mktemp -u -p "$_otel_shell_pipe_dir" opentelemetry_shell_$$.trace.git.pipe.XXXXXXXXXX)"
     \mkfifo "$trace_pipe"
-    _otel_pipe_git_trace "$trace_pipe" <>"$trace_pipe" &
-    local trace_pid="$!"
-    export GIT_TRACE_CURL="$trace_pipe"
-    export GIT_TRACE_CURL_NO_DATA=1
+    if _otel_git_trace_can_filter; then
+      # with data, the trace reports the size of every chunk of a body, but also dumps its content, many lines per chunk, which is far too much for the parser in shell.
+      # so a grep in between drops the dump and keeps the rest. it must pass on every line right away, so the spans get the right times, which needs --line-buffered.
+      # the grep never sees the end of the pipe (it is opened for reading and writing, because every git process opens and closes it on its own), so it is stopped after the parser is done.
+      local filtered_trace_pipe="$(\mktemp -u -p "$_otel_shell_pipe_dir" opentelemetry_shell_$$.trace.git.filtered.pipe.XXXXXXXXXX)"
+      \mkfifo "$filtered_trace_pipe"
+      \grep --line-buffered -v -e '<= Recv data: ' -e '=> Send data: ' -e ' SSL data' <>"$trace_pipe" >"$filtered_trace_pipe" 2>/dev/null &
+      local filter_pid="$!"
+      _otel_pipe_git_trace "$trace_pipe" 1 <"$filtered_trace_pipe" &
+      local trace_pid="$!"
+      export GIT_TRACE_CURL="$trace_pipe"
+    else
+      _otel_pipe_git_trace "$trace_pipe" 0 <>"$trace_pipe" &
+      local trace_pid="$!"
+      export GIT_TRACE_CURL="$trace_pipe"
+      export GIT_TRACE_CURL_NO_DATA=1
+    fi
   fi
   local ssh_command="${GIT_SSH_COMMAND:-$(\git config core.sshCommand 2>/dev/null || true)}" # SKIP_DEPENDENCY_CHECK
   case "$1:${ssh_command:-ssh}" in
@@ -230,13 +251,19 @@ _otel_inject_git() {
     unset GIT_TRACE_CURL_NO_DATA
     \echo "$trace_pipe" >"$trace_pipe"
     \wait "$trace_pid" || true
+    if \[ -n "${filter_pid:-}" ]; then
+      \kill "$filter_pid" 2>/dev/null || true
+      \wait "$filter_pid" 2>/dev/null || true
+      \rm -f "$filtered_trace_pipe"
+    fi
     \rm -f "$trace_pipe"
   fi
   if \[ "$job_control" = 1 ]; then \set -m; fi
   return "$exit_code"
 }
 
-# the trace reports the size of every chunk of headers it sends or receives, but with GIT_TRACE_CURL_NO_DATA=1 it does not report the bodies, so their sizes are known only from a content-length header.
+# the trace reports the size of every chunk of headers it sends or receives, and, unless GIT_TRACE_CURL_NO_DATA=1, of every chunk of a body (as sent, i.e., compressed, but without the framing of chunked transfers).
+# without the data, the size of a body is known only from a content-length header.
 # a size printed with leading zeros would be read as octal by the shell, so they are stripped.
 _otel_git_trace_number() {
   local number="${1%% *}"
@@ -264,6 +291,10 @@ _otel_git_trace_span_end() {
   shift 9
   local response_header_size="${1:-0}"
   local response_body_size="$2"
+  # without a response, nothing was received, not even an empty body
+  if \[ -z "$response_code" ]; then local response_body_size=""; fi
+  if \[ -n "$request_body_size" ] && \[ "$request_body_size" -gt 0 ]; then otel_span_attribute_typed "$span_handle" int http.request.body.size="$request_body_size"; fi
+  if \[ -n "$response_body_size" ]; then otel_span_attribute_typed "$span_handle" int http.response.body.size="$response_body_size"; fi
   if \[ -n "$request_body_size" ] && \[ "$request_header_size" -gt 0 ]; then otel_span_attribute_typed "$span_handle" int http.request.size="$((request_header_size + request_body_size))"; fi
   if \[ -n "$response_body_size" ] && \[ "$response_header_size" -gt 0 ]; then otel_span_attribute_typed "$span_handle" int http.response.size="$((response_header_size + response_body_size))"; fi
   otel_span_end "$span_handle"
@@ -304,8 +335,10 @@ _otel_git_trace_header() {
   otel_span_attribute_typed "$span_handle" +string[1] http."$direction".header."$name"="$value"
 }
 
+# the second argument tells whether the trace has the data (1) or not (0), see above.
 _otel_pipe_git_trace() {
   local sentinel="$1"
+  local with_data="${2:-0}"
   local span_handle=""
   local host=""
   local ip=""
@@ -368,10 +401,7 @@ _otel_pipe_git_trace() {
               _otel_git_trace_header "$span_handle" request "$message"
               case "$first" in
                 [Uu]ser-[Aa]gent:) otel_span_attribute_typed "$span_handle" string user_agent.original="${message#* }" ;;
-                [Cc]ontent-[Ll]ength:)
-                  local request_body_size="$(_otel_git_trace_number "${message#* }")"
-                  if \[ -n "$request_body_size" ]; then otel_span_attribute_typed "$span_handle" int http.request.body.size="$request_body_size"; fi
-                  ;;
+                [Cc]ontent-[Ll]ength:) if \[ "$with_data" = 0 ]; then local request_body_size="$(_otel_git_trace_number "${message#* }")"; fi ;;
               esac
             fi
             ;;
@@ -385,7 +415,7 @@ _otel_pipe_git_trace() {
             # a request without a content-length has no body, unless it is sent in chunks, then its size stays unknown
             local request_body_size=0
             local response_header_size=0
-            local response_body_size=""
+            if \[ "$with_data" = 1 ]; then local response_body_size=0; else local response_body_size=""; fi
             local target="${message#* }"
             local target="${target%% *}"
             local url_path="${target%%\?*}"
@@ -409,6 +439,18 @@ _otel_pipe_git_trace() {
             ;;
         esac
         ;;
+      *'=> Send data, '*' bytes'*)
+        if \[ -n "$span_handle" ]; then
+          local size="$(_otel_git_trace_number "${line#*'=> Send data, '}")"
+          local request_body_size="$((${request_body_size:-0} + ${size:-0}))"
+        fi
+        ;;
+      *'<= Recv data, '*' bytes'*)
+        if \[ -n "$span_handle" ]; then
+          local size="$(_otel_git_trace_number "${line#*'<= Recv data, '}")"
+          local response_body_size="$((${response_body_size:-0} + ${size:-0}))"
+        fi
+        ;;
       *'<= Recv header, '*' bytes'*)
         if \[ -n "$span_handle" ]; then
           local size="$(_otel_git_trace_number "${line#*'<= Recv header, '}")"
@@ -429,16 +471,13 @@ _otel_pipe_git_trace() {
           local message="${line#*'<= Recv header: '}"
           _otel_git_trace_header "$span_handle" response "$message"
           case "${message%% *}" in
-            [Cc]ontent-[Ll]ength:)
-              local response_body_size="$(_otel_git_trace_number "${message#* }")"
-              if \[ -n "$response_body_size" ]; then otel_span_attribute_typed "$span_handle" int http.response.body.size="$response_body_size"; fi
-              ;;
+            [Cc]ontent-[Ll]ength:) if \[ "$with_data" = 0 ]; then local response_body_size="$(_otel_git_trace_number "${message#* }")"; fi ;;
           esac
         fi
         ;;
     esac
     case "$line" in
-      *'=> Send header: '[Tt]ransfer-[Ee]ncoding:*[Cc]hunked*) local request_body_size="" ;;
+      *'=> Send header: '[Tt]ransfer-[Ee]ncoding:*[Cc]hunked*) if \[ "$with_data" = 0 ]; then local request_body_size=""; fi ;;
     esac
   done
   if \[ -n "$span_handle" ]; then _otel_git_trace_span_end "$span_handle" "$method" "$scheme" "$host" "$port" "$version" "$response_code" "$request_header_size" "$request_body_size" "$response_header_size" "$response_body_size"; fi
