@@ -212,6 +212,7 @@ runs:
           name=opentelemetry-github-workflow-instrumentation-runner
           version=${{ steps.determine-instrumentation-version.outputs.version }}
           [ "$version" != main ] || exit 0
+          ! [[ "$version" =~ ^[0-9a-f]{40}$ ]] || [ -z "${{ steps.determine-instrumentation-version-nice.outputs.version }}" ] || version="${{ steps.determine-instrumentation-version-nice.outputs.version }}" # commit pins get the semantic tag instead, renovate cannot bump commit tags
           image=ghcr.io/${{ steps.determine-repository.outputs.repository_owner }}/"$name":"$version"
           if curl -s --fail --retry 8 --header "Authorization: Bearer ${{ inputs.github_token }}" "${GITHUB_API_URL:-https://api.github.com}"/users/${{ steps.determine-repository.outputs.repository_owner }}/packages/container/"$name"/versions | jq .[].metadata.container.tags[] -r | grep -qE '^'"$version"'$' \
             || (type docker 1> /dev/null 2> /dev/null && sudo docker pull "$image"); then
@@ -236,7 +237,7 @@ runs:
           done \
             | ([ -n "${{ inputs.workflow_level_instrumentation_exclude }}" ] && grep -qvF "$(echo "${{ inputs.workflow_level_instrumentation_exclude }}" | tr ',' '\n' | tr ':' '\n' | tr ';' '\n')" || cat) \
             | grep -vF "$([ -r "${{ steps.find-workflow-level-instrumentation.outputs.path }}" ] && cat "${{ steps.find-workflow-level-instrumentation.outputs.path }}" | yq .name || cat "${{ inputs.workflows_directory }}/${{ inputs.workflow_level_instrumentation_file_name }}" | yq .name)" \
-            | grep -vF "$([ -r "${{ steps.find-check-suite-level-instrumentation.outputs.path }}" ] && cat "${{ steps.find-check-suite-level-instrumentation.outputs.path }}" | yq .name || cat "${{ inputs.workflows_directory }}/${{ inputs.check_suite_instrumentation_file_name }}" | yq .name)" \
+            | grep -vF "$([ -r "${{ steps.find-check-suite-level-instrumentation.outputs.path }}" ] && cat "${{ steps.find-check-suite-level-instrumentation.outputs.path }}" | yq .name || cat "${{ inputs.workflows_directory }}/${{ inputs.check_suite_level_instrumentation_file_name }}" | yq .name)" \
             | grep -vF "$([ -r "${{ steps.find-repository-level-instrumentation.outputs.path }}" ] && cat "${{ steps.find-repository-level-instrumentation.outputs.path }}" | yq .name || cat "${{ inputs.workflows_directory }}/${{ inputs.repository_level_instrumentation_file_name }}" | yq .name)"
           seq 1 10 | xargs -I '{}' curl -s --fail --retry 8 --header "Authorization: Bearer ${{ inputs.github_token }}" "${GITHUB_API_URL:-https://api.github.com}"/repos/${{ github.repository }}/actions/workflows'?per_page=100&page={}' | jq '.workflows[] | select(.path | startswith("dynamic/")) | .name' -r
           echo Copilot # this one should be prefilled because it's very common and new
@@ -286,11 +287,12 @@ runs:
       if: ${{ inputs.check_suite_level_instrumentation == 'true' && inputs.check_suite_level_instrumentation_use_container == 'true' }}
       shell: bash
       run: |
-        if [ -w "${{ steps.find-check-suite-level-instrumentation.outputs.path }}" ]; then path="${{ steps.find-check-suite-level-instrumentation.outputs.path }}"; else path="${{ inputs.workflows_directory }}/${{ inputs.check_suite_instrumentation_file_name }}"; fi
+        if [ -w "${{ steps.find-check-suite-level-instrumentation.outputs.path }}" ]; then path="${{ steps.find-check-suite-level-instrumentation.outputs.path }}"; else path="${{ inputs.workflows_directory }}/${{ inputs.check_suite_level_instrumentation_file_name }}"; fi
         if cat "$path" | yq '.jobs.export.container' | grep -q '^null$'; then
           name=opentelemetry-github-workflow-instrumentation-runner
           version=${{ steps.determine-instrumentation-version.outputs.version }}
           [ "$version" != main ] || exit 0
+          ! [[ "$version" =~ ^[0-9a-f]{40}$ ]] || [ -z "${{ steps.determine-instrumentation-version-nice.outputs.version }}" ] || version="${{ steps.determine-instrumentation-version-nice.outputs.version }}" # commit pins get the semantic tag instead, renovate cannot bump commit tags
           image=ghcr.io/${{ steps.determine-repository.outputs.repository_owner }}/"$name":"$version"
           if curl -s --fail --retry 8 --header "Authorization: Bearer ${{ inputs.github_token }}" "${GITHUB_API_URL:-https://api.github.com}"/users/${{ steps.determine-repository.outputs.repository_owner }}/packages/container/"$name"/versions | jq .[].metadata.container.tags[] -r | grep -qE '^'"$version"'$' \
             || (type docker 1> /dev/null 2> /dev/null && sudo docker pull "$image"); then
@@ -334,6 +336,7 @@ runs:
           name=opentelemetry-github-workflow-instrumentation-runner
           version=${{ steps.determine-instrumentation-version.outputs.version }}
           [ "$version" != main ] || exit 0
+          ! [[ "$version" =~ ^[0-9a-f]{40}$ ]] || [ -z "${{ steps.determine-instrumentation-version-nice.outputs.version }}" ] || version="${{ steps.determine-instrumentation-version-nice.outputs.version }}" # commit pins get the semantic tag instead, renovate cannot bump commit tags
           image=ghcr.io/${{ steps.determine-repository.outputs.repository_owner }}/"$name":"$version"
           if curl -s --fail --retry 8 --header "Authorization: Bearer ${{ inputs.github_token }}" "${GITHUB_API_URL:-https://api.github.com}"/users/${{ steps.determine-repository.outputs.repository_owner }}/packages/container/"$name"/versions | jq .[].metadata.container.tags[] -r | grep -qE '^'"$version"'$' \
             || (type docker 1> /dev/null 2> /dev/null && sudo docker pull "$image"); then
@@ -502,13 +505,10 @@ runs:
       run: |
         version='${{ steps.determine-instrumentation-version.outputs.version }}'
         version_nice='${{ steps.determine-instrumentation-version-nice.outputs.version }}'
-        [ "$version" != "$version_nice" ] || exit 0
+        [[ "$version" =~ ^[0-9a-f]{40}$ ]] || exit 0 # only commit pins need a semantic version comment
         (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
           for target in workflow checksuite repository job deploy deploy-local; do
-            sed -i "s~^\([[:space:]]*- uses: ${{ steps.determine-repository.outputs.repository }}/actions/instrument/$target@$version\)\$~\1 # $version_nice~" "$workflow_file"
-          done
-          for target in workflow checksuite repository; do
-            sed -i "s~^\([[:space:]]*- container: ghcr.io/${{ steps.determine-repository.outputs.repository_owner }}/opentelemetry-github-workflow-instrumentation-runner:$version\)\$~\1 # $version_nice~" "$workflow_file"
+            sed -i "s~^\([[:space:]]*\(- \)\?uses: ${{ steps.determine-repository.outputs.repository }}/actions/instrument/$target@$version\)[[:space:]]*\$~\1 # $version_nice~" "$workflow_file"
           done
         done
     - name: "Restore blank lines"
@@ -523,6 +523,24 @@ runs:
             fi
           fi
           rm -f "$workflow_file".patch "$workflow_file".rej "$workflow_file".orig
+        done
+    - name: "Repair legacy deployments"
+      # Older deployments from commit-pinned deploy actions left pins that renovate cannot bump and that redeployments never touch again:
+      # commit-tagged runner images, and instrumentation actions pinned to bare commits without a semantic version comment.
+      # Line-level edits only, nothing else in the files is touched.
+      if: ${{ steps.determine-instrumentation-version-nice.outputs.version != '' }}
+      shell: bash
+      env:
+        REPOSITORY: ${{ steps.determine-repository.outputs.repository }}
+        VERSION: ${{ steps.determine-instrumentation-version.outputs.version }}
+        VERSION_NICE: ${{ steps.determine-instrumentation-version-nice.outputs.version }}
+      run: |
+        if [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]]; then pin="$VERSION # $VERSION_NICE"; elif [ "$VERSION" = "$VERSION_NICE" ]; then pin="$VERSION"; else exit 0; fi
+        (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
+          sed -E -i 's~^([[:space:]]*(- )?(container|image):[[:space:]]*ghcr\.io/[^/[:space:]]+/opentelemetry-github-workflow-instrumentation-runner):[0-9a-f]{40}[[:space:]]*$~\1:'"$VERSION_NICE"'~' "$workflow_file"
+          for target in workflow checksuite repository job; do
+            sed -E -i 's~^([[:space:]]*(- )?uses:[[:space:]]*'"$REPOSITORY"'/actions/instrument/'"$target"')@[0-9a-f]{40}[[:space:]]*$~\1@'"$pin"'~' "$workflow_file"
+          done
         done
     - name: Log
       if: ${{ inputs.dry_run == 'true' }}
