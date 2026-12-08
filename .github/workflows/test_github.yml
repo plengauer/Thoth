@@ -1555,8 +1555,20 @@ jobs:
           # diagnostics, the test repository is deleted afterwards
           gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 20 || true
           gh pr list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --state all || true
-          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 5 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 8 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+            echo "::group::run $run_id"
             gh run view "$run_id" --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --log-failed 2>&1 | tail -n 60 || true
+            # runs that fail immediately have no jobs and no logs, the reason is in the annotations of their check runs
+            gh api "repos/$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY/actions/runs/$run_id" --jq '.check_suite_id' \
+              | xargs -I '{}' gh api "repos/$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY/check-suites/{}/check-runs" --jq '.check_runs[].id' \
+              | xargs -I '{}' gh api "repos/$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY/check-runs/{}/annotations" --jq '.[] | "\(.annotation_level): \(.message)"' || true
+            echo "::endgroup::"
+          done
+          git pull --quiet || true
+          for workflow_file in .github/workflows/deploy_otel.yml .github/workflows/test_push.yml; do
+            echo "::group::$workflow_file"
+            cat "$workflow_file" || true
+            echo "::endgroup::"
           done
           exit 1
       # the test workflows are added after the deployment, so they are instrumented by the deployment (and not by hand)
@@ -1601,8 +1613,20 @@ jobs:
           git log --oneline -n 20 || true
           gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 30 || true
           gh pr list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --state all || true
-          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 5 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+          gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 8 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+            echo "::group::run $run_id"
             gh run view "$run_id" --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --log-failed 2>&1 | tail -n 60 || true
+            # runs that fail immediately have no jobs and no logs, the reason is in the annotations of their check runs
+            gh api "repos/$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY/actions/runs/$run_id" --jq '.check_suite_id' \
+              | xargs -I '{}' gh api "repos/$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY/check-suites/{}/check-runs" --jq '.check_runs[].id' \
+              | xargs -I '{}' gh api "repos/$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY/check-runs/{}/annotations" --jq '.[] | "\(.annotation_level): \(.message)"' || true
+            echo "::endgroup::"
+          done
+          git pull --quiet || true
+          for workflow_file in .github/workflows/deploy_otel.yml .github/workflows/test_push.yml; do
+            echo "::group::$workflow_file"
+            cat "$workflow_file" || true
+            echo "::endgroup::"
           done
           exit 1
       # kick off the chain, the test workflows react to each other from here
