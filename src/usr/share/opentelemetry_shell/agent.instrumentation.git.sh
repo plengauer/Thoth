@@ -236,6 +236,74 @@ _otel_inject_git() {
   return "$exit_code"
 }
 
+# the trace reports the size of every chunk of headers it sends or receives, but with GIT_TRACE_CURL_NO_DATA=1 it does not report the bodies, so their sizes are known only from a content-length header.
+# a size printed with leading zeros would be read as octal by the shell, so they are stripped.
+_otel_git_trace_number() {
+  local number="${1%% *}"
+  local number="${number#"${number%%[!0]*}"}"
+  case "$number" in
+    '') \echo 0 ;;
+    *[!0-9]*) ;;
+    *) \echo "$number" ;;
+  esac
+}
+
+# ends a span of the trace, adds the total sizes where they are known, and observes the body sizes in the http client metrics.
+# arguments: span handle, method, scheme, host, port, protocol version, response status code, request header bytes, request body size, response header bytes, response body size.
+# a body size is empty if it is unknown, i.e., if the body was sent in chunks (or not announced with a length).
+_otel_git_trace_span_end() {
+  local span_handle="$1"
+  local method="$2"
+  local scheme="$3"
+  local host="$4"
+  local port="$5"
+  local version="$6"
+  local response_code="$7"
+  local request_header_size="${8:-0}"
+  local request_body_size="$9"
+  shift 9
+  local response_header_size="${1:-0}"
+  local response_body_size="$2"
+  if \[ -n "$request_body_size" ] && \[ "$request_header_size" -gt 0 ]; then otel_span_attribute_typed "$span_handle" int http.request.size="$((request_header_size + request_body_size))"; fi
+  if \[ -n "$response_body_size" ] && \[ "$response_header_size" -gt 0 ]; then otel_span_attribute_typed "$span_handle" int http.response.size="$((response_header_size + response_body_size))"; fi
+  otel_span_end "$span_handle"
+  if \[ -n "$request_body_size" ] && \[ "$request_body_size" -gt 0 ]; then
+    if \[ -z "${_otel_git_http_client_request_body_size_handle:-}" ]; then _otel_git_http_client_request_body_size_handle="$(otel_counter_create histogram http.client.request.body.size By '' 'Size of HTTP client request bodies')"; fi
+    local observation_handle="$(otel_observation_create "$request_body_size")"
+    _otel_git_trace_observation_attributes "$observation_handle" "$method" "$scheme" "$host" "$port" "$version" "$response_code"
+    otel_counter_observe "$_otel_git_http_client_request_body_size_handle" "$observation_handle"
+  fi
+  if \[ -n "$response_body_size" ]; then
+    if \[ -z "${_otel_git_http_client_response_body_size_handle:-}" ]; then _otel_git_http_client_response_body_size_handle="$(otel_counter_create histogram http.client.response.body.size By '' 'Size of HTTP client response bodies')"; fi
+    local observation_handle="$(otel_observation_create "$response_body_size")"
+    _otel_git_trace_observation_attributes "$observation_handle" "$method" "$scheme" "$host" "$port" "$version" "$response_code"
+    otel_counter_observe "$_otel_git_http_client_response_body_size_handle" "$observation_handle"
+  fi
+}
+
+_otel_git_trace_observation_attributes() {
+  otel_observation_attribute_typed "$1" string http.request.method="$2"
+  otel_observation_attribute_typed "$1" string url.scheme="$3"
+  otel_observation_attribute_typed "$1" string server.address="$4"
+  otel_observation_attribute_typed "$1" int server.port="$5"
+  otel_observation_attribute_typed "$1" string network.protocol.name=http
+  otel_observation_attribute_typed "$1" string network.protocol.version="$6"
+  if \[ -n "$7" ]; then otel_observation_attribute_typed "$1" int http.response.status_code="$7"; fi
+}
+
+# turns a header line of the trace into a span attribute, like the curl instrumentation does, but leaves out headers that may carry credentials (git redacts most of them in the trace, but not all).
+_otel_git_trace_header() {
+  local span_handle="$1"
+  local direction="$2"
+  local name="$(\printf '%s' "${3%%:*}" | \tr '[:upper:]' '[:lower:]')"
+  local value="${3#*:}"
+  local value="${value# }"
+  case "$name" in
+    '' | *' '* | authorization | proxy-authorization | cookie | set-cookie | *token | *key | *secret) return 0 ;;
+  esac
+  otel_span_attribute_typed "$span_handle" +string[1] http."$direction".header."$name"="$value"
+}
+
 _otel_pipe_git_trace() {
   local sentinel="$1"
   local span_handle=""
@@ -243,12 +311,20 @@ _otel_pipe_git_trace() {
   local ip=""
   local port=""
   local scheme=http
+  local method=""
+  local version=""
+  local response_code=""
+  local header_size=0
+  local request_header_size=0
+  local request_body_size=""
+  local response_header_size=0
+  local response_body_size=""
   while \read -r line; do
     if \[ "$line" = "$sentinel" ]; then break; fi
     case "$line" in
       *'== Info: Connected to '* | *'== Info: Established connection to '* | *'== Info: Closing connection'* | *'== Info: closing connection'* | *'== Info: shutting down connection'* | *'== Info: Connection #'*' left intact')
         if \[ -n "$span_handle" ]; then
-          otel_span_end "$span_handle"
+          _otel_git_trace_span_end "$span_handle" "$method" "$scheme" "$host" "$port" "$version" "$response_code" "$request_header_size" "$request_body_size" "$response_header_size" "$response_body_size"
           local span_handle=""
         fi
         ;;
@@ -277,18 +353,39 @@ _otel_pipe_git_trace() {
         local ip=""
         ;;
       *'== Info: SSL connection using '*) local scheme=https ;;
+      *'=> Send header, '*' bytes'*)
+        # the size of the request headers comes right before them, so it is kept until the request line starts the span
+        local header_size="$(_otel_git_trace_number "${line#*'=> Send header, '}")"
+        ;;
       *'=> Send header:'*)
         local message="${line#*'=> Send header:'}"
         local message="${message# }"
-        local method="${message%% *}"
-        case "$method" in
+        local first="${message%% *}"
+        case "$first" in
           '' | CONNECT) ;;
-          [Uu]ser-[Aa]gent:)
-            if \[ -n "$span_handle" ]; then otel_span_attribute_typed "$span_handle" string user_agent.original="${message#* }"; fi
+          *:)
+            if \[ -n "$span_handle" ]; then
+              _otel_git_trace_header "$span_handle" request "$message"
+              case "$first" in
+                [Uu]ser-[Aa]gent:) otel_span_attribute_typed "$span_handle" string user_agent.original="${message#* }" ;;
+                [Cc]ontent-[Ll]ength:)
+                  local request_body_size="$(_otel_git_trace_number "${message#* }")"
+                  if \[ -n "$request_body_size" ]; then otel_span_attribute_typed "$span_handle" int http.request.body.size="$request_body_size"; fi
+                  ;;
+              esac
+            fi
             ;;
-          *:) ;;
           *)
-            if \[ -n "$span_handle" ]; then otel_span_end "$span_handle"; fi
+            if \[ -n "$span_handle" ]; then _otel_git_trace_span_end "$span_handle" "$method" "$scheme" "$host" "$port" "$version" "$response_code" "$request_header_size" "$request_body_size" "$response_header_size" "$response_body_size"; fi
+            local method="$first"
+            local version="${message##*HTTP/}"
+            local response_code=""
+            local request_header_size="$header_size"
+            local header_size=0
+            # a request without a content-length has no body, unless it is sent in chunks, then its size stays unknown
+            local request_body_size=0
+            local response_header_size=0
+            local response_body_size=""
             local target="${message#* }"
             local target="${target%% *}"
             local url_path="${target%%\?*}"
@@ -297,7 +394,7 @@ _otel_pipe_git_trace() {
             local span_handle="$(otel_span_start CLIENT "$method")"
             otel_span_attribute_typed "$span_handle" string network.transport=tcp
             otel_span_attribute_typed "$span_handle" string network.protocol.name=http
-            otel_span_attribute_typed "$span_handle" string network.protocol.version="${message##*HTTP/}"
+            otel_span_attribute_typed "$span_handle" string network.protocol.version="$version"
             otel_span_attribute_typed "$span_handle" string server.address="$host"
             otel_span_attribute_typed "$span_handle" int server.port="$port"
             if \[ -n "$ip" ]; then
@@ -312,6 +409,12 @@ _otel_pipe_git_trace() {
             ;;
         esac
         ;;
+      *'<= Recv header, '*' bytes'*)
+        if \[ -n "$span_handle" ]; then
+          local size="$(_otel_git_trace_number "${line#*'<= Recv header, '}")"
+          local response_header_size="$((response_header_size + ${size:-0}))"
+        fi
+        ;;
       *'<= Recv header: HTTP/'*)
         if \[ -n "$span_handle" ]; then
           local message="${line#*'<= Recv header: '}"
@@ -321,9 +424,24 @@ _otel_pipe_git_trace() {
           if \[ "$response_code" -ge 400 ]; then otel_span_error "$span_handle"; fi
         fi
         ;;
+      *'<= Recv header: '*)
+        if \[ -n "$span_handle" ]; then
+          local message="${line#*'<= Recv header: '}"
+          _otel_git_trace_header "$span_handle" response "$message"
+          case "${message%% *}" in
+            [Cc]ontent-[Ll]ength:)
+              local response_body_size="$(_otel_git_trace_number "${message#* }")"
+              if \[ -n "$response_body_size" ]; then otel_span_attribute_typed "$span_handle" int http.response.body.size="$response_body_size"; fi
+              ;;
+          esac
+        fi
+        ;;
+    esac
+    case "$line" in
+      *'=> Send header: '[Tt]ransfer-[Ee]ncoding:*[Cc]hunked*) local request_body_size="" ;;
     esac
   done
-  if \[ -n "$span_handle" ]; then otel_span_end "$span_handle"; fi
+  if \[ -n "$span_handle" ]; then _otel_git_trace_span_end "$span_handle" "$method" "$scheme" "$host" "$port" "$version" "$response_code" "$request_header_size" "$request_body_size" "$response_header_size" "$response_body_size"; fi
 }
 
 _otel_alias_prepend git _otel_inject_git
