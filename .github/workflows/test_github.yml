@@ -1655,6 +1655,13 @@ jobs:
             echo "$runs" | jq -r '.[] | [.workflowName, .status, .conclusion] | @tsv'
             if echo "$runs" | jq -e '[.[] | select(.status == "completed" and .conclusion != "success" and (.workflowName | startswith("Test ") or . == "OpenTelemetry"))] | length > 0' > /dev/null; then
               echo '::error::A workflow of the chain failed'
+              # diagnostics, the test repository is deleted afterwards
+              gh run list --repo "$repository" --limit 100 --json databaseId,workflowName,conclusion --jq '.[] | select(.conclusion == "failure") | [.databaseId, .workflowName] | @tsv' | while IFS=$'\t' read -r run_id workflow_name; do
+                echo "::group::$workflow_name ($run_id)"
+                gh run view "$run_id" --repo "$repository" --log-failed 2>&1 | tail -n 80 || true
+                echo "::endgroup::"
+              done
+              gh cache list --repo "$repository" || true
               exit 1
             fi
             complete=true
