@@ -156,7 +156,7 @@ def guess_cloud_resource_detectors():
             AwsEc2ResourceDetector(),
         ]
 
-def detect_resources():
+def detect_resources(scope, version):
     from opentelemetry.sdk.resources import Resource, OTELResourceDetector, OsResourceDetector, get_aggregated_resources
     from opentelemetry.sdk.version import __version__
     from opentelemetry_resourcedetector_docker import DockerResourceDetector
@@ -172,15 +172,15 @@ def detect_resources():
     return get_aggregated_resources(
         detectors,
         Resource({
-            'telemetry.sdk.language': 'python',
+            'telemetry.sdk.language': scope,
             'telemetry.sdk.name': 'opentelemetry',
-            'telemetry.sdk.version': __version__,
+            'telemetry.sdk.version': version,
         }),
     )
 
-def get_resource_attributes():
+def get_resource_attributes(scope, version):
     from opentelemetry.sdk.resources import Resource
-    final_resources = detect_resources().merge(Resource(resource))
+    final_resources = detect_resources(scope, version).merge(Resource(resource))
     if not final_resources.attributes.get('service.name'):
         default_service_name = 'unknown_service'
         if sys.executable:
@@ -338,7 +338,7 @@ def handle(scope, version, command, arguments):
         value = tokens[1]
         resource[key] = convert_type(type, value)
     elif command == 'INIT':
-        final_resources = get_resource_attributes()
+        final_resources = get_resource_attributes(scope, version)
     elif command == 'DUMP_RESOURCE_ATTRIBUTES':
         dump_resource_attributes(arguments)
     elif command == 'SHUTDOWN':
