@@ -29,7 +29,7 @@ export GITHUB_ACTIONS=true GITHUB_REPOSITORY=octocat/hello-world ACTIONS_RESULTS
 assert_equals "" "$(gh_keys issue close 42)"
 export ACTIONS_RUNTIME_TOKEN=token
 
-assert_equals "opentelemetry context issue closed 42 00" "$(gh_keys issue close 42 --comment done)"
+assert_equals "opentelemetry context issue closed 42 00" "$(gh_keys issue close 42 --comment finished)"
 assert_equals "opentelemetry context pr reopened 7 00" "$(gh_keys pr reopen https://github.com/octocat/hello-world/pull/7)"
 assert_equals "opentelemetry context pr closed 7 00" "$(gh_keys pr merge '#7' --squash)"
 assert_equals "opentelemetry context pr ready_for_review 7 00" "$(gh_keys pr ready 7)"
@@ -50,4 +50,7 @@ assert_equals "" "$(gh_keys pr edit my-branch --add-label x)"
 assert_equals "" "$(gh_keys issue edit 42 --repo other/repo --add-label x)"
 assert_equals "" "$(gh_keys issue edit 42 --title title)"
 assert_equals "" "$(gh_keys api repos/octocat/hello-world/issues/5/comments -f body=x)"
-OTEL_PROPAGATORS=none gh_keys issue close 42 | { read -r line || true; assert_equals "" "$line"; }
+OTEL_PROPAGATORS=none gh_keys issue close 42 | {
+  read -r line || true
+  assert_equals "" "$line"
+}

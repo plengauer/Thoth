@@ -139,7 +139,6 @@ _otel_gh_event_register() {
   local remove_labels=""
   local add_reviewers=""
   local remove_reviewers=""
-  local field_name
   if \[ "$things" = api ]; then shift 2; else shift 3; fi 2>/dev/null || return 0
   for arg in "$@"; do
     case "$previous" in

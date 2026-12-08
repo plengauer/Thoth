@@ -161,8 +161,8 @@ best_effort_caller_context() {
   pull_requests="$(jq <"$workflow_json" -r '[.pull_requests[]?.number | tostring] | join(" ")')"
   case "$event" in
     schedule | workflow_dispatch | repository_dispatch | workflow_run | workflow_call | merge_group) return 0 ;; # these carry their context in the event, which only the job has, or have no cause
-    issues) things=issue ;;
-    pull_request | pull_request_target) things=pr ;;
+    issues) things="issue" ;;
+    pull_request | pull_request_target) things="pr" ;;
     *) things='issue pr' ;; # dynamic workflows, for example, are started by what happens to an issue or pull request
   esac
   keys="$(mktemp)"
@@ -197,16 +197,17 @@ best_effort_caller_context() {
       echo
     done >>"$keys" || true
   fi
+  local candidates
+  candidates="$(cat "$keys")"
+  rm -f "$keys"
   while IFS= read -r key; do
     [ -n "$key" ] || continue
     context="$(best_effort_context_restore "$key" || true)"
     if best_effort_context_save "$(sed -n 1p <<<"$context")" "$(sed -n 2p <<<"$context")" "$(sed -n 3p <<<"$context")"; then
       echo "Caller context found for: $key"
-      rm -f "$keys"
       return 0
     fi
-  done <"$keys"
-  rm -f "$keys"
+  done <<<"$candidates"
   # the context in the body of what created the run, newest comment wins, see the gh and node.js instrumentations
   local numbers="$pull_requests" number body
   if [ "$event" != push ]; then
