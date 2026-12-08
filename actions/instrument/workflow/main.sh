@@ -153,6 +153,12 @@ best_effort_context_save() {
   [ -z "$tracestate" ] || echo "$tracestate" >"$workflow_run_dir"/caller.context/tracestate
   [ -z "$b3" ] || echo "$b3" >"$workflow_run_dir"/caller.context/b3
 }
+# the context in the body of an issue or pull request, the last comment wins, see the gh and node.js instrumentations
+best_effort_context_from_body() {
+  local body
+  body="$(gh_curl /issues/"$1" 2>/dev/null | jq -r '.body // empty' 2>/dev/null | grep -oE '<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->' | tail -n 1 | tr ' ' '\n' || true)"
+  best_effort_context_save "$(sed -n 's/^traceparent=//p' <<<"$body" | head -n 1)" "$(sed -n 's/^tracestate=//p' <<<"$body" | head -n 1)" "$(sed -n 's/^b3=//p' <<<"$body" | head -n 1)"
+}
 best_effort_caller_context() {
   local event head_sha created_at pull_requests things keys context key
   event="$(jq <"$workflow_json" -r '.event // empty')"
@@ -166,10 +172,17 @@ best_effort_caller_context() {
     *) things='issue pr' ;; # dynamic workflows, for example, are started by what happens to an issue or pull request
   esac
   keys="$(mktemp)"
-  # the commit that was pushed, which is the head of the run for a push and for what a push does to a pull request
-  case "$event" in
-    push | pull_request | pull_request_target | dynamic) [ -z "$head_sha" ] || printf '%s\n' "$(best_effort_context_key content push "$head_sha")" >>"$keys" ;;
-  esac
+  local number
+  # bodies carry the context where there is a body to carry it, so what was created shortly before the run was created comes first (the context of an issue or pull request that was opened)
+  if [ "$event" != push ] && [ -n "$created_at" ]; then
+    for number in $(gh_curl '/issues?state=all&sort=created&direction=desc&per_page=20' 2>/dev/null | jq -r --arg created_at "$created_at" --arg things "$things" --arg numbers "$pull_requests" '($created_at | fromdateiso8601) as $created | ($things | split(" ")) as $things | ($numbers | split(" ") | map(tonumber)) as $numbers | .[]? | (if .pull_request then "pr" else "issue" end) as $thing | select($things | index($thing)) | .number as $number | select(($numbers | length) == 0 or ($numbers | index($number))) | select(($created - (.created_at | fromdateiso8601)) as $delta | $delta >= -10 and $delta <= 120) | .number' 2>/dev/null || true); do
+      if best_effort_context_from_body "$number"; then
+        echo "Caller context found in the body of #$number"
+        rm -f "$keys"
+        return 0
+      fi
+    done
+  fi
   if [ "$event" = push ]; then
     # a push is not about issues or pull requests
     :
@@ -197,6 +210,10 @@ best_effort_caller_context() {
       echo
     done >>"$keys" || true
   fi
+  # the commit that was pushed, which is the head of the run for a push and for what a push does to a pull request, the last resort of the cache because it is the least specific
+  case "$event" in
+    push | pull_request | pull_request_target | dynamic) [ -z "$head_sha" ] || printf '%s\n' "$(best_effort_context_key content push "$head_sha")" >>"$keys" ;;
+  esac
   local candidates
   candidates="$(cat "$keys")"
   rm -f "$keys"
@@ -208,21 +225,13 @@ best_effort_caller_context() {
       return 0
     fi
   done <<<"$candidates"
-  # the context in the body of what created the run, newest comment wins, see the gh and node.js instrumentations
-  local numbers="$pull_requests" number body
-  if [ "$event" != push ]; then
-    # what was created shortly before the run was created (issues and pull requests both), if the pull request that the run belongs to is not known
-    if [ -z "$numbers" ] && [ -n "$created_at" ]; then
-      numbers="$(gh_curl '/issues?state=all&sort=created&direction=desc&per_page=20' 2>/dev/null | jq -r --arg created_at "$created_at" --arg things "$things" '($created_at | fromdateiso8601) as $created | ($things | split(" ")) as $things | .[]? | (if .pull_request then "pr" else "issue" end) as $thing | select($things | index($thing)) | select(($created - (.created_at | fromdateiso8601)) as $delta | $delta >= -10 and $delta <= 120) | .number' 2>/dev/null | tr '\n' ' ' || true)"
+  # the pull requests of the run, whatever their age, because an edited body cannot be told apart from the other things that happen to a pull request
+  for number in $pull_requests; do
+    if best_effort_context_from_body "$number"; then
+      echo "Caller context found in the body of #$number"
+      return 0
     fi
-    for number in $numbers; do
-      body="$(gh_curl /issues/"$number" 2>/dev/null | jq -r '.body // empty' 2>/dev/null | grep -oE '<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->' | tail -n 1 | tr ' ' '\n' || true)"
-      if best_effort_context_save "$(sed -n 's/^traceparent=//p' <<<"$body" | head -n 1)" "$(sed -n 's/^tracestate=//p' <<<"$body" | head -n 1)" "$(sed -n 's/^b3=//p' <<<"$body" | head -n 1)"; then
-        echo "Caller context found in the body of #$number"
-        return 0
-      fi
-    done
-  fi
+  done
   echo "No caller context found."
 }
 echo "::group::Determine Caller Context (best effort)"
