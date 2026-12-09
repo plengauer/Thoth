@@ -5,10 +5,6 @@ on:
       ref:
         type: string
         required: true
-      full:
-        description: Run everything regardless of what changed (see .github/ci_scopes.json)
-        type: boolean
-        default: false
 jobs:
   changes:
     runs-on: ubuntu-slim
@@ -34,14 +30,13 @@ jobs:
           fetch-depth: 2
       - id: scope # decides what to run from the changed paths and .github/ci_scopes.json, anything unclear runs everything
         env:
-          FULL: ${{ inputs.full }}
           KILL_SWITCH: ${{ vars.CI_OPTIMIZATION_KILL_SWITCH }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |
           set -o pipefail
           selected='build shell github'
-          if [ "$FULL" != true ] && [ -z "$KILL_SWITCH" ]; then
+          if [ -z "$KILL_SWITCH" ]; then
             case "$EVENT" in
               pull_request) base=HEAD^1 ;; # ref is the merge commit
               push) base="$BEFORE"; git fetch --quiet --no-tags --depth=1 origin "$BEFORE" || base= ;;
