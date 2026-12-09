@@ -1,7 +1,7 @@
 #!/bin/false
 # shellcheck shell=bash
 
-if \[ "${GITHUB_ACTIONS:-false}" = true ] && \[ "${GITHUB_EVENT_NAME:-}" = dynamic ] && \[ -n "${COPILOT_AGENT_RUNTIME_VERSION:-}" ] && \[ -n "${GITHUB_COPILOT_ACTION_DOWNLOAD_URL:-}" ] && (\[ "${GITHUB_JOB:-}" = github-advanced-security ] || \[ "${GITHUB_JOB:-}" = copilot-pull-request-reviewer ] ||\[ "${GITHUB_JOB:-}" = copilot ] || \[ "${GITHUB_JOB:-}" = claude ] || \[ "${GITHUB_JOB:-}" = codex ]); then
+if \[ "${GITHUB_ACTIONS:-false}" = true ] && \[ "${GITHUB_EVENT_NAME:-}" = dynamic ] && \[ -n "${COPILOT_AGENT_RUNTIME_VERSION:-}" ] && \[ -n "${GITHUB_COPILOT_ACTION_DOWNLOAD_URL:-}" ] && (\[ "${GITHUB_JOB:-}" = github-advanced-security ] || \[ "${GITHUB_JOB:-}" = copilot-pull-request-reviewer ] || \[ "${GITHUB_JOB:-}" = copilot ] || \[ "${GITHUB_JOB:-}" = claude ] || \[ "${GITHUB_JOB:-}" = codex ]); then
   _otel_instrument_copilot() {
     for script_file in "$1"/*/*.sh; do
       [ -f "$script_file" ] || continue
@@ -45,8 +45,8 @@ if \[ "${GITHUB_ACTIONS:-false}" = true ] && \[ "${GITHUB_EVENT_NAME:-}" = dynam
     }
     _otel_alias_prepend_function=_otel_alias_prepend
     $_otel_alias_prepend_function tar _otel_inject_copilot
-  elif \[ "${COPILOT_PREINSTALLED_RUNTIME:-}" = true ] && ! \[ -f /tmp/thoth.copilot.instrumented ] ; then
-    ( \export -f _otel_instrument_copilot && \sudo bash '_otel_instrument_copilot /opt/copilot-runtime/*-action-*' ) || \true
+  elif \[ "${COPILOT_PREINSTALLED_RUNTIME:-}" = true ] && ! \[ -f /tmp/thoth.copilot.instrumented ]; then
+    (\export -f _otel_instrument_copilot && \sudo bash '_otel_instrument_copilot /opt/copilot-runtime/*-action-*') || \true
     \touch /tmp/thoth.copilot.instrumented
   fi
 fi

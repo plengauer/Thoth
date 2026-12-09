@@ -69,7 +69,7 @@ _otel_inject_parallel_gnu_arguments() {
     if \[ "$in_exec" -eq 0 ] && _otel_string_contains "$arg" =; then
       local additional_code="export '$arg'
 ${additional_code:-}"
-    elif \[ "$in_exec" -eq 0 ] && ! _otel_string_starts_with "$arg" - && ! _otel_string_contains "$arg" = && (\[ -x "$(\which "$arg" 2>/dev/null)" ] || (\[ "$_otel_shell" = bash ] && \type "$arg" 2>/dev/null | \head -n1 | \grep -q ' function$')); then
+    elif \[ "$in_exec" -eq 0 ] && ! _otel_string_starts_with "$arg" - && ! _otel_string_contains "$arg" = && (\[ -x "$(\which "$arg" 2>/dev/null)" ] || (\[ "$_otel_shell" = bash ] && \type "$arg" 2>/dev/null | \head -n1 | \grep -q ' function$') ); then
       local in_exec=1
       \echo -n "$_otel_shell -c '${additional_code:-}
 . otel.sh
