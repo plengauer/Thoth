@@ -32,6 +32,7 @@ problems="$(jq -r '
       })
     | map(select(.id != null and .trace != null))) as $S
   | (reduce $S[] as $s ({}; .[$s.id] = $s)) as $by
+  # spans of other workflows of the repository (e.g. copilot-setup-steps) are not subject of the assertions
   | [
       { name: "Test push",                event: "push",                jobs: ["prepare", "dispatch-repository"] },
       { name: "Test repository_dispatch", event: "repository_dispatch", jobs: ["dispatch-workflow"] },
@@ -40,6 +41,8 @@ problems="$(jq -r '
       { name: "Test push 2",              event: "push",                jobs: ["create-issue"] },
       { name: "Test issues",              event: "issues",              jobs: ["observe"] }
     ] as $workflows
+  | ($workflows | map(.jobs[]) | unique) as $jobnames
+  | ($S | map(select((.type == "workflow" and (.name | startswith("Test "))) or (.type == "job" and ([.name] | inside($jobnames)))))) as $R
   # the propagation points: the workflow span of "to" must descend from the job "job" of the workflow "from", from within the job (with
   # the exception of workflow runs, where the workflow span of the triggering run is the parent)
   | [
@@ -77,13 +80,11 @@ problems="$(jq -r '
       ),
       ( $S | map(select(.type == "workflow" and (.name | startswith("Test ")) and ([.name] | inside($workflows | map(.name)) | not)))
         | .[] | "unexpected workflow span \"\(.name)\"" ),
-      ( $S | map(select(.type == "job")) | map(select(.parent == "" or $by[.parent] == null or $by[.parent].type != "workflow"))
+      ( $R | map(select(.type == "job")) | map(select(.parent == "" or $by[.parent] == null or $by[.parent].type != "workflow"))
         | .[] | "job span \"\(.name)\" is not a child of a workflow span" ),
 
-      # all spans of the test workflows are in the same trace: the only trace without a workflow span of the infrastructure (deploy, export) is the one of the chain
-      ( ($S | group_by(.trace)
-          | map({ trace: .[0].trace, infrastructure: any(.[]; .type == "workflow" and (.name | startswith("Test ") | not)) })
-          | map(select(.infrastructure | not) | .trace)) as $traces
+      # all workflow and job spans of the test workflows are in the same trace
+      ( ($R | map(.trace) | unique) as $traces
         | if ($traces | length) != 1 then "expected all spans of the test workflows in exactly 1 trace, found \($traces | length): \($traces | join(", "))" else empty end ),
 
       # the trace is one tree rooted at the first workflow, nothing is missing in between

@@ -10,4 +10,4 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: gh workflow run 'Test workflow_dispatch'
+        run: gh workflow run test_workflow_dispatch.yml

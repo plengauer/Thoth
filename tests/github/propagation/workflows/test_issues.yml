@@ -11,6 +11,8 @@ jobs:
       # the step is declared here (the deployment leaves existing steps alone) to be able to read its output.
       - id: instrumentation
         uses: REPOSITORY_PLACEHOLDER/actions/instrument/job@REF_PLACEHOLDER
+        with:
+          only_job: true
       - env:
           CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
         run: |
