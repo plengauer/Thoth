@@ -1673,7 +1673,19 @@ jobs:
             [ "$complete" = false ] || break
             sleep 30
           done
-          [ "$complete" = true ]
+          [ "$complete" = true ] && exit 0
+          exit 1
+      - if: always() && steps.trigger.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
+          STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
+        run: |
+          # diagnostics (the test repository is deleted afterwards): what did the last workflow of the chain log?
+          repository="$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY"
+          gh run list --repo "$repository" --workflow test_issues.yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+            gh run view "$run_id" --repo "$repository" --log 2>&1 | tail -n 150 || true
+          done
       # the telemetry ends up in Dynatrace, give it time and ask every 5 minutes until everything is there (or we give up)
       - name: Download spans
         env:
