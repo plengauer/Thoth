@@ -20,3 +20,12 @@ rules:
     ignore:
       - autobackport.yml
       - recompile_agentic_workflows.yml
+  # Why: zizmor reports `secrets: inherit` on the three calls of build.yml,
+  # test_shell.yml and test_github.yml in ci.yml. Those workflows use many
+  # different secrets (OTLP export, tokens for the integration tests), and
+  # listing them explicitly in every caller would have to be kept in sync by
+  # hand. The file is ignored, so that all other workflows are still audited.
+  # Remove the entry when the callers pass their secrets explicitly.
+  secrets-inherit:
+    ignore:
+      - ci.yml
