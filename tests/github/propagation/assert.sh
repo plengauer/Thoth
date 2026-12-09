@@ -125,6 +125,12 @@ problems="$(jq -r '
 if [ -n "$problems" ]; then
   # shellcheck disable=SC2001 # prefixing every line is not what parameter expansion is for
   [ "$quiet" = --quiet ] || { echo "$problems" | sed 's/^/FAIL: /' >&2; }
+  if [ "$quiet" != --quiet ]; then
+    echo "workflow and job spans found (trace, type, name, event, conclusion, parent):" >&2
+    jq -r '(if type == "array" then . elif type == "object" and has("records") then .records else [.] end)[]
+      | select(."github.actions.type" == "workflow" or ."github.actions.type" == "job")
+      | [."trace.id", ."github.actions.type", ."span.name", ."github.actions.event.name", ."github.actions.conclusion", ."span.parent_id"] | @tsv' "$file" 2>&1 | sort | sed 's/^/  /' >&2
+  fi
   exit 1
 fi
 [ "$quiet" = --quiet ] || echo "all assertions hold"
