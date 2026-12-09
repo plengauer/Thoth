@@ -8,15 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # this is the last workflow of the chain, by now earlier jobs have populated the cache, so the installation must be restored from it.
-      # the step is declared here (the deployment leaves existing steps alone) to be able to read its output.
-      - id: instrumentation
-        uses: REPOSITORY_PLACEHOLDER/actions/instrument/job@REF_PLACEHOLDER
-        with:
-          only_job: true
-        env: # the deployment only configures the steps it adds itself
-          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
-          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
-          OTEL_PROPAGATORS: PROPAGATORS_PLACEHOLDER
+      # the id of the job-level instrumentation step is configured by the deployment.
       - env:
           CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
         run: |

@@ -56,6 +56,9 @@ inputs:
   job_level_instrumentation_copilot:
     description: 'Instrument Copilot'
     default: 'true'
+  job_level_instrumentation_step_id:
+    description: 'ID to give the job-level instrumentation step of every job that does not have one yet, to be able to reference its outputs from other steps of the same job (e.g. steps.<id>.outputs.cache_restored).'
+    default: ''
   job_level_trace_detail_level:
     description: 'Level of detail of the recorded traces, one of "low" (only job and step spans, no injection into steps), "medium" (additionally commands within steps, but no internals), "high" (additionally internals), or "max" (additionally all subprocesses). Deployed to all job-level instrumentations, including already existing ones.'
   action_repository:
@@ -445,6 +448,20 @@ runs:
             cat "$workflow_file" | yq ".jobs.$job_name.steps" | grep -qvF null || continue
             if [ -z "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | .uses')" ]; then continue; fi
             yq -i '(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.trace_detail_level = "${{ inputs.job_level_trace_detail_level }}"' "$workflow_file"
+          done
+        done
+    - name: "Configure job-level instrumentation step id"
+      if: ${{ inputs.job_level_instrumentation == 'true' && inputs.job_level_instrumentation_step_id != '' }}
+      shell: bash
+      env:
+        STEP_ID: ${{ inputs.job_level_instrumentation_step_id }}
+      run: |
+        [[ "$STEP_ID" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]] || { echo "::error::Unsupported step id: $STEP_ID"; exit 1; }
+        (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
+          cat "$workflow_file" | yq '.jobs | keys[]' | while read -r job_name; do
+            cat "$workflow_file" | yq ".jobs.$job_name.steps" | grep -qvF null || continue
+            # steps that have an id already keep it, others may reference it
+            yq -i '(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*" and .id == null)).id = strenv(STEP_ID)' "$workflow_file"
           done
         done
     - name: "Modify permissions for job-level instrumentations"

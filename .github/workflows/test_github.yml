@@ -1548,8 +1548,8 @@ jobs:
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_ENDPOINT | grep -q secrets.OTEL_EXPORTER_OTLP_ENDPOINT
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_HEADERS | grep -q secrets.OTEL_EXPORTER_OTLP_HEADERS
           yq -i '.jobs.deploy.steps[0].uses = "'"$GITHUB_REPOSITORY"'/actions/instrument/deploy@'"$INPUT_REF"'"' .github/workflows/deploy_otel.yml
-          # the configuration of this matrix cell, once as input and once as environment variable
-          yq -i '.jobs.deploy.steps[0].with.job_level_trace_detail_level = strenv(TEST_TRACE_DETAIL_LEVEL) | .jobs.deploy.steps[0].env.OTEL_PROPAGATORS = strenv(TEST_PROPAGATORS)' .github/workflows/deploy_otel.yml
+          # the configuration of this matrix cell, once as input and once as environment variable (and an id for the job-level instrumentation steps to read the cache usage of the last workflow)
+          yq -i '.jobs.deploy.steps[0].with.job_level_trace_detail_level = strenv(TEST_TRACE_DETAIL_LEVEL) | .jobs.deploy.steps[0].with.job_level_instrumentation_step_id = "instrumentation" | .jobs.deploy.steps[0].env.OTEL_PROPAGATORS = strenv(TEST_PROPAGATORS)' .github/workflows/deploy_otel.yml
           git add . && git commit --message "added deploy action" && git push
       - env:
           GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
@@ -1587,13 +1587,9 @@ jobs:
           done
           exit 1
       # the test workflows are added after the deployment, so they are instrumented by the deployment (and not by hand)
-      - env:
-          INPUT_REF: ${{ inputs.ref }}
-        working-directory: repository
+      - working-directory: repository
         run: |
           cp "$GITHUB_WORKSPACE"/tests/github/propagation/workflows/*.yml .github/workflows/
-          # the last workflow declares the job-level instrumentation itself to check its cache usage, from the same ref as the deployment (and the deployment does not configure steps that exist already)
-          sed -i -e "s~REPOSITORY_PLACEHOLDER~$GITHUB_REPOSITORY~" -e "s~REF_PLACEHOLDER~$INPUT_REF~" -e "s~PROPAGATORS_PLACEHOLDER~$TEST_PROPAGATORS~" .github/workflows/test_issues.yml
           git add . && git commit --message "added test workflows" && git pull --rebase && git push
       - env:
           GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
@@ -1607,6 +1603,7 @@ jobs:
             for file in .github/workflows/test_*.yml; do
               for job in $(cat "$file" | yq '.jobs | keys | .[]'); do
                 cat "$file" | yq ".jobs.$job.steps[].uses" | grep -Fxq "$action_repository/actions/instrument/job@$INPUT_REF" || { echo "$file/$job is not instrumented with the requested ref yet"; return 1; }
+                [ "$(cat "$file" | yq ".jobs.$job.steps[] | select(.uses == \"*/actions/instrument/job@*\") | .id")" = instrumentation ] || { echo "$file/$job does not have the step id yet"; return 1; }
                 [ "$(cat "$file" | yq ".jobs.$job.steps[] | select(.uses == \"*/actions/instrument/job@*\") | .with.trace_detail_level")" = "$TEST_TRACE_DETAIL_LEVEL" ] || { echo "$file/$job does not have the trace detail level yet"; return 1; }
               done
             done
