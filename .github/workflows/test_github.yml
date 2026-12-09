@@ -1510,10 +1510,8 @@ jobs:
       - env:
           TEST_GITHUB_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
           STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
-          STRATEGY_JOB_INDEX: ${{ strategy.job-index }}
         run: |
-          # all matrix cells share the account and creating content (repositories, pushes, ...) at the same time runs into the secondary rate limits of GitHub (403, and retrying while blocked only prolongs the block), so the cells start staggered
-          sleep $((STRATEGY_JOB_INDEX * 90))
+          # the matrix cells run one at a time (max-parallel), but the account is shared with other runs, so back off when GitHub's secondary rate limit blocks the content creation (403, and retrying while blocked only prolongs the block)
           for attempt in $(seq 1 10); do
             status="$(curl -sSL -o "$RUNNER_TEMP/create.json" -w '%{http_code}' -H "Authorization: Bearer $TEST_GITHUB_TOKEN" "${GITHUB_API_URL:-https://api.github.com}"/user/repos -d "{\"name\":\"$STEPS_CONFIG_OUTPUTS_REPOSITORY\",\"private\":false,\"auto_init\":true}")"
             [ "$status" = 201 ] && exit 0
