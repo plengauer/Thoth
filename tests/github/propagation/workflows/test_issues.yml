@@ -16,6 +16,7 @@ jobs:
         env: # the deployment only configures the steps it adds itself
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+          OTEL_PROPAGATORS: PROPAGATORS_PLACEHOLDER
       - env:
           CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
         run: |

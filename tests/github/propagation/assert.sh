@@ -9,10 +9,17 @@ set -u
 
 file="${1:?usage: assert.sh <spans.json> [--quiet]}"
 quiet="${2:-}"
+# the trace detail level the test repository was deployed with, it decides which data is expected
+level="${TEST_TRACE_DETAIL_LEVEL:-medium}"
+case "$level" in low | medium | high | max) ;; *)
+  echo "unsupported trace detail level $level" >&2
+  exit 2
+  ;;
+esac
 
 # The chain is: Test push -> (repository dispatch) -> Test repository_dispatch -> (workflow dispatch) -> Test workflow_dispatch
 #   -> (workflow run) -> Test workflow_run -> (push) -> Test push 2 -> (issue) -> Test issues
-problems="$(jq -r '
+problems="$(jq -r --arg level "$level" '
   # field access that works for flat records ("trace.id") as well as nested ones ({trace: {id}})
   def f($k): .[$k] // (try getpath($k | split(".")) catch null);
   # all ancestors of a span (the span itself included, nearest first), cycle safe
@@ -52,7 +59,11 @@ problems="$(jq -r '
       { from: "Test workflow_run",        to: "Test push 2",              job: "push",                exact: false },
       { from: "Test push 2",              to: "Test issues",              job: "create-issue",        exact: false }
     ] as $edges
-  | ($S | map(select(.type == "workflow" and .name == "Test push")) | .[0].trace) as $trace
+  # the level low does not inject into the steps, so the instrumentation of the commands within the steps does not propagate the context (assumption, so it is not asserted either way): only the propagation of the workflow-level instrumentation is
+  | ($level != "low") as $connected
+  | (if $connected then ($S | map(select(.type == "workflow" and .name == "Test push")) | .[0].trace) else null end) as $trace
+  # spans of commands within steps (as opposed to workflow, job, and step spans)
+  | ($S | map(select(.type == null and ((ancestors($by; .parent) | any(.type == "step")) and (ancestors($by; .parent) | any(.type == "job" and ([.name] | inside($jobnames)))))))) as $commands
   | (
       if ($S | length) == 0 then "no spans found for the repository"
       else empty end,
@@ -85,7 +96,7 @@ problems="$(jq -r '
 
       # all workflow and job spans of the test workflows are in the same trace
       ( ($R | map(.trace) | unique) as $traces
-        | if ($traces | length) != 1 then "expected all spans of the test workflows in exactly 1 trace, found \($traces | length): \($traces | join(", "))" else empty end ),
+        | if $connected and ($traces | length) != 1 then "expected all spans of the test workflows in exactly 1 trace, found \($traces | length): \($traces | join(", "))" else empty end ),
 
       # the trace is one tree rooted at the first workflow, nothing is missing in between
       ( if $trace == null then empty
@@ -97,8 +108,19 @@ problems="$(jq -r '
             (if ($orphans | length) > 0 then "\($orphans | length) spans have a missing parent (e.g. \($orphans | .[0:5] | map("\(.type // "span") \"\(.name)\"") | join(", ")))" else empty end)
         end ),
 
+      # every job has steps
+      ( $R | map(select(.type == "job")) | .[] as $j
+        | if ($S | map(select(.type == "step" and .parent == $j.id)) | length) == 0 then "job span \"\($j.name)\" has no step spans" else empty end ),
+
+      # the trace detail level: low has nothing below the steps, medium has the outgoing client spans, high and max have the internals as well
+      ( if $level == "low" then (if ($commands | length) > 0 then "trace detail level low, but there are \($commands | length) spans below steps (e.g. \($commands | .[0:5] | map("\(.kind) \"\(.name)\"") | join(", ")))" else empty end)
+        else
+          (if any($commands[]; .kind == "client") | not then "trace detail level \($level), but there are no client spans below steps" else empty end),
+          (if ($level == "high" or $level == "max") and (any($commands[]; .kind == "internal") | not) then "trace detail level \($level), but there are no internal spans below steps" else empty end)
+        end ),
+
       # the propagation points
-      ( $edges[] as $e
+      ( $edges[] | select($connected or .exact) as $e
         | ($S | map(select(.type == "workflow" and .name == $e.from))) as $from
         | ($S | map(select(.type == "workflow" and .name == $e.to))) as $to
         | if ($from | length) != 1 or ($to | length) != 1 then empty

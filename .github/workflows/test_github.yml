@@ -1458,11 +1458,19 @@ jobs:
     needs: [job-smoke, workflow-smoke, checksuite-smoke, repository-smoke, deploy-smoke]
     runs-on: ubuntu-26.04
     timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        trace_detail_level: [low, medium, high, max]
+        propagators: ['tracecontext', 'b3', 'tracecontext,b3,baggage']
     permissions:
       contents: read
       actions: read
     env:
       OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
+      # the variables of this matrix cell, they are only ever set dynamically when deploying to the test repository (named OTEL_PROPAGATORS would also configure this job)
+      TEST_TRACE_DETAIL_LEVEL: ${{ matrix.trace_detail_level }}
+      TEST_PROPAGATORS: ${{ matrix.propagators }}
       # the chain of test workflows in the test repository, see tests/github/propagation
       EXPECTED_WORKFLOWS: 'Test push|Test repository_dispatch|Test workflow_dispatch|Test workflow_run|Test push 2|Test issues'
       # workflows with exactly one job run workflow-level instrumentation as part of the job, all others are exported by the OpenTelemetry workflow
@@ -1493,7 +1501,8 @@ jobs:
         run: |
           {
             echo "user=$(curl -fsSL -H "Authorization: Bearer $TEST_GITHUB_TOKEN" "${GITHUB_API_URL:-https://api.github.com}"/user | jq -r .login)"
-            echo "repository=thoth-propagation-test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            # the matrix cells share the test account, so their repositories must differ
+            echo "repository=thoth-propagation-test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$TEST_TRACE_DETAIL_LEVEL-$(printf '%s' "$TEST_PROPAGATORS" | tr ',' '-')"
             # the Dynatrace environment is the one the telemetry is sent to
             echo "dynatrace_environment=$(printf '%s' "$OTLP_ENDPOINT" | sed -E 's~^(https://[^/]+).*~\1~; s~\.live\.dynatrace\.com~.apps.dynatrace.com~; s~\.sprint\.dynatracelabs\.com~.sprint.apps.dynatracelabs.com~')"
           } >> "$GITHUB_OUTPUT"
@@ -1539,6 +1548,8 @@ jobs:
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_ENDPOINT | grep -q secrets.OTEL_EXPORTER_OTLP_ENDPOINT
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_HEADERS | grep -q secrets.OTEL_EXPORTER_OTLP_HEADERS
           yq -i '.jobs.deploy.steps[0].uses = "'"$GITHUB_REPOSITORY"'/actions/instrument/deploy@'"$INPUT_REF"'"' .github/workflows/deploy_otel.yml
+          # the configuration of this matrix cell, once as input and once as environment variable
+          yq -i '.jobs.deploy.steps[0].with.job_level_trace_detail_level = strenv(TEST_TRACE_DETAIL_LEVEL) | .jobs.deploy.steps[0].env.OTEL_PROPAGATORS = strenv(TEST_PROPAGATORS)' .github/workflows/deploy_otel.yml
           git add . && git commit --message "added deploy action" && git push
       - env:
           GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
@@ -1581,8 +1592,8 @@ jobs:
         working-directory: repository
         run: |
           cp "$GITHUB_WORKSPACE"/tests/github/propagation/workflows/*.yml .github/workflows/
-          # the last workflow declares the job-level instrumentation itself to check its cache usage, from the same ref as the deployment
-          sed -i -e "s~REPOSITORY_PLACEHOLDER~$GITHUB_REPOSITORY~" -e "s~REF_PLACEHOLDER~$INPUT_REF~" .github/workflows/test_issues.yml
+          # the last workflow declares the job-level instrumentation itself to check its cache usage, from the same ref as the deployment (and the deployment does not configure steps that exist already)
+          sed -i -e "s~REPOSITORY_PLACEHOLDER~$GITHUB_REPOSITORY~" -e "s~REF_PLACEHOLDER~$INPUT_REF~" -e "s~PROPAGATORS_PLACEHOLDER~$TEST_PROPAGATORS~" .github/workflows/test_issues.yml
           git add . && git commit --message "added test workflows" && git pull --rebase && git push
       - env:
           GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
@@ -1596,9 +1607,12 @@ jobs:
             for file in .github/workflows/test_*.yml; do
               for job in $(cat "$file" | yq '.jobs | keys | .[]'); do
                 cat "$file" | yq ".jobs.$job.steps[].uses" | grep -Fxq "$action_repository/actions/instrument/job@$INPUT_REF" || { echo "$file/$job is not instrumented with the requested ref yet"; return 1; }
+                [ "$(cat "$file" | yq ".jobs.$job.steps[] | select(.uses == \"*/actions/instrument/job@*\") | .with.trace_detail_level")" = "$TEST_TRACE_DETAIL_LEVEL" ] || { echo "$file/$job does not have the trace detail level yet"; return 1; }
               done
             done
-            [ "$(cat .github/workflows/test_workflow_dispatch.yml | yq '.on.workflow_dispatch.inputs.traceparent.type')" = string ] || { echo "dispatch inputs are not deployed yet"; return 1; }
+            # the dispatch input carries the context of the first propagator that is enabled
+            case ",$TEST_PROPAGATORS," in *,tracecontext,*) dispatch_input=traceparent ;; *) dispatch_input=b3 ;; esac
+            [ "$(cat .github/workflows/test_workflow_dispatch.yml | yq ".on.workflow_dispatch.inputs.$dispatch_input.type")" = string ] || { echo "dispatch inputs are not deployed yet"; return 1; }
             while IFS= read -r name; do
               cat .github/workflows/observability_workflow.yml | yq '.on.workflow_run.workflows[]' | grep -qxF "$name" || { echo "$name is not exported by the workflow-level instrumentation yet"; return 1; }
             done < <(echo "$EXPECTED_EXPORTED_WORKFLOWS" | tr '|' '\n')
