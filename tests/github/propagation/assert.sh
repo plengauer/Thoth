@@ -62,9 +62,12 @@ problems="$(jq -r --arg level "$level" '
       { from: "Test workflow_run",        to: "Test push 2",              job: "push",                exact: false },
       { from: "Test push 2",              to: "Test issues",              job: "create-issue",        exact: false }
     ] as $edges
-  # the whole chain must be one trace at every trace detail level, the propagators are tested by this
-  | ($S | map(select(.type == "workflow" and .name == "Test push")) | .[0].trace) as $trace
-  # spans of commands within steps, i.e. the processes started by a step (curl, git, gh, ...), as opposed to workflow, job, and step spans
+  # observed in Dynatrace (not assumed): at the level low, only the workflow run is connected (it needs no injection, the workflow span
+  # parents to the triggering workflow span); every other hop yields a separate trace, because the injection happens within the steps
+  # and low does not instrument those. All other levels must connect the whole chain.
+  | ($level != "low") as $connected
+  | (if $connected then ($S | map(select(.type == "workflow" and .name == "Test push")) | .[0].trace) else null end) as $trace
+  # spans of commands within steps (as opposed to workflow, job, and step spans)
   | ($S | map(select(.type == null and ((ancestors($by; .parent) | any(.type == "step")) and (ancestors($by; .parent) | any(.type == "job" and ([.name] | inside($jobnames)))))))) as $commands
   | (
       if ($S | length) == 0 then "no spans found for the repository"
@@ -98,7 +101,7 @@ problems="$(jq -r --arg level "$level" '
 
       # all workflow and job spans of the test workflows are in the same trace
       ( ($R | map(.trace) | unique) as $traces
-        | if ($traces | length) != 1 then "expected all spans of the test workflows in exactly 1 trace, found \($traces | length): \($traces | join(", "))" else empty end ),
+        | if $connected and ($traces | length) != 1 then "expected all spans of the test workflows in exactly 1 trace, found \($traces | length): \($traces | join(", "))" else empty end ),
 
       # the trace is one tree rooted at the first workflow, nothing is missing in between
       ( if $trace == null then empty
@@ -127,7 +130,7 @@ problems="$(jq -r --arg level "$level" '
           end ),
 
       # the propagation points
-      ( $edges[] as $e
+      ( $edges[] | select($connected or .exact) as $e
         | ($S | map(select(.type == "workflow" and .name == $e.from))) as $from
         | ($S | map(select(.type == "workflow" and .name == $e.to))) as $to
         | if ($from | length) != 1 or ($to | length) != 1 then empty
