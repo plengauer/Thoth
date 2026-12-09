@@ -1459,10 +1459,11 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 150
     strategy:
-      fail-fast: false
       matrix:
         trace_detail_level: [low, medium, high, max]
         propagators: ['tracecontext', 'b3', 'tracecontext,b3,baggage']
+      max-parallel: 1
+      fail-fast: true
     permissions:
       contents: read
       actions: read
