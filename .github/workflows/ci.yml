@@ -5,8 +5,118 @@ on:
       ref:
         type: string
         required: true
+      full:
+        description: Run everything regardless of what changed (see .github/ci_scopes.json)
+        type: boolean
+        default: false
 jobs:
+  changes:
+    runs-on: ubuntu-slim
+    outputs:
+      build: ${{ steps.scope.outputs.build }}
+      shell: ${{ steps.scope.outputs.shell }}
+      github: ${{ steps.scope.outputs.github }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
+    steps:
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+        with:
+          secrets_to_redact: '["${{ github.token }}"]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 2
+      - id: scope # decides what to run from the changed paths and .github/ci_scopes.json, anything unclear runs everything
+        env:
+          FULL: ${{ inputs.full }}
+          KILL_SWITCH: ${{ vars.CI_OPTIMIZATION_KILL_SWITCH }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -o pipefail
+          selected='build shell github'
+          if [ "$FULL" != true ] && [ -z "$KILL_SWITCH" ]; then
+            case "$EVENT" in
+              pull_request) base=HEAD^1 ;; # ref is the merge commit
+              push) base="$BEFORE"; git fetch --quiet --no-tags --depth=1 origin "$BEFORE" || base= ;;
+              *) base= ;;
+            esac
+            if [ -n "$base" ] && files="$(git diff --name-only "$base" HEAD)" && [ -n "$files" ]; then
+              selected="$(printf '%s\n' "$files" | jq -Rr --slurpfile rules .github/ci_scopes.json '
+                . as $file
+                | [ $rules[0][] | select(.path as $p | $file == $p or (($p | endswith("/")) and ($file | startswith($p)))) ]
+                | (max_by(.path | length) // { run: ["build", "shell", "github"] })
+                | .run[]
+              ' | sort -u | tr '\n' ' ')" || selected='build shell github'
+            fi
+          fi
+          for job in build shell github; do
+            case " $selected " in *" $job "*) echo "$job=true" ;; *) echo "$job=false" ;; esac
+          done | tee -a "$GITHUB_OUTPUT"
+  reuse: # tests need packages, if nothing relevant changed take the latest ones built on main instead of building
+    needs: changes
+    if: ${{ needs.changes.outputs.build != 'true' && (needs.changes.outputs.shell == 'true' || needs.changes.outputs.github == 'true') }}
+    runs-on: ubuntu-slim
+    outputs:
+      miss: ${{ steps.find.outputs.miss }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
+    steps:
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+        with:
+          secrets_to_redact: '["${{ github.token }}"]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - id: find # newest successful run on main that still has all packages of exactly this VERSION, otherwise miss (= build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          miss=true
+          for row in $(gh run list --workflow test.yml --branch main --event push --status success --limit 30 --json databaseId,headSha --jq '.[] | "\(.databaseId):\(.headSha)"'); do
+            run_id="${row%%:*}"; sha="${row##*:}"
+            rm -rf packages && mkdir packages
+            gh run download "$run_id" --pattern 'packages.*' --dir packages 2>/dev/null || continue
+            [ -r packages/packages.deb."$sha"/opentelemetry-shell_"$(cat VERSION)"_all.deb ] || continue
+            [ -d packages/packages.rpm."$sha" ] && [ -d packages/packages.apk."$sha" ] || continue
+            miss=false
+            break
+          done
+          echo "miss=$miss" >> "$GITHUB_OUTPUT"
+      - if: ${{ steps.find.outputs.miss == 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages.deb.${{ inputs.ref }}
+          path: packages/packages.deb.*/*
+          if-no-files-found: error
+      - if: ${{ steps.find.outputs.miss == 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages.rpm.${{ inputs.ref }}
+          path: packages/packages.rpm.*/*
+          if-no-files-found: error
+      - if: ${{ steps.find.outputs.miss == 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages.apk.${{ inputs.ref }}
+          path: packages/packages.apk.*/*
+          if-no-files-found: error
   build:
+    needs: [changes, reuse]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && (needs.changes.outputs.build == 'true' || needs.reuse.outputs.miss == 'true') }}
     concurrency:
       group: ci.build
       queue: max
@@ -18,7 +128,8 @@ jobs:
       ref: ${{ inputs.ref }}
     secrets: inherit
   shell:
-    needs: build
+    needs: [changes, reuse, build]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.shell == 'true' }}
     concurrency:
       group: ci.shell
       queue: max
@@ -30,7 +141,8 @@ jobs:
       ref: ${{ inputs.ref }}
     secrets: inherit
   github:
-    needs: build
+    needs: [changes, reuse, build]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.github == 'true' }}
     concurrency:
       group: ci.github
       queue: max
@@ -54,7 +166,8 @@ jobs:
       ref: ${{ inputs.ref }}
     secrets: inherit
   join:
-    needs: [shell, github]
+    needs: [changes, reuse, build, shell, github]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-slim
     outputs:
       success: ${{ steps.tests.outputs.success }}
@@ -71,6 +184,7 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}"]'
       - id: tests
+        if: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }} # skipped is fine, that is what the optimization does
         run: echo "success=true" >> "$GITHUB_OUTPUT"
   all:
     if: ${{ success() || failure() }} # this is because we need this to fail and not skipped to avoid PRs getting merged without this passing

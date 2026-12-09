@@ -62,6 +62,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ matrix.ref }}
+      full: true
 
   publish:
     needs: [setup, ci]
