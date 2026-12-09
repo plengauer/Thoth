@@ -4,6 +4,9 @@
 #
 #   assert.sh <spans.json> [--quiet]
 #
+# The service name (OTEL_SERVICE_NAME) is the same for all test repositories and all runs, it only groups the telemetry in Dynatrace.
+# It must never be used here, spans of different tests would influence each other. Spans of a test are told apart by the repository name only.
+#
 # Exits with 0 if everything holds, with 1 otherwise (and prints every violated assertion unless --quiet).
 set -u
 

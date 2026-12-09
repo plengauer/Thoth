@@ -1558,8 +1558,9 @@ jobs:
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_ENDPOINT | grep -q secrets.OTEL_EXPORTER_OTLP_ENDPOINT
           cat .github/workflows/deploy_otel.yml | yq .jobs.deploy.steps[0].env.OTEL_EXPORTER_OTLP_HEADERS | grep -q secrets.OTEL_EXPORTER_OTLP_HEADERS
           yq -i '.jobs.deploy.steps[0].uses = "'"$GITHUB_REPOSITORY"'/actions/instrument/deploy@'"$INPUT_REF"'"' .github/workflows/deploy_otel.yml
+          # a constant service name for everything the test repositories send, only to group the telemetry of all tests in one service in Dynatrace (instead of a new service per test repository) - it is shared by all tests, so nothing must ever assert on it
           # the configuration of this matrix cell, once as input and once as environment variable (and an id for the job-level instrumentation steps to read the cache usage of the last workflow)
-          yq -i '.jobs.deploy.steps[0].with.job_level_trace_detail_level = strenv(TEST_TRACE_DETAIL_LEVEL) | .jobs.deploy.steps[0].with.job_level_instrumentation_step_id = "instrumentation" | .jobs.deploy.steps[0].env.OTEL_PROPAGATORS = strenv(TEST_PROPAGATORS)' .github/workflows/deploy_otel.yml
+          yq -i '.jobs.deploy.steps[0].with.job_level_trace_detail_level = strenv(TEST_TRACE_DETAIL_LEVEL) | .jobs.deploy.steps[0].with.job_level_instrumentation_step_id = "instrumentation" | .jobs.deploy.steps[0].env.OTEL_PROPAGATORS = strenv(TEST_PROPAGATORS) | .jobs.deploy.steps[0].env.OTEL_SERVICE_NAME = "Thoth Test"' .github/workflows/deploy_otel.yml
           git add . && git commit --message "added deploy action" && git push
       - env:
           GH_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
