@@ -35,17 +35,17 @@ _otel_call_and_record_pipes() {
   local stderr_lines="$(\mktemp -u -p "$_otel_shell_pipe_dir" opentelemetry_shell.$$.stderr.lines.pipe.XXXXXXXXXX)"
   local exit_code=0
   \mkfifo "$stdout" "$stderr" "$stdin_bytes" "$stdin_lines" "$stdout_bytes" "$stdout_lines" "$stderr_bytes" "$stderr_lines"
-  _otel_unlink_and_count -c "$stdin_bytes" "$stdin_bytes_result" &
+  \wc -c <"$stdin_bytes" >"$stdin_bytes_result" &
   local stdin_bytes_pid="$!"
-  _otel_unlink_and_count -l "$stdin_lines" "$stdin_lines_result" &
+  \wc -l <"$stdin_lines" >"$stdin_lines_result" &
   local stdin_lines_pid="$!"
-  _otel_unlink_and_count -c "$stdout_bytes" "$stdout_bytes_result" &
+  \wc -c <"$stdout_bytes" >"$stdout_bytes_result" &
   local stdout_bytes_pid="$!"
-  _otel_unlink_and_count -l "$stdout_lines" "$stdout_lines_result" &
+  \wc -l <"$stdout_lines" >"$stdout_lines_result" &
   local stdout_lines_pid="$!"
-  _otel_unlink_and_count -c "$stderr_bytes" "$stderr_bytes_result" &
+  \wc -c <"$stderr_bytes" >"$stderr_bytes_result" &
   local stderr_bytes_pid="$!"
-  _otel_unlink_and_count -l "$stderr_lines" "$stderr_lines_result" &
+  \wc -l <"$stderr_lines" >"$stderr_lines_result" &
   local stderr_lines_pid="$!"
   \tee /dev/null "$stdout_bytes" "$stdout_lines" <"$stdout" 2>/dev/null &
   local stdout_pid="$!"
@@ -79,19 +79,15 @@ _otel_call_and_record_pipes() {
   if ! _otel_is_stream_open "$stdout_pid" 0; then
     \wait "$stdout_bytes_pid" "$stdout_lines_pid"
     _otel_record_pipes "$span_handle" stdout 1 "$stdout_bytes_result" "$stdout_lines_result"
+    \rm "$stdout_bytes" "$stdout_lines" 2>/dev/null
   fi
   if ! _otel_is_stream_open "$stderr_pid" 0; then
     \wait "$stderr_bytes_pid" "$stderr_lines_pid"
     _otel_record_pipes "$span_handle" stderr 2 "$stderr_bytes_result" "$stderr_lines_result"
+    \rm "$stderr_bytes" "$stderr_lines" 2>/dev/null
   fi
-  \rm "$stdout" "$stderr" "$stdin_bytes_result" "$stdin_lines_result" "$stdout_bytes_result" "$stdout_lines_result" "$stderr_bytes_result" "$stderr_lines_result" 2>/dev/null
+  \rm "$stdout" "$stderr" "$stdin_bytes" "$stdin_lines" "$stdin_bytes_result" "$stdin_lines_result" "$stdout_bytes_result" "$stdout_lines_result" "$stderr_bytes_result" "$stderr_lines_result" 2>/dev/null
   return "$exit_code"
-}
-
-_otel_unlink_and_count() {
-  \exec <"$2"
-  \rm "$2"
-  \wc "$1" >"$3"
 }
 
 if \[ -d /proc ] && \[ -z "${WSL_DISTRO_NAME:-}" ]; then
