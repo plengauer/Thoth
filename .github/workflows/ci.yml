@@ -6,7 +6,7 @@ on:
         type: string
         required: true
 jobs:
-  changes:
+  determine-scope:
     runs-on: ubuntu-slim
     outputs:
       build: ${{ steps.scope.outputs.build }}
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-          fetch-depth: 2
+          fetch-depth: 2 # pull requests only need the merge commit and its base, pushes fetch their base commit below, the diff compares two trees so the number of commits in between does not matter
       - id: scope # decides what to run from the changed paths and .github/ci_scopes.json, anything unclear runs everything
         env:
           KILL_SWITCH: ${{ vars.CI_OPTIMIZATION_KILL_SWITCH }}
@@ -54,9 +54,9 @@ jobs:
           for job in build shell github; do
             case " $selected " in *" $job "*) echo "$job=true" ;; *) echo "$job=false" ;; esac
           done | tee -a "$GITHUB_OUTPUT"
-  reuse: # tests need packages, if nothing relevant changed take the latest ones built on main instead of building
-    needs: changes
-    if: ${{ needs.changes.outputs.build != 'true' && (needs.changes.outputs.shell == 'true' || needs.changes.outputs.github == 'true') }}
+  reuse-main-packages: # tests need packages, if nothing relevant changed take the latest ones built on main instead of building
+    needs: determine-scope
+    if: ${{ needs.determine-scope.outputs.build != 'true' && (needs.determine-scope.outputs.shell == 'true' || needs.determine-scope.outputs.github == 'true') }}
     runs-on: ubuntu-slim
     outputs:
       miss: ${{ steps.find.outputs.miss }}
@@ -110,8 +110,8 @@ jobs:
           path: packages/packages.apk.*/*
           if-no-files-found: error
   build:
-    needs: [changes, reuse]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && (needs.changes.outputs.build == 'true' || needs.reuse.outputs.miss == 'true') }}
+    needs: [determine-scope, reuse-main-packages]
+    if: ${{ !cancelled() && needs.determine-scope.result == 'success' && (needs.determine-scope.outputs.build == 'true' || needs.reuse-main-packages.outputs.miss == 'true') }}
     concurrency:
       group: ci.build
       queue: max
@@ -123,8 +123,8 @@ jobs:
       ref: ${{ inputs.ref }}
     secrets: inherit
   shell:
-    needs: [changes, reuse, build]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.shell == 'true' }}
+    needs: [determine-scope, reuse-main-packages, build]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.determine-scope.outputs.shell == 'true' }}
     concurrency:
       group: ci.shell
       queue: max
@@ -136,8 +136,8 @@ jobs:
       ref: ${{ inputs.ref }}
     secrets: inherit
   github:
-    needs: [changes, reuse, build]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.github == 'true' }}
+    needs: [determine-scope, reuse-main-packages, build]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.determine-scope.outputs.github == 'true' }}
     concurrency:
       group: ci.github
       queue: max
@@ -161,7 +161,7 @@ jobs:
       ref: ${{ inputs.ref }}
     secrets: inherit
   join:
-    needs: [changes, reuse, build, shell, github]
+    needs: [determine-scope, reuse-main-packages, build, shell, github]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-slim
     outputs:
