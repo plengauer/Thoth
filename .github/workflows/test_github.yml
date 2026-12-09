@@ -1510,7 +1510,14 @@ jobs:
           TEST_GITHUB_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
           STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
         run: |
-          curl -fsSL -H "Authorization: Bearer $TEST_GITHUB_TOKEN" "${GITHUB_API_URL:-https://api.github.com}"/user/repos -d "{\"name\":\"$STEPS_CONFIG_OUTPUTS_REPOSITORY\",\"private\":false,\"auto_init\":true}"
+          # all matrix cells create their repository at the same time, which runs into the secondary rate limits of GitHub (403), so retry with backoff
+          for attempt in $(seq 1 10); do
+            status="$(curl -sSL -o "$RUNNER_TEMP/create.json" -w '%{http_code}' -H "Authorization: Bearer $TEST_GITHUB_TOKEN" "${GITHUB_API_URL:-https://api.github.com}"/user/repos -d "{\"name\":\"$STEPS_CONFIG_OUTPUTS_REPOSITORY\",\"private\":false,\"auto_init\":true}")"
+            [ "$status" = 201 ] && exit 0
+            echo "attempt $attempt: HTTP $status: $(cat "$RUNNER_TEMP/create.json")"
+            sleep $((attempt * 20 + RANDOM % 20))
+          done
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] credentials are needed to push to the test repository
         with:
           repository: "${{ steps.config.outputs.user }}/${{ steps.config.outputs.repository }}"
