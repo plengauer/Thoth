@@ -24,8 +24,8 @@ esac
 
 # loadable builtins
 if \[ -n "${BASH_VERSION:-}" ] && \[ "${OTEL_SHELL_CONFIG_LOADABLE_BUILTINS:-TRUE}" = TRUE ]; then
-  \enable -f /usr/lib/bash/rm rm 2>/dev/null || \true
-  \enable -f /usr/lib/bash/mkfifo mkfifo 2>/dev/null || \true
+  \enable -f /usr/lib/bash/rm rm 2> /dev/null || \true
+  \enable -f /usr/lib/bash/mkfifo mkfifo 2> /dev/null || \true
 fi
 
 _otel_propagator_enabled() {
@@ -181,7 +181,7 @@ _otel_package_version() {
 }
 
 _otel_resolve_package_version() {
-  (\dpkg -s "$1" || \rpm -qi "$1" || {
+  ( \dpkg -s "$1" || \rpm -qi "$1" || {
     _apk_package="$1"
     _apk_version="$(\apk info -e -v "$_apk_package" | \head -n 1)" # SKIP_DEPENDENCY_CHECK
     case "$_apk_version" in
@@ -191,7 +191,7 @@ _otel_resolve_package_version() {
       *-r[0-9]*) _apk_version="${_apk_version%-r*}" ;;
     esac
     [ -z "$_apk_version" ] || \echo "Version: $_apk_version"
-  }) 2>/dev/null | \grep Version | \cut -d : -f 2 | \tr -d ' ' || \true
+  } ) 2> /dev/null | \grep Version | \cut -d : -f 2 | \tr -d ' ' || \true
 }
 
 otel_span_current() {

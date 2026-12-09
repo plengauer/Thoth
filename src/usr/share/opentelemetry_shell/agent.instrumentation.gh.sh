@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 
 _otel_gh_workflow_file() {
-  local ref="${3:-$(\gh api repos/"$1" --jq .default_branch 2>/dev/null)}"         # SKIP_DEPENDENCY_CHECK
+  local ref="${3:-$(\gh api repos/"$1" --jq .default_branch 2>/dev/null)}" # SKIP_DEPENDENCY_CHECK
   local path="$(\gh api repos/"$1"/actions/workflows/"$2" --jq .path 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
   \[ -n "$ref" ] && \[ -n "$path" ] || return 1
   \gh api -H 'Accept: application/vnd.github.raw' "repos/$1/contents/$path?ref=$ref" 2>/dev/null # SKIP_DEPENDENCY_CHECK
@@ -235,13 +235,7 @@ _otel_propagate_gh() {
       \jq --argjson add_traceparent "$add_traceparent" --argjson add_b3 "$add_b3" --argjson add_tracestate "$add_tracestate" --argjson add_baggage "$add_baggage" --arg baggage "${BAGGAGE:-}" --arg traceparent "${TRACEPARENT:-}" --arg b3 "${B3:-}" --arg tracestate "${TRACESTATE:-}" "(${inputs_path:-.} // {} | has(\"traceparent\") or has(\"tracestate\")) as \$has_tracecontext | if \$add_traceparent and (\$has_tracecontext | not) then $inputs_path.traceparent = \$traceparent else . end | if \$add_b3 then $inputs_path.b3 //= \$b3 else . end | if \$add_tracestate and (\$has_tracecontext | not) then $inputs_path.tracestate = \$tracestate else . end | if \$add_baggage then $inputs_path.baggage //= \$baggage else . end" "$input_file" >"$input_file".tmp && \mv "$input_file".tmp "$input_file"
       if \[ "$is_json" = 1 ]; then local stdin_file="$input_file"; else \set -- "$@" --input "$input_file"; fi
     else
-      if \[ "$2" = api ]; then
-        local prefix='inputs['
-        local suffix=']'
-      else
-        local prefix=''
-        local suffix=''
-      fi
+      if \[ "$2" = api ]; then local prefix='inputs['; local suffix=']'; else local prefix=''; local suffix=''; fi
       if \[ "$add_traceparent" = true ]; then \set -- "$@" -f "${prefix}traceparent${suffix}=$TRACEPARENT"; fi
       if \[ "$add_b3" = true ]; then \set -- "$@" -f "${prefix}b3${suffix}=$B3"; fi
       if \[ "$add_tracestate" = true ]; then \set -- "$@" -f "${prefix}tracestate${suffix}=${TRACESTATE:-}"; fi
