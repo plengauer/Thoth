@@ -1684,7 +1684,7 @@ jobs:
           # diagnostics (the test repository is deleted afterwards): what did the last workflow of the chain log?
           repository="$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY"
           gh run list --repo "$repository" --workflow test_issues.yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
-            gh run view "$run_id" --repo "$repository" --log 2>&1 | tail -n 150 || true
+            gh run view "$run_id" --repo "$repository" --log 2>&1 | grep -vE 'Z   [A-Za-z_]+: ' | tail -n 200 || true # without the environment dumps
           done
       # the telemetry ends up in Dynatrace, give it time and ask every 5 minutes until everything is there (or we give up)
       - name: Download spans
