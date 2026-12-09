@@ -62,7 +62,9 @@ problems="$(jq -r --arg level "$level" '
       { from: "Test workflow_run",        to: "Test push 2",              job: "push",                exact: false },
       { from: "Test push 2",              to: "Test issues",              job: "create-issue",        exact: false }
     ] as $edges
-  # the level low does not inject into the steps, so the instrumentation of the commands within the steps does not propagate the context (assumption, so it is not asserted either way): only the propagation of the workflow-level instrumentation is
+  # observed in Dynatrace (not assumed): at the level low, only the workflow run is connected (it needs no injection, the workflow span
+  # parents to the triggering workflow span); every other hop yields a separate trace, because the injection happens within the steps
+  # and low does not instrument those. All other levels must connect the whole chain.
   | ($level != "low") as $connected
   | (if $connected then ($S | map(select(.type == "workflow" and .name == "Test push")) | .[0].trace) else null end) as $trace
   # spans of commands within steps (as opposed to workflow, job, and step spans)
@@ -115,12 +117,17 @@ problems="$(jq -r --arg level "$level" '
       ( $R | map(select(.type == "job")) | .[] as $j
         | if ($S | map(select(.type == "step" and .parent == $j.id)) | length) == 0 then "job span \"\($j.name)\" has no step spans" else empty end ),
 
-      # the trace detail level: low has nothing below the steps, medium has the outgoing client spans, high and max have the internals as well
-      ( if $level == "low" then (if ($commands | length) > 0 then "trace detail level low, but there are \($commands | length) spans below steps (e.g. \($commands | .[0:5] | map("\(.kind) \"\(.name)\"") | join(", ")))" else empty end)
-        else
-          (if any($commands[]; .kind == "client") | not then "trace detail level \($level), but there are no client spans below steps" else empty end),
-          (if ($level == "high" or $level == "max") and (any($commands[]; .kind == "internal") | not) then "trace detail level \($level), but there are no internal spans below steps" else empty end)
-        end ),
+      # the trace detail level, thresholds from observed runs (internal spans below the test jobs: medium ~110, high ~3700, max ~9900;
+      # client spans: 78 for medium, high and max; none for low)
+      ( ($commands | map(select(.kind == "client")) | length) as $client
+        | ($commands | map(select(.kind == "internal")) | length) as $internal
+        | if $level == "low" then (if ($commands | length) > 0 then "trace detail level low, but there are \($commands | length) spans below steps (e.g. \($commands | .[0:5] | map("\(.kind) \"\(.name)\"") | join(", ")))" else empty end)
+          else
+            (if $client < 1 then "trace detail level \($level), but there are no client spans below steps" else empty end),
+            (if $level == "medium" and $internal >= 500 then "trace detail level medium, but there are \($internal) internal spans below steps (expected only a few)" else empty end),
+            (if $level == "high" and $internal < 1000 then "trace detail level high, but there are only \($internal) internal spans below steps (expected the full process tree)" else empty end),
+            (if $level == "max" and $internal < 6000 then "trace detail level max, but there are only \($internal) internal spans below steps (expected more than high)" else empty end)
+          end ),
 
       # the propagation points
       ( $edges[] | select($connected or .exact) as $e
