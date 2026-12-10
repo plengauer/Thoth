@@ -37,6 +37,49 @@ github_properties_to_kvps() {
     fi
   done
 }
+resolve_github_action_subpath() {
+  # javascript actions do not get GITHUB_ACTION_PATH, so find the action directory by looking for the manifest that declares the executed script
+  [ "${_OTEL_GITHUB_STEP_ACTION_TYPE##*/}" = javascript ] || return 0
+  [ -n "${GITHUB_ACTION_REPOSITORY:-}" ] && [ -n "${GITHUB_ACTION_REF:-}" ] || return 0
+  action_marker="/_actions/$GITHUB_ACTION_REPOSITORY/$GITHUB_ACTION_REF/"
+  for action_arg in "$@"; do
+    case "$action_arg" in
+      /*"$action_marker"*)
+        action_root="${action_arg%%"$action_marker"*}${action_marker%/}"
+        action_script="$(realpath -m "$action_arg")"
+        find "$action_root" -maxdepth 4 \( -name node_modules -o -name .git \) -prune -o -type f \( -name action.yml -o -name action.yaml \) -print 2>/dev/null | while IFS= read -r action_manifest; do
+          action_manifest_dir="${action_manifest%/*}"
+          sed -n 's/^[[:space:]]*\(main\|pre\|post\):[[:space:]]*//p' "$action_manifest" | sed "s/[[:space:]]*#.*//; s/^['\"]//; s/['\"][[:space:]]*\$//" | while IFS= read -r action_entry; do
+            if [ "$(realpath -m "$action_manifest_dir/$action_entry")" = "$action_script" ]; then
+              action_subpath="${action_manifest_dir#"$action_root"}"
+              printf '%s\n' "${action_subpath#/}"
+            fi
+          done
+        done | head -n 1
+        return 0
+        ;;
+    esac
+  done
+}
+resolve_github_composite_name() {
+  # steps inside composite actions have the composite's directory as GITHUB_ACTION_PATH
+  [ -n "${GITHUB_ACTION_PATH:-}" ] && [ -d "$GITHUB_ACTION_PATH" ] || return 0
+  composite_dir="${GITHUB_ACTION_PATH%/}"
+  case "$composite_dir" in
+    "${GITHUB_WORKSPACE:-/nonexistent}") printf './' ;;
+    "${GITHUB_WORKSPACE:-/nonexistent}"/*) printf './%s' "${composite_dir#"$GITHUB_WORKSPACE"/}" ;;
+    */_actions/*/*/*)
+      composite_path="${composite_dir#*/_actions/}"
+      composite_name="${composite_path%%/*}"
+      composite_path="${composite_path#*/}"
+      composite_name="$composite_name/${composite_path%%/*}"
+      composite_path="${composite_path#*/}"
+      case "$composite_path" in */*) composite_name="$composite_name/${composite_path#*/}" ;; *) ;; esac
+      printf '%s' "$composite_name"
+      ;;
+    *) ;;
+  esac
+}
 resolve_github_action_name() {
   action_name="$GITHUB_ACTION_REPOSITORY"
   if [ -n "${GITHUB_ACTION_PATH:-}" ] && [ -n "${GITHUB_ACTION_REPOSITORY:-}" ] && [ -n "${GITHUB_ACTION_REF:-}" ]; then
@@ -48,6 +91,8 @@ resolve_github_action_name() {
         ;;
     esac
   fi
+  action_subpath="$(resolve_github_action_subpath "$@")"
+  [ -z "$action_subpath" ] || action_name="$GITHUB_ACTION_REPOSITORY/$action_subpath"
   printf '%s' "$action_name"
 }
 record_github_logs() {
@@ -131,13 +176,19 @@ printenv -0 | tr '\n' ' ' | tr '\0' '\n' | cut -d '=' -f 1 | grep '^INPUT_' | wh
 printenv -0 | tr '\n' ' ' | tr '\0' '\n' | cut -d '=' -f 1 | grep '^STATE_' | while read -r key; do otel_span_attribute_typed "$span_handle" string github.actions.step.state.before."$(variable_name_2_attribute_key "${key#STATE_}")"="$(variable_name_2_attribute_value "$key")"; done
 printenv -0 | tr '\n' ' ' | tr '\0' '\n' | cut -d '=' -f 1 | grep '^STATE_' | while read -r key; do otel_span_attribute_typed "$span_handle" string github.actions.step.state.after."$(variable_name_2_attribute_key "${key#STATE_}")"="$(variable_name_2_attribute_value "$key")"; done
 [ -z "${GITHUB_ACTION_PATH:-}" ] || ! [ -d "$GITHUB_ACTION_PATH" ] || _OTEL_GITHUB_STEP_ACTION_TYPE=composite/"$_OTEL_GITHUB_STEP_ACTION_TYPE"
-github_action_name="$(resolve_github_action_name)"
+github_action_name="$(resolve_github_action_name "$@")"
+github_composite_name="$(resolve_github_composite_name)"
 otel_span_attribute_typed "$span_handle" string github.actions.action.type="$_OTEL_GITHUB_STEP_ACTION_TYPE"
 otel_span_attribute_typed "$span_handle" string github.actions.action.name="$github_action_name"
 otel_span_attribute_typed "$span_handle" string github.actions.action.ref="$GITHUB_ACTION_REF"
+[ -z "$github_composite_name" ] || otel_span_attribute_typed "$span_handle" string github.actions.action.parent.name="$github_composite_name"
 [ -z "${_OTEL_GITHUB_STEP_ACTION_PHASE:-}" ] || otel_span_attribute_typed "$span_handle" string github.actions.action.phase="$_OTEL_GITHUB_STEP_ACTION_PHASE"
 case "${_OTEL_GITHUB_STEP_ACTION_TYPE##*/}" in
-  javascript | docker) [ -z "$github_action_name" ] || otel_span_name "$span_handle" "$github_action_name";;
+  javascript | docker)
+    if [ -n "$github_action_name" ]; then otel_span_name "$span_handle" "$github_action_name"
+    else case "${GITHUB_STEP:-$GITHUB_ACTION}" in __self | __self_[0-9]*) otel_span_name "$span_handle" self ;; *) ;; esac
+    fi
+    ;;
   shell) otel_span_name "$span_handle" run;;
   *) ;;
 esac
