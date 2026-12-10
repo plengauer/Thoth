@@ -164,11 +164,13 @@ otel_span_attribute_typed "$span_handle" string github.actions.action.ref="$GITH
 [ -z "${_OTEL_GITHUB_STEP_ACTION_PHASE:-}" ] || otel_span_attribute_typed "$span_handle" string github.actions.action.phase="$_OTEL_GITHUB_STEP_ACTION_PHASE"
 case "${_OTEL_GITHUB_STEP_ACTION_TYPE##*/}" in
   javascript | docker)
-    if [ -n "$github_action_name" ]; then otel_span_name "$span_handle" "$github_action_name"
-    else case "${GITHUB_STEP:-$GITHUB_ACTION}" in __self | __self_[0-9]*) otel_span_name "$span_handle" self ;; *) ;; esac
+    if [ -n "$github_action_name" ]; then
+      otel_span_name "$span_handle" "$github_action_name"
+    else
+      case "${GITHUB_STEP:-$GITHUB_ACTION}" in __self | __self_[0-9]*) otel_span_name "$span_handle" self ;; *) ;; esac
     fi
     ;;
-  shell) otel_span_name "$span_handle" run;;
+  shell) otel_span_name "$span_handle" run ;;
   *) ;;
 esac
 otel_span_activate "$span_handle"
