@@ -38,11 +38,3 @@ paths:
     # bundled in MegaLinter knows the key.
     ignore:
       - 'unexpected key "cache-mode" for "job" section'
-  .github/workflows/test.yml:
-    # Why: the `ci` job calls the reusable workflow as `uses: $/.github/workflows/ci.yml`,
-    # a form that is on main unchanged and that actionlint 1.7.12 rejects with
-    # "is not following the format owner/repo/path/to/workflow.yml@ref". It is
-    # only reported now because a pull request touching test.yml makes MegaLinter
-    # lint this file. Scoped to this one file.
-    ignore:
-      - 'reusable workflow call .* is not following the format'
