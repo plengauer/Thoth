@@ -137,7 +137,7 @@ otel_span_attribute_typed "$span_handle" string github.actions.action.name="$git
 otel_span_attribute_typed "$span_handle" string github.actions.action.ref="$GITHUB_ACTION_REF"
 [ -z "${_OTEL_GITHUB_STEP_ACTION_PHASE:-}" ] || otel_span_attribute_typed "$span_handle" string github.actions.action.phase="$_OTEL_GITHUB_STEP_ACTION_PHASE"
 case "${_OTEL_GITHUB_STEP_ACTION_TYPE##*/}" in
-  javascript | docker) otel_span_name "$span_handle" "$github_action_name";;
+  javascript | docker) [ -z "$github_action_name" ] || otel_span_name "$span_handle" "$github_action_name";;
   shell) otel_span_name "$span_handle" run;;
   *) ;;
 esac
