@@ -118,16 +118,16 @@ problems="$(jq -r --arg level "$level" '
       ( $R | map(select(.type == "job")) | .[] as $j
         | if ($S | map(select(.type == "step" and .parent == $j.id)) | length) == 0 then "job span \"\($j.name)\" has no step spans" else empty end ),
 
-      # the trace detail level, thresholds from observed runs (internal spans below the test jobs: medium ~110, high ~3700, max ~9900;
-      # client spans: 78 for medium, high and max; none for low)
+      # the trace detail level, thresholds from observed runs within the trace of the test chain (client spans below steps: 14 for medium,
+      # high and max, none for low; internal spans below steps: 12 for medium, 60-62 for high and max, so max is not distinguishable from high here)
       ( ($commands | map(select(.kind == "client")) | length) as $client
         | ($commands | map(select(.kind == "internal")) | length) as $internal
         | if $level == "low" then (if ($commands | length) > 0 then "trace detail level low, but there are \($commands | length) spans below steps (e.g. \($commands | .[0:5] | map("\(.kind) \"\(.name)\"") | join(", ")))" else empty end)
           else
-            (if $client < 1 then "trace detail level \($level), but there are no client spans below steps" else empty end),
-            (if $level == "medium" and $internal >= 500 then "trace detail level medium, but there are \($internal) internal spans below steps (expected only a few)" else empty end),
-            (if $level == "high" and $internal < 1000 then "trace detail level high, but there are only \($internal) internal spans below steps (expected the full process tree)" else empty end),
-            (if $level == "max" and $internal < 6000 then "trace detail level max, but there are only \($internal) internal spans below steps (expected more than high)" else empty end)
+            (if $client < 10 then "trace detail level \($level), but there are only \($client) client spans below steps (expected at least 10)" else empty end),
+            (if $level == "medium" and $internal >= 30 then "trace detail level medium, but there are \($internal) internal spans below steps (expected only a few)" else empty end),
+            (if $level == "high" and $internal < 30 then "trace detail level high, but there are only \($internal) internal spans below steps (expected the full process tree)" else empty end),
+            (if $level == "max" and $internal < 30 then "trace detail level max, but there are only \($internal) internal spans below steps (expected the full process tree)" else empty end)
           end ),
 
       # the propagation points
