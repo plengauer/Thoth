@@ -223,7 +223,7 @@ jobs:
           }
           summary="build $RESULT_BUILD, shell $RESULT_SHELL, github $RESULT_GITHUB"
           report ci "$(combine "$RESULT_DETERMINE_SCOPE" "$RESULT_REUSE" "$RESULT_BUILD" "$RESULT_SHELL" "$RESULT_GITHUB")" "$summary"
-          report ci-build "$(combine "$RESULT_BUILD")" "build $RESULT_BUILD (skipped means nothing it depends on changed)"
-          report ci-shell "$(combine "$RESULT_SHELL")" "shell tests $RESULT_SHELL (skipped means nothing they depend on changed)"
-          report ci-github "$(combine "$RESULT_GITHUB")" "github tests $RESULT_GITHUB (skipped means nothing they depend on changed)"
-          report ci-test "$(combine "$RESULT_SHELL" "$RESULT_GITHUB")" "shell tests $RESULT_SHELL, github tests $RESULT_GITHUB"
+          report "ci / build" "$(combine "$RESULT_BUILD")" "build $RESULT_BUILD (skipped means nothing it depends on changed)"
+          report "ci / test / shell" "$(combine "$RESULT_SHELL")" "shell tests $RESULT_SHELL (skipped means nothing they depend on changed)"
+          report "ci / test / github" "$(combine "$RESULT_GITHUB")" "github tests $RESULT_GITHUB (skipped means nothing they depend on changed)"
+          report "ci / test" "$(combine "$RESULT_SHELL" "$RESULT_GITHUB")" "shell tests $RESULT_SHELL, github tests $RESULT_GITHUB"
