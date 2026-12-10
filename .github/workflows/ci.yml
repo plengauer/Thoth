@@ -198,6 +198,8 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}"]'
       - env:
+          RESULT_DETERMINE_SCOPE: ${{ needs.determine-scope.result }}
+          RESULT_REUSE: ${{ needs.reuse-main-packages.result }}
           RESULT_BUILD: ${{ needs.build.result }}
           RESULT_SHELL: ${{ needs.shell.result }}
           RESULT_GITHUB: ${{ needs.github.result }}
@@ -218,7 +220,7 @@ jobs:
               || echo "::warning::Could not report the check $1"
           }
           summary="build $RESULT_BUILD, shell $RESULT_SHELL, github $RESULT_GITHUB"
-          report ci "$(combine "$RESULT_BUILD" "$RESULT_SHELL" "$RESULT_GITHUB")" "$summary"
+          report ci "$(combine "$RESULT_DETERMINE_SCOPE" "$RESULT_REUSE" "$RESULT_BUILD" "$RESULT_SHELL" "$RESULT_GITHUB")" "$summary"
           report build "$(combine "$RESULT_BUILD")" "build $RESULT_BUILD"
           report "test / shell" "$(combine "$RESULT_SHELL")" "shell tests $RESULT_SHELL"
           report "test / github" "$(combine "$RESULT_GITHUB")" "github tests $RESULT_GITHUB"
