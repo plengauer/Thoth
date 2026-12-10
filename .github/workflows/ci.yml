@@ -219,7 +219,7 @@ jobs:
           }
           summary="build $RESULT_BUILD, shell $RESULT_SHELL, github $RESULT_GITHUB"
           report ci "$(combine "$RESULT_BUILD" "$RESULT_SHELL" "$RESULT_GITHUB")" "$summary"
-          report "ci / build" "$(combine "$RESULT_BUILD")" "build $RESULT_BUILD"
-          report "ci / test / shell" "$(combine "$RESULT_SHELL")" "shell tests $RESULT_SHELL"
-          report "ci / test / github" "$(combine "$RESULT_GITHUB")" "github tests $RESULT_GITHUB"
-          report "ci / test" "$(combine "$RESULT_SHELL" "$RESULT_GITHUB")" "shell tests $RESULT_SHELL, github tests $RESULT_GITHUB"
+          report build "$(combine "$RESULT_BUILD")" "build $RESULT_BUILD"
+          report "test / shell" "$(combine "$RESULT_SHELL")" "shell tests $RESULT_SHELL"
+          report "test / github" "$(combine "$RESULT_GITHUB")" "github tests $RESULT_GITHUB"
+          report test "$(combine "$RESULT_SHELL" "$RESULT_GITHUB")" "shell tests $RESULT_SHELL, github tests $RESULT_GITHUB"
