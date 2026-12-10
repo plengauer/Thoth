@@ -160,34 +160,14 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
     secrets: inherit
-  join:
-    needs: [determine-scope, reuse-main-packages, build, shell, github]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-slim
-    outputs:
-      success: ${{ steps.tests.outputs.success }}
-    permissions:
-      contents: none
-      actions: read
-    env:
-      OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
-    steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
-        env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
-          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
-        with:
-          secrets_to_redact: '["${{ github.token }}"]'
-      - id: tests
-        if: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }} # skipped is fine, that is what the optimization does
-        run: echo "success=true" >> "$GITHUB_OUTPUT"
-  all:
+  all: # the single result of the whole pipeline, also registered as the commit status "ci"
     if: ${{ always() }} # this is because we need this to fail and not skipped to avoid PRs getting merged without this passing, success() would skip it as soon as any job upstream is skipped, which is normal now
-    needs: join
+    needs: [determine-scope, reuse-main-packages, build, shell, github]
     runs-on: ubuntu-slim
     permissions:
       contents: none
       actions: read
+      statuses: write
     env:
       OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
     steps:
@@ -197,7 +177,18 @@ jobs:
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
         with:
           secrets_to_redact: '["${{ github.token }}"]'
-      - env:
-          SUCCESS: ${{ needs.join.outputs.success }}
+      - env: # skipped is fine, that is what the optimization does
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
+          RESULT_BUILD: ${{ needs.build.result }}
+          RESULT_SHELL: ${{ needs.shell.result }}
+          RESULT_GITHUB: ${{ needs.github.result }}
+          SHA: ${{ github.event.pull_request.head.sha || inputs.ref }} # checks of a PR belong to its head, not to the merge commit
+          GH_TOKEN: ${{ github.token }}
         run: |
-          [ "$SUCCESS" = 'true' ]
+          if [ "$FAILED" = true ]; then state=failure; elif [ "$CANCELLED" = true ]; then state=error; else state=success; fi
+          # best effort, the token is read-only for forks and bots, the verdict below does not depend on it
+          curl -sS --fail -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "${GITHUB_API_URL:-https://api.github.com}/repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -d "$(jq -n --arg state "$state" --arg description "build $RESULT_BUILD, shell $RESULT_SHELL, github $RESULT_GITHUB" --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" '{state: $state, context: "ci", description: $description, target_url: $url}')" \
+            > /dev/null || echo '::warning::Could not register the ci status'
+          [ "$state" = success ]
