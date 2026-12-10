@@ -160,8 +160,8 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
     secrets: inherit
-  all: # the single result of the whole pipeline, this is what the branch protection requires for now
-    if: ${{ always() }} # this is because we need this to fail and not skipped to avoid PRs getting merged without this passing, success() would skip it as soon as any job upstream is skipped, which is normal now
+  all: # DELETE ME ONCE THE RULESETS ARE CHANGED TO THE NEW CHECKS BELOW
+    if: ${{ always() }}
     needs: [determine-scope, reuse-main-packages, build, shell, github]
     runs-on: ubuntu-slim
     permissions:
@@ -180,7 +180,7 @@ jobs:
           FAILED: ${{ contains(needs.*.result, 'failure') }}
           CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
         run: '[ "$FAILED" = false ] && [ "$CANCELLED" = false ]'
-  report-results: # reports the results as checks, so that the branch protection can require them instead of "all" (then "all" can be deleted)
+  report-results:
     if: ${{ always() }}
     needs: [determine-scope, reuse-main-packages, build, shell, github]
     runs-on: ubuntu-slim
@@ -198,22 +198,18 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}"]'
       - env:
-          RESULT_DETERMINE_SCOPE: ${{ needs.determine-scope.result }}
-          RESULT_REUSE: ${{ needs.reuse-main-packages.result }}
           RESULT_BUILD: ${{ needs.build.result }}
           RESULT_SHELL: ${{ needs.shell.result }}
           RESULT_GITHUB: ${{ needs.github.result }}
-          CHECK_SHA: ${{ github.event.pull_request.head.sha || inputs.ref }} # checks of a PR belong to its head, not to the merge commit
+          CHECK_SHA: ${{ github.event.pull_request.head.sha || inputs.ref }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          # the result of several jobs: failure beats cancelled beats success beats skipped
           combine() {
             for result in failure cancelled success; do
               for r in "$@"; do [ "$r" = "$result" ] && { echo "$result"; return; }; done
             done
             echo skipped
           }
-          # best effort, the token is read-only for forks and bots, the verdict of "all" does not depend on it
           report() {
             gh api "repos/$GITHUB_REPOSITORY/check-runs" \
               -f name="$1" -f head_sha="$CHECK_SHA" -f status=completed -f conclusion="$2" \
@@ -222,8 +218,8 @@ jobs:
               || echo "::warning::Could not report the check $1"
           }
           summary="build $RESULT_BUILD, shell $RESULT_SHELL, github $RESULT_GITHUB"
-          report ci "$(combine "$RESULT_DETERMINE_SCOPE" "$RESULT_REUSE" "$RESULT_BUILD" "$RESULT_SHELL" "$RESULT_GITHUB")" "$summary"
-          report "ci / build" "$(combine "$RESULT_BUILD")" "build $RESULT_BUILD (skipped means nothing it depends on changed)"
-          report "ci / test / shell" "$(combine "$RESULT_SHELL")" "shell tests $RESULT_SHELL (skipped means nothing they depend on changed)"
-          report "ci / test / github" "$(combine "$RESULT_GITHUB")" "github tests $RESULT_GITHUB (skipped means nothing they depend on changed)"
+          report ci "$(combine "$RESULT_BUILD" "$RESULT_SHELL" "$RESULT_GITHUB")" "$summary"
+          report "ci / build" "$(combine "$RESULT_BUILD")" "build $RESULT_BUILD"
+          report "ci / test / shell" "$(combine "$RESULT_SHELL")" "shell tests $RESULT_SHELL"
+          report "ci / test / github" "$(combine "$RESULT_GITHUB")" "github tests $RESULT_GITHUB"
           report "ci / test" "$(combine "$RESULT_SHELL" "$RESULT_GITHUB")" "shell tests $RESULT_SHELL, github tests $RESULT_GITHUB"
