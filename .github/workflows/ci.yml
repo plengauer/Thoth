@@ -182,7 +182,7 @@ jobs:
         if: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }} # skipped is fine, that is what the optimization does
         run: echo "success=true" >> "$GITHUB_OUTPUT"
   all:
-    if: ${{ success() || failure() }} # this is because we need this to fail and not skipped to avoid PRs getting merged without this passing
+    if: ${{ always() }} # this is because we need this to fail and not skipped to avoid PRs getting merged without this passing, success() would skip it as soon as any job upstream is skipped, which is normal now
     needs: join
     runs-on: ubuntu-slim
     permissions:
