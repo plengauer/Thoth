@@ -55,6 +55,8 @@ jobs:
             ${{ github.token }}
             ${{ secrets.ACTIONS_GITHUB_TOKEN }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
           cd src/usr/share/opentelemetry_shell/agent.instrumentation.python
           (
@@ -90,9 +92,10 @@ jobs:
         if: steps.open-pr.outputs.pull-request-number != null
       - if: steps.open-pr.outputs.pull-request-number != null
         shell: bash
-        run: gh pr merge --squash --auto ${{ steps.open-pr.outputs.pull-request-number }}
+        run: gh pr merge --squash --auto "$PULL_REQUEST_NUMBER"
         env:
           GH_TOKEN: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
+          PULL_REQUEST_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
         continue-on-error: true
 
   renovate-list-instrumentations-node:
@@ -116,6 +119,8 @@ jobs:
             ${{ github.token }}
             ${{ secrets.ACTIONS_GITHUB_TOKEN }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
           cd src/usr/share/opentelemetry_shell/agent.instrumentation.node
           (npm view @opentelemetry/auto-instrumentations-node dependencies --json; npm view @traceloop/node-server-sdk dependencies --json) | jq -r 'keys[]' | grep -E '^@(opentelemetry|traceloop)/instrumentation-' | while read -r instrumentation; do
@@ -138,9 +143,10 @@ jobs:
         if: steps.open-pr.outputs.pull-request-number != null
       - if: steps.open-pr.outputs.pull-request-number != null
         shell: bash
-        run: gh pr merge --squash --auto ${{ steps.open-pr.outputs.pull-request-number }}
+        run: gh pr merge --squash --auto "$PULL_REQUEST_NUMBER"
         env:
           GH_TOKEN: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
+          PULL_REQUEST_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
         continue-on-error: true
 
   renovate-package-dependency-python:
@@ -157,6 +163,8 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}","${{ secrets.ACTIONS_GITHUB_TOKEN }}"]'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
           python3 -m venv venv
           . venv/bin/activate
@@ -183,9 +191,10 @@ jobs:
         if: steps.open-pr.outputs.pull-request-number != null
       - if: steps.open-pr.outputs.pull-request-number != null
         shell: bash
-        run: gh pr merge --squash --auto ${{ steps.open-pr.outputs.pull-request-number }}
+        run: gh pr merge --squash --auto "$PULL_REQUEST_NUMBER"
         env:
           GH_TOKEN: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
+          PULL_REQUEST_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
         continue-on-error: true
 
   renovate-test-images:
@@ -202,6 +211,8 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}","${{ secrets.ACTIONS_GITHUB_TOKEN }}"]'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
           curl -s --fail https://api.launchpad.net/devel/debian/series > /tmp/launchpad.debian.json
           oldest="debian:$(jq < /tmp/launchpad.debian.json '.entries[] | select(.active == true) | select(.status == "Supported") | .name' -r | head -n 2 | tail -n 1)"
@@ -261,9 +272,10 @@ jobs:
         if: steps.open-pr.outputs.pull-request-number != null
       - if: steps.open-pr.outputs.pull-request-number != null
         shell: bash
-        run: gh pr merge --squash --auto ${{ steps.open-pr.outputs.pull-request-number }}
+        run: gh pr merge --squash --auto "$PULL_REQUEST_NUMBER"
         env:
           GH_TOKEN: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
+          PULL_REQUEST_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
         continue-on-error: true
 
   renovate-license:
@@ -280,6 +292,8 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}","${{ secrets.ACTIONS_GITHUB_TOKEN }}"]'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
           sed -i "s/$(($(date +%Y) - 1))/$(date +%Y)/g" LICENSE
       - id: open-pr
@@ -297,9 +311,10 @@ jobs:
         if: steps.open-pr.outputs.pull-request-number != null
       - if: steps.open-pr.outputs.pull-request-number != null
         shell: bash
-        run: gh pr merge --squash --auto ${{ steps.open-pr.outputs.pull-request-number }}
+        run: gh pr merge --squash --auto "$PULL_REQUEST_NUMBER"
         env:
           GH_TOKEN: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
+          PULL_REQUEST_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
         continue-on-error: true
 
   renovate-job-level-instrumentation:
@@ -361,6 +376,8 @@ jobs:
             ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
             ${{ secrets.DYNATRACE_MCP_TOKEN }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
