@@ -250,7 +250,7 @@ jobs:
           DEPENDENCY: ${{ matrix.dependency }}
           IMAGE: ${{ matrix.image }}
         run: |
-          sudo -E docker run --mount "type=bind,src=$(pwd)/opentelemetry-shell_$(cat VERSION)_all.deb,dst=/root/package.deb" --mount "type=bind,src=$(pwd)/opentelemetry-shell-$(cat VERSION)-1.noarch.rpm,dst=/root/package.rpm" --mount "type=bind,src=$(pwd)/opentelemetry-shell-$(cat VERSION)-r0.apk,dst=/root/package.apk" --rm --network=host -e DEPENDENCY -i --entrypoint=/bin/sh $IMAGE -e <<EOF
+          sudo -E docker run --mount "type=bind,src=$(pwd)/opentelemetry-shell_$(cat VERSION)_all.deb,dst=/root/package.deb" --mount "type=bind,src=$(pwd)/opentelemetry-shell-$(cat VERSION)-1.noarch.rpm,dst=/root/package.rpm" --mount "type=bind,src=$(pwd)/opentelemetry-shell-$(cat VERSION)-r0.apk,dst=/root/package.apk" --rm --network=host -e DEPENDENCY -i --entrypoint=/bin/sh "$IMAGE" -e <<EOF
           if type apt-get; then
             apt-get update
             apt-get -y remove $DEPENDENCY
