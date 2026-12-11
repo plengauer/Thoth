@@ -42,10 +42,14 @@ jobs:
             | tr '[:upper:]' '[:lower:]' | grep '^link: ' | cut -d ' '  -f 2- | tr -d ' <>' | tr ',' '\n' | grep 'rel="last"' | cut -d ';' -f 1 | cut -d '?' -f 2- | tr '&' '\n' | grep '^page=' | cut -d = -f 2 \
             | xargs seq 1 | xargs -I '{}' curl --no-progress-meter --fail --header "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/repos/"$GITHUB_REPOSITORY"/releases?per_page=100\&page={} | jq -r '.[].tag_name' \
             | grep -v - | grep -v '^v1.0.0$' | grep -v '^v1.1.0$' | grep -v '^v1.12.6$' \
+            | while read -r version; do if [ "$(printf '%s\n%s\n' "$OLDEST_UPGRADEABLE_VERSION" "$version" | sort -V | head -n 1)" = "$OLDEST_UPGRADEABLE_VERSION" ]; then echo "$version"; fi; done \
             | head -n 256 | while read -r version; do echo \""$version"\"; done | jq -s | tr -d '\n' | tr -d ' ' | xargs -0 -I {} echo 'versions={}' >> "$GITHUB_OUTPUT"
         id: dynamic
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Versions up to v5.20.0 download the java agent from Maven Central in postinst, which regularly hits Maven rate limits.
+          # Starting with v5.21.0 the jar is built once and packaged, so v5.20.0 is the oldest version to upgrade from.
+          OLDEST_UPGRADEABLE_VERSION: v5.20.0
   upgrade:
     needs: [list-released-versions, smoke]
     runs-on: ubuntu-latest
