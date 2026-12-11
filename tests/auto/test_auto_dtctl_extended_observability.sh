@@ -14,7 +14,7 @@ export PATH="$dir:$PATH"
 
 # set for the invocation, but not leaked into the calling shell
 assert_equals "extended=1 args=get workflows
-after=unset" "$(env -u DTCTL_EXTENDED_OBSERVABILITY $TEST_SHELL auto/dtctl.sh get workflows)"
+after=unset" "$(DTCTL_EXTENDED_OBSERVABILITY= $TEST_SHELL auto/dtctl.sh get workflows)"
 # always forced to 1
 assert_equals "extended=1 args=get workflows
 after=0" "$(DTCTL_EXTENDED_OBSERVABILITY=0 $TEST_SHELL auto/dtctl.sh get workflows)"
