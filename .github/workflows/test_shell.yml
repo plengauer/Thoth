@@ -395,6 +395,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SHELL_UNDER_TEST: ${{ matrix.shell }}
+          WSLENV: SHELL_UNDER_TEST # the wsl-bash wrapper does not forward environment variables into WSL on its own
   prepare-performance:
     needs: smoke
     runs-on: ubuntu-slim
