@@ -1,0 +1,13 @@
+name: Test repository_dispatch
+on:
+  repository_dispatch:
+    types:
+      - test
+jobs:
+  dispatch-workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run test_workflow_dispatch.yml

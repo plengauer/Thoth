@@ -18,7 +18,7 @@ if [ "${INPUT_ONLY_JOB:-false}" = true ]; then # the workflow-level instrumentat
   }
   export -f only_job_run
   # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
-  ( nohup setsid bash -c 'echo "only_job_pid=$$" >>"$GITHUB_STATE"; trap "only_job_run &>/tmp/opentelemetry_shell.github.only_job.log; echo \$? >/tmp/opentelemetry_shell.github.only_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null & )
+  (nohup setsid bash -c 'echo "only_job_pid=$$" >>"$GITHUB_STATE"; trap "only_job_run &>/tmp/opentelemetry_shell.github.only_job.log; echo \$? >/tmp/opentelemetry_shell.github.only_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null &)
 fi
 
 if [ "${ASYNC_INIT:-FALSE}" = TRUE ]; then
@@ -193,8 +193,10 @@ if [ "$INPUT_CACHE" = "true" ]; then
   if [ "$GITHUB_ACTION_REPOSITORY" = "$GITHUB_REPOSITORY" ] && [ -f "$GITHUB_WORKSPACE"/package.deb ]; then cache_key="$cache_key local"; fi
   if cache_restore "$cache_key"; then
     echo "cache_restored=true" >>"$GITHUB_OUTPUT"
+    echo "cache_restored=true" >>"$GITHUB_STATE" # outputs of the pre step are not readable by later steps, nop.js emits the state again from the main step
   else
     echo "cache_restored=false" >>"$GITHUB_OUTPUT"
+    echo "cache_restored=false" >>"$GITHUB_STATE"
   fi
   [ "$(find /var/cache/apt/archives/ -name '*.deb' | wc -l)" -gt 0 ] || write_back_cache=TRUE
   # hand the restored wheelhouse to the debian postinst so its pip installs can resolve fully offline (it falls back to the network on its own if the wheelhouse is incomplete)

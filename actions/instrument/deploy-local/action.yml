@@ -56,6 +56,9 @@ inputs:
   job_level_instrumentation_copilot:
     description: 'Instrument Copilot'
     default: 'true'
+  job_level_instrumentation_step_id:
+    description: 'ID to give the job-level instrumentation step of every job that does not have one yet, to be able to reference its outputs from other steps of the same job (e.g. steps.<id>.outputs.cache_restored).'
+    default: ''
   job_level_trace_detail_level:
     description: 'Level of detail of the recorded traces, one of "low" (only job and step spans, no injection into steps), "medium" (additionally commands within steps, but no internals), "high" (additionally internals), or "max" (additionally all subprocesses). Deployed to all job-level instrumentations, including already existing ones.'
   action_repository:
@@ -125,6 +128,14 @@ runs:
           echo "::notice::On private GitHub servers, action runners are not following redirects." >&2
           echo plengauer/Thoth
         fi | xargs -I '{}' echo repository='{}' >> "$GITHUB_OUTPUT"
+    - name: Canonicalize
+      shell: bash
+      run: |
+        (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
+          for repository in plengauer/opentelemetry-github plengauer/opentelemetry-bash plengauer/opentelemetry-shell plengauer/opentelemetry-thoth plengauer/thoth plengauer/Thoth; do
+            sed -i 's~'"$repository"'~${{ steps.determine-repository.outputs.repository }}~g' "$workflow_file"
+          done
+        done
     - name: "Determine version"
       id: determine-instrumentation-version
       shell: bash
@@ -145,14 +156,6 @@ runs:
           comment='${{ inputs.action_version }}'
         fi
         [ -z "$comment" ] || echo "comment=# $comment" >> "$GITHUB_OUTPUT"
-    - name: Canonicalize
-      shell: bash
-      run: |
-        (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
-          for repository in plengauer/opentelemetry-github plengauer/opentelemetry-bash plengauer/opentelemetry-shell plengauer/opentelemetry-thoth plengauer/thoth plengauer/Thoth; do
-            sed -i 's~'"$repository"'~${{ steps.determine-repository.outputs.repository }}~g' "$workflow_file"
-          done
-        done
     - name: "Find workflow-level observability"
       id: find-workflow-level-instrumentation
       shell: bash
@@ -217,6 +220,14 @@ runs:
       shell: bash
       run: |
         if [ -w "${{ steps.find-workflow-level-instrumentation.outputs.path }}" ]; then path="${{ steps.find-workflow-level-instrumentation.outputs.path }}"; else path="${{ inputs.workflows_directory }}/${{ inputs.workflow_level_instrumentation_file_name }}"; fi
+        excluded_names_file="$(mktemp)"
+        for instrumentation_file in \
+          "$([ -r "${{ steps.find-workflow-level-instrumentation.outputs.path }}" ] && echo "${{ steps.find-workflow-level-instrumentation.outputs.path }}" || echo "${{ inputs.workflows_directory }}/${{ inputs.workflow_level_instrumentation_file_name }}")" \
+          "$([ -r "${{ steps.find-check-suite-level-instrumentation.outputs.path }}" ] && echo "${{ steps.find-check-suite-level-instrumentation.outputs.path }}" || echo "${{ inputs.workflows_directory }}/${{ inputs.check_suite_level_instrumentation_file_name }}")" \
+          "$([ -r "${{ steps.find-repository-level-instrumentation.outputs.path }}" ] && echo "${{ steps.find-repository-level-instrumentation.outputs.path }}" || echo "${{ inputs.workflows_directory }}/${{ inputs.repository_level_instrumentation_file_name }}")"; do
+          # instrumentation files that do not exist (yet) have nothing to exclude, and an empty pattern would exclude everything
+          [ -r "$instrumentation_file" ] && cat "$instrumentation_file" | yq .name >> "$excluded_names_file" || true
+        done
         names_file="$(mktemp)"
         {
           (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
@@ -228,9 +239,7 @@ runs:
             fi
           done \
             | ([ -n "${{ inputs.workflow_level_instrumentation_exclude }}" ] && grep -qvF "$(echo "${{ inputs.workflow_level_instrumentation_exclude }}" | tr ',' '\n' | tr ':' '\n' | tr ';' '\n')" || cat) \
-            | grep -vF "$([ -r "${{ steps.find-workflow-level-instrumentation.outputs.path }}" ] && cat "${{ steps.find-workflow-level-instrumentation.outputs.path }}" | yq .name || cat "${{ inputs.workflows_directory }}/${{ inputs.workflow_level_instrumentation_file_name }}" | yq .name)" \
-            | grep -vF "$([ -r "${{ steps.find-check-suite-level-instrumentation.outputs.path }}" ] && cat "${{ steps.find-check-suite-level-instrumentation.outputs.path }}" | yq .name || cat "${{ inputs.workflows_directory }}/${{ inputs.check_suite_instrumentation_file_name }}" | yq .name)" \
-            | grep -vF "$([ -r "${{ steps.find-repository-level-instrumentation.outputs.path }}" ] && cat "${{ steps.find-repository-level-instrumentation.outputs.path }}" | yq .name || cat "${{ inputs.workflows_directory }}/${{ inputs.repository_level_instrumentation_file_name }}" | yq .name)"
+            | { grep -vxFf "$excluded_names_file" || true; }
           seq 1 10 | xargs -I '{}' curl -s --fail --retry 8 --header "Authorization: Bearer ${{ inputs.github_token }}" "${GITHUB_API_URL:-https://api.github.com}"/repos/${{ github.repository }}/actions/workflows'?per_page=100&page={}' | jq '.workflows[] | select(.path | startswith("dynamic/")) | .name' -r
           echo Copilot # this one should be prefilled because it's very common and new
           echo Copilot code review # this one should be prefilled because it's very common and new
@@ -440,6 +449,20 @@ runs:
             cat "$workflow_file" | yq ".jobs.$job_name.steps" | grep -qvF null || continue
             if [ -z "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | .uses')" ]; then continue; fi
             yq -i '(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.trace_detail_level = "${{ inputs.job_level_trace_detail_level }}"' "$workflow_file"
+          done
+        done
+    - name: "Configure job-level instrumentation step id"
+      if: ${{ inputs.job_level_instrumentation == 'true' && inputs.job_level_instrumentation_step_id != '' }}
+      shell: bash
+      env:
+        STEP_ID: ${{ inputs.job_level_instrumentation_step_id }}
+      run: |
+        [[ "$STEP_ID" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]] || { echo "::error::Unsupported step id: $STEP_ID"; exit 1; }
+        (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
+          cat "$workflow_file" | yq '.jobs | keys[]' | while read -r job_name; do
+            cat "$workflow_file" | yq ".jobs.$job_name.steps" | grep -qvF null || continue
+            # steps that have an id already keep it, others may reference it
+            yq -i '(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*" and .id == null)).id = strenv(STEP_ID)' "$workflow_file"
           done
         done
     - name: "Modify permissions for job-level instrumentations"
