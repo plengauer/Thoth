@@ -39,13 +39,17 @@ assert_equals 'c,d' "$(cat "$args_file")"
 
 # programs that are spawned by an absolute path (and not by name through a shell) have to be instrumented as well, e.g., claude spawned by an agent sdk
 mkdir "$directory"/bin
+# shellcheck disable=SC2016 # single quotes are intentional, the text is meant to be expanded later by the fake claude
 printf '#!/bin/sh\necho "$CLAUDE_CODE_ENABLE_TELEMETRY" > "$ARGS_FILE"\n' >"$directory"/bin/claude
 chmod +x "$directory"/bin/claude
 echo "require('child_process').spawn('$directory/bin/claude', [], { stdio: 'inherit' });" >"$directory"/claude.js
 rm -f "$args_file"
 ARGS_FILE="$args_file" bun run "$directory"/claude.js
 assert_equals 0 $?
-for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$args_file" ] && break; sleep 1; done
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  [ -s "$args_file" ] && break
+  sleep 1
+done
 assert_equals 1 "$(cat "$args_file")"
 
 # the same has to work with the deep instrumentation, which loads the full SDK of the node instrumentation into bun
@@ -53,7 +57,10 @@ export OTEL_SHELL_CONFIG_INJECT_DEEP=TRUE
 rm -f "$args_file"
 ARGS_FILE="$args_file" bun run "$directory"/claude.js
 assert_equals 0 $?
-for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$args_file" ] && break; sleep 1; done
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  [ -s "$args_file" ] && break
+  sleep 1
+done
 assert_equals 1 "$(cat "$args_file")"
 ARGS_FILE="$args_file" bun run "$directory"/args.js e f
 assert_equals 'e,f' "$(cat "$args_file")"
