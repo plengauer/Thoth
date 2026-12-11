@@ -24,8 +24,8 @@ esac
 
 # loadable builtins
 if \[ -n "${BASH_VERSION:-}" ] && \[ "${OTEL_SHELL_CONFIG_LOADABLE_BUILTINS:-TRUE}" = TRUE ]; then
-  \enable -f /usr/lib/bash/rm rm 2> /dev/null || \true
-  \enable -f /usr/lib/bash/mkfifo mkfifo 2> /dev/null || \true
+  \enable -f /usr/lib/bash/rm rm 2>/dev/null || \true
+  \enable -f /usr/lib/bash/mkfifo mkfifo 2>/dev/null || \true
 fi
 
 _otel_propagator_enabled() {
@@ -33,6 +33,47 @@ _otel_propagator_enabled() {
     *,"$1",*) \return 0 ;;
     *) \return 1 ;;
   esac
+}
+
+# GitHub events like pushes, or changes of labels or assignees carry no payload for a trace context, so it is saved in the actions cache under an id of the event instead.
+# a workflow run triggered by that event looks it up and joins the trace (see the job-level github instrumentation).
+# the cache functions of the github actions of this project are reused, the job-level instrumentation tells where to find them.
+# they run in a bash that is called with a backslash, so it is not injected, and nothing it calls is instrumented.
+# the context is a directory with one file per value (traceparent, tracestate, b3, baggage), like the contexts the github instrumentation passes between jobs and workflows.
+# the producer and the consumer do not have to be the same version, a context in a format the consumer does not know is just ignored, and the trace is not joined then.
+_otel_github_propagation_available() {
+  \[ "${GITHUB_ACTIONS:-}" = true ] && \[ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${ACTIONS_RESULTS_URL:-}" ] || \return 1
+  \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ] || \return 1
+  # the cache functions are written for bash, so without it the context is just not saved
+  # this runs bash like the save does, because type and command -v also report the alias of the bash instrumentation
+  \bash -c : 1>/dev/null 2>/dev/null || \return 1 # SKIP_DEPENDENCY_CHECK
+  \[ -n "${TRACEPARENT:-}${B3:-}${BAGGAGE:-}" ]
+}
+
+# the id is a commit for pushes, see the consumer for the ids of other events, it is also the name of the directory
+_otel_github_propagation_register() {
+  _otel_github_propagation_available || \return 0
+  local traceparent=""
+  local tracestate=""
+  local b3=""
+  local baggage=""
+  if \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext; then
+    local traceparent="$TRACEPARENT"
+    if \[ -n "${TRACESTATE:-}" ]; then local tracestate="$(\printf '%s' "$TRACESTATE" | \tr -d '\r\n')"; fi
+  fi
+  if \[ -n "${B3:-}" ] && _otel_propagator_enabled b3; then local b3="$B3"; fi
+  if \[ -n "${BAGGAGE:-}" ] && _otel_propagator_enabled baggage; then local baggage="$(\printf '%s' "$BAGGAGE" | \tr -d '\r\n')"; fi
+  \[ -n "$traceparent$b3$baggage" ] || \return 0
+  local context_dir="/tmp/opentelemetry_shell.github.propagation/$1"
+  if \mkdir -p "$context_dir" 2>/dev/null &&
+    { \[ -z "$traceparent" ] || \printf '%s\n' "$traceparent" >"$context_dir"/traceparent; } 2>/dev/null &&
+    { \[ -z "$tracestate" ] || \printf '%s\n' "$tracestate" >"$context_dir"/tracestate; } 2>/dev/null &&
+    { \[ -z "$b3" ] || \printf '%s\n' "$b3" >"$context_dir"/b3; } 2>/dev/null &&
+    { \[ -z "$baggage" ] || \printf '%s\n' "$baggage" >"$context_dir"/baggage; } 2>/dev/null; then
+    \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "opentelemetry propagation $1" "$context_dir" 1>/dev/null 2>/dev/null || \true # SKIP_DEPENDENCY_CHECK
+  fi
+  \rm -rf "$context_dir" 2>/dev/null || \true
+  \return 0
 }
 
 _otel_propagator_enabled tracecontext || unset TRACEPARENT TRACESTATE
@@ -181,7 +222,7 @@ _otel_package_version() {
 }
 
 _otel_resolve_package_version() {
-  ( \dpkg -s "$1" || \rpm -qi "$1" || {
+  (\dpkg -s "$1" || \rpm -qi "$1" || {
     _apk_package="$1"
     _apk_version="$(\apk info -e -v "$_apk_package" | \head -n 1)" # SKIP_DEPENDENCY_CHECK
     case "$_apk_version" in
@@ -191,7 +232,7 @@ _otel_resolve_package_version() {
       *-r[0-9]*) _apk_version="${_apk_version%-r*}" ;;
     esac
     [ -z "$_apk_version" ] || \echo "Version: $_apk_version"
-  } ) 2> /dev/null | \grep Version | \cut -d : -f 2 | \tr -d ' ' || \true
+  }) 2>/dev/null | \grep Version | \cut -d : -f 2 | \tr -d ' ' || \true
 }
 
 otel_span_current() {
