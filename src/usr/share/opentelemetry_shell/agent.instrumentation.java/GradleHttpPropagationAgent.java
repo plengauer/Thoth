@@ -68,6 +68,8 @@ public final class GradleHttpPropagationAgent {
         private ClientConnectionAdvice() {
         }
 
+        // Advice bodies are inlined into the target class and cannot call helper methods
+        @SuppressWarnings("PMD.NPathComplexity")
         @Advice.OnMethodEnter
         public static void onEnter(@Advice.Origin String method, @Advice.AllArguments Object[] args) {
             try {
@@ -150,6 +152,8 @@ public final class GradleHttpPropagationAgent {
         private DaemonConnectionAdvice() {
         }
 
+        // Advice bodies are inlined into the target class and cannot call helper methods
+        @SuppressWarnings("PMD.NPathComplexity")
         @Advice.OnMethodEnter
         public static void onEnter(@Advice.Origin String method, @Advice.AllArguments Object[] args) {
             try {
@@ -175,11 +179,11 @@ public final class GradleHttpPropagationAgent {
                                     }
                                 } else if ("b3".equals(propagator)) {
                                     Object headerValue = getHeader.invoke(args[0], "b3");
-                                    String[] b3 = headerValue == null ? new String[0] : headerValue.toString().split("-");
-                                    if (b3.length >= 2) {
-                                        String traceId = b3[0].length() == 16 ? "0000000000000000" + b3[0] : b3[0];
-                                        boolean sampled = b3.length < 3 || "1".equals(b3[2]) || "d".equals(b3[2]);
-                                        traceparent = String.format("00-%s-%s-%s", traceId, b3[1], sampled ? "01" : "00");
+                                    String[] b3Parts = headerValue == null ? new String[0] : headerValue.toString().split("-");
+                                    if (b3Parts.length >= 2) {
+                                        String traceId = b3Parts[0].length() == 16 ? "0000000000000000" + b3Parts[0] : b3Parts[0];
+                                        boolean sampled = b3Parts.length < 3 || "1".equals(b3Parts[2]) || "d".equals(b3Parts[2]);
+                                        traceparent = String.format("00-%s-%s-%s", traceId, b3Parts[1], sampled ? "01" : "00");
                                     }
                                 } else if ("baggage".equals(propagator)) {
                                     Object headerValue = getHeader.invoke(args[0], "baggage");
