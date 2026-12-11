@@ -122,18 +122,6 @@ case "${INPUT_TRACE_DETAIL_LEVEL:-medium}" in
     ;;
   *) echo "::error::Unsupported trace detail level: $INPUT_TRACE_DETAIL_LEVEL" && exit 1 ;;
 esac
-# Claude Code reports its own telemetry (including gen_ai spans) natively, it only has to be switched on.
-# Auto-injection by command name (see agent.instrumentation.claude.sh) never triggers for actions like anthropics/claude-code-action:
-# they run on bun (not covered by the node deep injection) and spawn the claude binary by absolute path without any shell in between.
-# The step environment is the only channel that reaches such processes, so propagate the switches job-wide to subsequent steps.
-case "${INPUT_TRACE_DETAIL_LEVEL:-medium}" in
-  low) ;;
-  *)
-    export CLAUDE_CODE_ENABLE_TELEMETRY="${CLAUDE_CODE_ENABLE_TELEMETRY:-1}"
-    export CLAUDE_CODE_ENHANCED_TELEMETRY_BETA="${CLAUDE_CODE_ENHANCED_TELEMETRY_BETA:-1}"
-    export CLAUDE_CODE_PROPAGATE_TRACEPARENT="${CLAUDE_CODE_PROPAGATE_TRACEPARENT:-1}"
-    ;;
-esac
 . ../shared/config_validation.sh
 if ! jq . <<<"$INPUT_SECRETS_TO_REDACT" 1>/dev/null 2>/dev/null; then
   export INPUT_SECRETS_TO_REDACT="$(printf '%s' "$INPUT_SECRETS_TO_REDACT" | (grep -v '^$' || true) | jq -R | jq -s)"
@@ -913,7 +901,7 @@ if [ -r "$job_context_dir"/tracestate ]; then export TRACESTATE="$(cat "$job_con
 if [ -r "$job_context_dir"/b3 ]; then export B3="$(cat "$job_context_dir"/b3)"; fi
 if [ -r "$job_context_dir"/baggage ]; then export BAGGAGE="$(cat "$job_context_dir"/baggage)"; fi
 rm -rf "$job_context_dir"
-printenv | grep -E '^OTEL_|^TRACEPARENT=|^TRACESTATE=|^B3=|^BAGGAGE=|^COPILOT_OTEL_ENABLED=|^CLAUDE_CODE_ENABLE_TELEMETRY=|^CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=|^CLAUDE_CODE_PROPAGATE_TRACEPARENT=' >>"$GITHUB_ENV"
+printenv | grep -E '^OTEL_|^TRACEPARENT=|^TRACESTATE=|^B3=|^BAGGAGE=|^COPILOT_OTEL_ENABLED=' >>"$GITHUB_ENV"
 echo "::endgroup::"
 
 [ -n "${TRACEPARENT:-}" ] || TRACEPARENT="00-$(echo "${B3:-}" | cut -d - -f 1,2)-01"
