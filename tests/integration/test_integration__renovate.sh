@@ -8,7 +8,8 @@ log_file="$(\mktemp)"
 docker run --rm --env RENOVATE_DRY_RUN=full --env RENOVATE_TOKEN=abc --env RENOVATE_REPOSITORIES="plengauer/opentelemetry-bash" ghcr.io/renovatebot/renovate:latest >"$log_file"
 assert_not_equals 0 "$?" # because no github token available
 \cat "$log_file"
-span="$(resolve_span '. | select(.name == "/usr/local/renovate/node --use-openssl-ca /usr/local/renovate/dist/renovate.js")')"
+# the exact node flags depend on the renovate version (e.g., --disable-sigusr1), so only match the executable and the script
+span="$(resolve_span '.name != null and (.name | startswith("/usr/local/renovate/node ") and endswith(" /usr/local/renovate/dist/renovate.js"))')"
 assert_equals "SpanKind.INTERNAL" "$(\echo "$span" | \jq -r '.kind')"
 span_id="$(\echo "$span" | \jq -r '.context.span_id')"
 
