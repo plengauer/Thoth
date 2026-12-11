@@ -46,7 +46,7 @@ jobs:
     permissions:
       actions: write
       attestations: none
-      checks: write
+      checks: none
       contents: read
       deployments: none
       discussions: none
@@ -57,7 +57,7 @@ jobs:
       pages: none
       pull-requests: none
       security-events: none
-      statuses: none
+      statuses: write
     secrets: inherit
     uses: ./.github/workflows/ci.yml
     with:

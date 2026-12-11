@@ -180,14 +180,14 @@ jobs:
           FAILED: ${{ contains(needs.*.result, 'failure') }}
           CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
         run: '[ "$FAILED" = false ] && [ "$CANCELLED" = false ]'
-  report-results:
+  report-results: # reports the results as commit statuses, so that the branch protection can require them instead of "all" (then "all" can be deleted)
     if: ${{ always() }}
     needs: [determine-scope, reuse-main-packages, build, shell, github]
     runs-on: ubuntu-slim
     permissions:
       contents: none
       actions: read
-      checks: write
+      statuses: write
     env:
       OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
     steps:
@@ -203,7 +203,7 @@ jobs:
           RESULT_BUILD: ${{ needs.build.result }}
           RESULT_SHELL: ${{ needs.shell.result }}
           RESULT_GITHUB: ${{ needs.github.result }}
-          CHECK_SHA: ${{ github.event.pull_request.head.sha || inputs.ref }}
+          STATUS_SHA: ${{ github.event.pull_request.head.sha || inputs.ref }} # statuses of a PR belong to its head, not to the merge commit
           GH_TOKEN: ${{ github.token }}
         run: |
           combine() {
@@ -212,12 +212,18 @@ jobs:
             done
             echo skipped
           }
+          # skipped is fine (that is what the optimization does) and reported as success, cancelled is not and reported as error
           report() {
-            gh api "repos/$GITHUB_REPOSITORY/check-runs" \
-              -f name="$1" -f head_sha="$CHECK_SHA" -f status=completed -f conclusion="$2" \
-              -f details_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-              -f "output[title]=$1: $2" -f "output[summary]=$3" > /dev/null \
-              || echo "::warning::Could not report the check $1"
+            case "$2" in
+              success) state=success; description="$3" ;;
+              skipped) state=success; description="skipped, $3" ;;
+              cancelled) state=error; description="cancelled, $3" ;;
+              *) state=failure; description="$3" ;;
+            esac
+            # best effort, the token is read-only for forks and bots, the verdict of "all" does not depend on it
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$STATUS_SHA" -f state="$state" -f context="$1" -f description="$description" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null \
+              || echo "::warning::Could not report the status $1"
           }
           summary="build $RESULT_BUILD, shell $RESULT_SHELL, github $RESULT_GITHUB"
           report ci "$(combine "$RESULT_DETERMINE_SCOPE" "$RESULT_REUSE" "$RESULT_BUILD" "$RESULT_SHELL" "$RESULT_GITHUB")" "$summary"
