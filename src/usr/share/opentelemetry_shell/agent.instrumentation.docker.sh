@@ -9,7 +9,7 @@ _otel_is_boolean_docker_option() {
       local short_options="${1#-}"
       while \[ -n "$short_options" ]; do
         case "${short_options%"${short_options#?}"}" in
-          d|i|P|t) ;;
+          d | i | P | t) ;;
           *) return 1 ;;
         esac
         short_options="${short_options#?}"

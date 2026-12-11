@@ -36,7 +36,11 @@ assert_equals "|||a.sql,b.sql,c.sql|GO|0|0" "$(arguments -i a.sql,b.sql -i c.sql
 assert_equals "h|||a.sql|;|0|0" "$(arguments -S h -c ';' -i a.sql)"
 assert_equals "h||||GO|0|1" "$(arguments -S h -U sa -P secret -H ws -l 5 -t 10 -w 200 -h -1 -m-1 -V 16 --driver-logging-level 64 --authentication-method SqlPassword -r1 -b -W)"
 assert_equals "x||||GO|0|1" "$(arguments -P -d -S x)"
-case "$(arguments -S h -U sa -P topsecret -Z newsecret -Q 'select 1')" in *secret*) \echo "ASSERT FAILED secret recorded" >&2; exit 1 ;; esac
+case "$(arguments -S h -U sa -P topsecret -Z newsecret -Q 'select 1')" in *secret*)
+  \echo "ASSERT FAILED secret recorded" >&2
+  exit 1
+  ;;
+esac
 
 assert_equals "1|SELECT|users||SELECT users|1|SELECT * FROM users WHERE id = ?" "$(analyze 'SELECT * FROM users WHERE id = 5')"
 assert_equals "1|select|users||select users|1|select name FROM users WHERE name = ?" "$(analyze "select name FROM users WHERE name = 'bob''s'")"

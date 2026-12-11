@@ -20,8 +20,8 @@ sudo apt-file update
 
 . otel.sh
 process_packages() { sed 's/^awk$/gawk/g' | sed 's/^python3$/python3-minimal/g'; }
-process_commands() { sed 's/^awk$/gawk/g' | grep -vE '^which$' | grep -vE '^print$' | grep -vE '^rpm$';  }
-patternify() { grep -v '^$' | grep -P '^[a-zA-Z0-9/_.-]+$' | while read -r pattern; do echo '^'"$pattern"'$'; done }
+process_commands() { sed 's/^awk$/gawk/g' | grep -vE '^which$' | grep -vE '^print$' | grep -vE '^rpm$'; }
+patternify() { grep -v '^$' | grep -P '^[a-zA-Z0-9/_.-]+$' | while read -r pattern; do echo '^'"$pattern"'$'; done; }
 check_command() {
   local dependencies="$1"
   local command="$2"
@@ -31,11 +31,20 @@ check_command() {
 export -f check_command
 verify() {
   local dependencies="$(printf '%s' "$CONTROL_CONTENT" | grep -E "$1" | cut -d : -f 2- | tr '|' ',' | tr ',' '\n' | cut -d '(' -f 1 | tr -d ' ' | process_packages | patternify)"
-  printf '%s' "$SCRIPT_CONTENT" \
-    | grep -v 'SKIP_DEPENDENCY_CHECK' | while read -r line; do line="${line%%#*}"; printf '%s\n' "$line"; done \
-    | grep -oP '(^[[:space:]]*|\$\()\\?[a-zA-Z/][a-zA-Z0-9/_.-]*($|[[:space:]])' \
-    | while read -r command; do command="${command% }"; command="${command# }"; command="${command#\$\(}"; command="${command#\\}"; [ "${#command}" -gt 1 ] && printf '%s\n' "$command" || true; done \
-    | grep -vE '^_otel|^otel_|^OTEL_' | grep -vE "$(compgen -b | patternify)" | grep -vE "$(compgen -k | patternify)" | process_commands \
-    | sort -u | tee /dev/stderr | xargs -t -d '\n' -r parallel -t -q check_command "$dependencies" ::: | tee /dev/stderr | grep -q 'UNAVAILABLE' && return 1 || return 0
+  printf '%s' "$SCRIPT_CONTENT" |
+    grep -v 'SKIP_DEPENDENCY_CHECK' | while read -r line; do
+    line="${line%%#*}"
+    printf '%s\n' "$line"
+  done |
+    grep -oP '(^[[:space:]]*|\$\()\\?[a-zA-Z/][a-zA-Z0-9/_.-]*($|[[:space:]])' |
+    while read -r command; do
+      command="${command% }"
+      command="${command# }"
+      command="${command#\$\(}"
+      command="${command#\\}"
+      [ "${#command}" -gt 1 ] && printf '%s\n' "$command" || true
+    done |
+    grep -vE '^_otel|^otel_|^OTEL_' | grep -vE "$(compgen -b | patternify)" | grep -vE "$(compgen -k | patternify)" | process_commands |
+    sort -u | tee /dev/stderr | xargs -t -d '\n' -r parallel -t -q check_command "$dependencies" ::: | tee /dev/stderr | grep -q 'UNAVAILABLE' && return 1 || return 0
 }
 verify '^Pre-Depends:|^Depends:|^Recommends:|^Suggests:'

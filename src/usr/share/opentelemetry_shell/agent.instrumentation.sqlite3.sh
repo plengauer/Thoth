@@ -61,7 +61,10 @@ _otel_instrument_sqlite3() {
   local database="${database:-:memory:}"
   local count=0 summary='' operation='' collection='' text=''
   if \[ "$has_sql_args" = 1 ] || \[ -f /dev/stdin ]; then
-    local result="$({ \printf '%s' "$sql"; if \[ "$has_sql_args" = 0 ]; then \head -c 1048576 /dev/stdin; fi; } | _otel_sqlite3_analyze)"
+    local result="$({
+      \printf '%s' "$sql"
+      if \[ "$has_sql_args" = 0 ]; then \head -c 1048576 /dev/stdin; fi
+    } | _otel_sqlite3_analyze)"
     local field
     for field in count summary operation collection text; do
       \eval "local $field=\"\${result%%\"\$newline\"*}\""
@@ -248,4 +251,3 @@ END { # SKIP_DEPENDENCY_CHECK
 }
 
 _otel_alias_prepend sqlite3 _otel_instrument_sqlite3
-
