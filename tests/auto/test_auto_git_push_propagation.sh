@@ -67,7 +67,8 @@ export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
 
 registered_context() {
-  \zstd -q -d --long=30 -c "$dir/blobs/opentelemetry propagation $1" | \tar -P -xOf - /tmp/opentelemetry_shell.github.push_propagation/"$1"/"$2"
+  local key="opentelemetry context content push $1"
+  \zstd -q -d --long=30 -c "$dir/blobs/$key" | \tar -P -xOf - /tmp/opentelemetry_shell.github.context/"$(\printf '%s' "$key" | sha256sum | cut -d ' ' -f 1)"/"$2"
 }
 
 assert_registered() {
@@ -94,14 +95,14 @@ assert_equals "" "$(\cat "$dir/keys")"
 
 # the source of a refspec is registered, the context is the one of the push
 $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD~1:refs/heads/d
-assert_equals "opentelemetry propagation $first" "$(\cat "$dir/keys")"
+assert_equals "opentelemetry context content push $first" "$(\cat "$dir/keys")"
 assert_registered "git -C $dir/local push -q $dir/remote.git HEAD~1:refs/heads/d" "$first"
 : >"$dir/keys"
 
 # without a refspec, the current branch is pushed
 \git -C "$dir/local" push -q -u "$dir/remote.git" HEAD:refs/heads/"$(\git -C "$dir/local" symbolic-ref --short HEAD)"
 $TEST_SHELL auto/git.sh -C "$dir/local" push -q
-assert_equals "opentelemetry propagation $second" "$(\cat "$dir/keys")"
+assert_equals "opentelemetry context content push $second" "$(\cat "$dir/keys")"
 assert_registered "git -C $dir/local push -q" "$second"
 : >"$dir/keys"
 

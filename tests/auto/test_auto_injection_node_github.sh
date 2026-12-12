@@ -30,6 +30,22 @@ CLIENT
 \cat >"$dir"/other.js <<'CLIENT'
 fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/actions/runs', { method: 'POST', body: JSON.stringify({ body: 'untouched' }) }).then(response => response.text());
 CLIENT
+# events without a body (labels, assignees, ...) are saved to the cache under their key instead, the fake of the cache functions records the keys and what was saved under them
+\cat >"$dir"/labels.js <<'CLIENT'
+fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/issues/42/labels', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ labels: [ 'Bug Fix', 'Other' ] }) }).then(response => response.text());
+CLIENT
+\cat >"$dir"/assign.js <<'CLIENT'
+const body = JSON.stringify({ reviewers: [ 'Alice', 'org/team' ] });
+const request = require('http').request(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/pulls/7/requested_reviewers', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } }, response => response.resume());
+request.end(body);
+CLIENT
+\cat >"$dir"/close.js <<'CLIENT'
+fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/issues/5', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state: 'closed' }) }).then(response => response.text());
+fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/issues/5/labels/wontfix', { method: 'DELETE' }).then(response => response.text());
+CLIENT
+\cat >"$dir"/functions.sh <<'FUNCTIONS'
+cache_save() { printf '%s %s\n' "$1" "$(cat "$2"/traceparent)" >>"$KEYS_FILE"; }
+FUNCTIONS
 node "$dir"/server.js "$dir" &
 server_pid="$!"
 trap 'kill "$server_pid"; rm -rf "$dir"' EXIT
@@ -69,4 +85,21 @@ for deep in FALSE TRUE; do
   assert_equals untouched "$(last_body /repos/octocat/hello-world/actions/runs)"
   OTEL_PROPAGATORS=none node "$dir"/http.js
   assert_equals 'from http' "$(last_body /repos/octocat/hello-world/issues/42/comments)"
+done
+
+# events without a body save the context under the key of the thing, the action, and the ids, once per id, and for issues also for pull requests, whose numbers they share
+export GITHUB_ACTIONS=true ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL=http://127.0.0.1:1/ GITHUB_REPOSITORY=octocat/hello-world
+export OTEL_SHELL_GITHUB_FUNCTIONS="$dir"/functions.sh KEYS_FILE="$dir"/keys
+for deep in FALSE TRUE; do
+  export OTEL_SHELL_CONFIG_INJECT_DEEP="$deep"
+  : >"$dir"/keys
+  node "$dir"/labels.js
+  node "$dir"/assign.js
+  node "$dir"/close.js
+  assert_equals "$(\printf '%s\n' \
+    'opentelemetry context issue closed 5' 'opentelemetry context pr closed 5' \
+    'opentelemetry context issue labeled 42 bug_fix' 'opentelemetry context pr labeled 42 bug_fix' \
+    'opentelemetry context issue labeled 42 other' 'opentelemetry context pr labeled 42 other' \
+    'opentelemetry context issue unlabeled 5 wontfix' 'opentelemetry context pr unlabeled 5 wontfix' \
+    'opentelemetry context pr review_requested 7 alice' | sort)" "$(cut -d ' ' -f 1-6 "$dir"/keys | sed 's/ 00-.*//' | sort)"
 done

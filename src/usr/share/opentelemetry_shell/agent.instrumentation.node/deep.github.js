@@ -1,5 +1,7 @@
 // Appends the active trace context as an invisible HTML comment to the body of issues, pull requests, reviews, comments, and releases
 // that are written via the GitHub REST API, so that workflows triggered by them can continue the trace (see the job-level instrumentation).
+// Events that have no body to carry it (assigning, labeling, requesting reviews, closing, and reopening issues and pull requests) are saved to the actions cache instead,
+// under the key "opentelemetry context <thing> <action> <id>..." that the job-level and workflow-level instrumentation look up (see agent.instrumentation.github.cache.sh).
 // The same is done for the gh CLI by the shell instrumentation, this covers everything that talks to the API from node.js directly,
 // like actions/github-script or any action using octokit. Actions are bundled, so their http clients cannot be patched via require.
 // Instead, this hooks into node.js core: the diagnostics channel that every copy of undici (including the one behind the global fetch) publishes to,
@@ -8,6 +10,11 @@ const process = require('process');
 const diagnostics_channel = require('diagnostics_channel');
 const http = require('http');
 const https = require('https');
+const fs = require('fs');
+const crypto = require('crypto');
+const child_process = require('child_process');
+// the original, because the cache functions run in a bash that must not be injected, and nothing it calls must be instrumented (this is loaded before child_process is patched, see deep.inject.js)
+const spawn_sync = child_process.spawnSync;
 
 let api_url;
 try {
@@ -17,6 +24,15 @@ try {
 }
 const api_path_prefix = api_url.pathname.replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const body_path_pattern = new RegExp('^' + api_path_prefix + '/repos/[^/]+/[^/]+/(issues|pulls|releases|commits/[^/]+/comments|comments)(/|\\?|$)');
+
+// repos/{owner}/{repo}/(issues|pulls)/{number}[/(labels[/{name}]|assignees|requested_reviewers)]
+const event_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/(issues|pulls)/([0-9]+)(?:/(labels|assignees|requested_reviewers)(?:/([^/?]+))?)?(?:\\?.*)?$');
+
+function is_event_request(method, host, path) {
+  if (![ 'POST', 'PUT', 'PATCH', 'DELETE' ].includes(String(method).toUpperCase())) return false;
+  if (host != api_url.host && !(api_url.port == '' && host == api_url.hostname)) return false;
+  return event_path_pattern.test(path || '');
+}
 
 function is_body_request(method, host, path) {
   if (![ 'POST', 'PATCH', 'PUT' ].includes(String(method).toUpperCase())) return false;
@@ -59,12 +75,18 @@ function header_carrier(headers) {
   return carrier;
 }
 
-function context_comment(carrier) {
+// the values of the context to propagate, those of the carrier if it has a context, or the ones of the environment otherwise
+function context_values(carrier) {
   if (!carrier || !(carrier.traceparent || carrier.b3)) carrier = active_carrier();
   const traceparent = carrier.traceparent || (propagator_enabled('tracecontext') ? process.env.TRACEPARENT : undefined);
   const tracestate = ((carrier.traceparent ? carrier.tracestate : (propagator_enabled('tracecontext') ? process.env.TRACESTATE : undefined)) || '').replace(/\s/g, '');
   const b3 = carrier.b3 || (propagator_enabled('b3') ? process.env.B3 : undefined);
   const baggage = (carrier.baggage || (propagator_enabled('baggage') ? process.env.BAGGAGE : undefined) || '').replace(/\s/g, '');
+  return { traceparent, tracestate, b3, baggage };
+}
+
+function context_comment(carrier) {
+  const { traceparent, tracestate, b3, baggage } = context_values(carrier);
   const is_safe = value => value && !value.includes('--') && !value.includes('>');
   const fields = [];
   if (is_safe(traceparent)) {
@@ -74,6 +96,75 @@ function context_comment(carrier) {
   if (is_safe(b3)) fields.push('b3=' + b3);
   if (is_safe(baggage)) fields.push('baggage=' + baggage);
   return fields.length ? '<!-- ' + fields.join(' ') + ' -->' : null;
+}
+
+// lowercase, no bot suffix, no @ prefix, and no blanks, like the shell instrumentation does it, so that what is saved here is found by the key alone
+function context_id(value) {
+  return String(value).toLowerCase().replace(/\s+/g, '_').replace(/^@/, '').replace(/\[bot\]$/, '').replace(/^copilot-swe-agent$/, 'copilot');
+}
+
+// saves the context under the key of a thing, an action, and ids, with the cache functions of the job-level instrumentation,
+// right away, so that it is there before the event happens and triggers a workflow
+function save_context(carrier, thing, action, ...ids) {
+  const functions = process.env.OTEL_SHELL_GITHUB_FUNCTIONS;
+  if (process.env.GITHUB_ACTIONS != 'true' || !process.env.ACTIONS_RUNTIME_TOKEN || !process.env.ACTIONS_RESULTS_URL || !functions) return;
+  const { traceparent, tracestate, b3, baggage } = context_values(carrier);
+  if (!traceparent && !b3 && !baggage) return;
+  const key = [ 'opentelemetry context', thing, action, ...ids.map(context_id) ].join(' ');
+  const directory = '/tmp/opentelemetry_shell.github.context/' + crypto.createHash('sha256').update(key).digest('hex');
+  try {
+    fs.mkdirSync(directory, { recursive: true });
+    for (const [ name, value ] of Object.entries({ traceparent, tracestate: traceparent ? tracestate : '', b3, baggage })) {
+      if (value) fs.writeFileSync(directory + '/' + name, value.replace(/[\r\n]/g, '') + '\n');
+    }
+    spawn_sync('bash', [ '-c', '. "$1" && cache_save "$2" "$3"', 'bash', functions, key, directory ], { stdio: 'ignore', timeout: 60000 });
+  } catch (err) {
+    // never break a request because of propagation
+  } finally {
+    try { fs.rmSync(directory, { recursive: true, force: true }); } catch (err) { /* nothing to clean up */ }
+  }
+}
+
+function names(value) {
+  return (Array.isArray(value) ? value : value == null ? [] : [ value ]).map(entry => typeof entry == 'string' ? entry : entry && (entry.name || entry.login)).filter(entry => typeof entry == 'string' && entry && !entry.includes('/') && entry != '@me');
+}
+
+// events that have no body to carry the context: assigning, labeling, requesting reviews, closing, and reopening.
+// the REST API does not tell issues and pull requests apart by their numbers, so an issues endpoint saves the context for both.
+function register_event(method, path, text, carrier) {
+  try {
+    const match = event_path_pattern.exec(path || '');
+    if (!match || !process.env.GITHUB_REPOSITORY || (match[1] + '/' + match[2]).toLowerCase() != process.env.GITHUB_REPOSITORY.toLowerCase()) return;
+    let json = {};
+    try { json = JSON.parse(text) || {}; } catch (err) { /* DELETE requests have no body */ }
+    const [ , , , kind, number, subject, name ] = match;
+    const things = kind == 'pulls' ? [ 'pr' ] : [ 'issue', 'pr' ];
+    const save = (action, ids, only) => {
+      for (const thing of things) {
+        if (only && only != thing) continue;
+        for (const id of ids === null ? [ null ] : ids) save_context(carrier, thing, action, number, ...(id === null ? [] : [ id ]));
+      }
+    };
+    method = String(method).toUpperCase();
+    if (method == 'DELETE') {
+      if (subject == 'labels' && name) save('unlabeled', [ decodeURIComponent(name) ]);
+      else if (subject == 'assignees') save('unassigned', names(json.assignees));
+      else if (subject == 'requested_reviewers') save('review_request_removed', names(json.reviewers), 'pr');
+    } else if (subject == 'labels') {
+      save('labeled', names(Array.isArray(json) ? json : json.labels));
+    } else if (subject == 'assignees') {
+      save('assigned', names(json.assignees));
+    } else if (subject == 'requested_reviewers') {
+      save('review_requested', names(json.reviewers), 'pr');
+    } else if (method == 'PATCH' && !subject) {
+      if (json.state == 'closed') save('closed', null);
+      if (json.state == 'open') save('reopened', null);
+      save('assigned', names(json.assignees));
+      save('labeled', names(json.labels));
+    }
+  } catch (err) {
+    // never break a request because of propagation
+  }
 }
 
 // returns the rewritten payload, or null if it has neither a string body field nor generated release notes without a body
@@ -105,8 +196,12 @@ function to_buffer(chunk, encoding) {
 // For bodies that undici reads only once it sends the request (like the ones of fetch), the context is taken from the headers only then, so the order does not matter there.
 function on_request_create({ request }) {
   try {
-    if (!is_body_request(request.method, new URL(request.origin).host, request.path)) return;
+    const host = new URL(request.origin).host;
+    const is_event = is_event_request(request.method, host, request.path);
+    if (!is_body_request(request.method, host, request.path) && !is_event) return;
     const body = request.body;
+    if (is_event && (typeof body == 'string' || body instanceof Uint8Array)) register_event(request.method, request.path, Buffer.from(body).toString(), header_carrier(request.headers));
+    else if (is_event && !body) register_event(request.method, request.path, '', header_carrier(request.headers));
     if (typeof body == 'string' || body instanceof Uint8Array) {
       const comment = context_comment(header_carrier(request.headers));
       if (!comment) return;
@@ -122,6 +217,7 @@ function on_request_create({ request }) {
         for await (const chunk of body) chunks.push(Buffer.from(chunk));
         const original = Buffer.concat(chunks);
         const headers = header_carrier(request.headers);
+        if (is_event) register_event(request.method, request.path, original.toString(), headers.traceparent || headers.b3 ? headers : active);
         const comment = context_comment(headers.traceparent || headers.b3 ? headers : active);
         const rewritten = comment == null ? null : rewrite(original.toString(), comment);
         yield rewritten == null ? original : Buffer.from(rewritten);
@@ -145,13 +241,18 @@ for (const http_module of [ http, https ]) {
   http_module.request = function (...args) {
     const request = _request.apply(this, args);
     let comment;
+    let carrier;
+    let is_event = false;
     try {
-      if (!is_body_request(request.method, request.getHeader('host') || request.host, request.path)) return request;
-      comment = context_comment(active_carrier());
+      const host = request.getHeader('host') || request.host;
+      is_event = is_event_request(request.method, host, request.path);
+      if (!is_body_request(request.method, host, request.path) && !is_event) return request;
+      carrier = active_carrier();
+      comment = context_comment(carrier);
     } catch (err) {
       return request;
     }
-    if (!comment) return request;
+    if (!comment && !is_event) return request;
     // buffer the body until the request ends, then rewrite it and fix the content length before the headers are sent
     const chunks = [];
     const _write = request.write;
@@ -176,7 +277,8 @@ for (const http_module of [ http, https ]) {
       if (chunk != null) chunks.push(to_buffer(chunk, encoding));
       let body = Buffer.concat(chunks);
       try {
-        const rewritten = request.headersSent ? null : rewrite(body.toString(), comment);
+        if (is_event) register_event(request.method, request.path, body.toString(), carrier);
+        const rewritten = request.headersSent || !comment ? null : rewrite(body.toString(), comment);
         if (rewritten != null) {
           body = Buffer.from(rewritten);
           if (request.getHeader('content-length') != null) request.setHeader('content-length', body.length);

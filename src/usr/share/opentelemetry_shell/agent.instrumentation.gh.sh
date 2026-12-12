@@ -63,6 +63,195 @@ _otel_gh_url_matches() {
   esac
 }
 
+# saves the context for the events that a gh command causes without writing a body that could carry it (see agent.instrumentation.github.cache.sh).
+# $1 are the things the event can be about (an issue and a pull request share their numbers, and the REST API does not tell them apart), $2 the action, $3 the number, and the rest are more ids.
+_otel_gh_event_save() {
+  local things="$1"
+  local action="$2"
+  local thing
+  shift 2
+  for thing in $things; do _otel_github_context_save "$thing" "$action" "$@"; done
+}
+
+# saves the context for every id in a comma separated list
+_otel_gh_event_save_list() {
+  local things="$1"
+  local action="$2"
+  local number="$3"
+  local id
+  \printf '%s\n' "$4" | \tr ',' '\n' | while IFS= \read -r id; do
+    case "$id" in
+      '' | @me | */*) ;; # the current user is only known to the server, and teams do not have a login
+      *) _otel_gh_event_save "$things" "$action" "$number" "$id" ;;
+    esac
+  done
+}
+
+# the number of the issue or pull request an argument or a path points to, if it is one of the repository the job runs in
+_otel_gh_event_number() {
+  local number=""
+  case "$1" in
+    '' | *[!0-9a-zA-Z/:.#_-]*) ;;
+    http*://*/issues/* | http*://*/pull/*)
+      local repository="$(\printf '%s' "$1" | \cut -d / -f 4-5)"
+      if \[ "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" = "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')" ]; then local number="$(\printf '%s' "$1" | \cut -d / -f 7)"; fi
+      ;;
+    '#'*) local number="${1#\#}" ;;
+    *) local number="$1" ;;
+  esac
+  case "$number" in
+    '' | *[!0-9]*) ;;
+    *) \printf '%s' "$number" ;;
+  esac
+}
+
+# registers the context for the events that issue, pr, and api commands cause without a body (assignments, labels, review requests, closing, reopening, ...), right before they are sent.
+# this only works if the number of the issue or pull request is given and if it is one of the repository the job runs in, because the context is looked up there.
+_otel_gh_event_register() {
+  _otel_github_context_registrable || return 0
+  local things=""
+  local close_action=""
+  local is_pr_command=0
+  case "${2:-} ${3:-}" in
+    'issue edit') local things=issue ;;
+    'issue close') local things=issue close_action=closed ;;
+    'issue reopen') local things=issue close_action=reopened ;;
+    'pr edit') local things=pr is_pr_command=1 ;;
+    'pr close') local things=pr close_action=closed ;;
+    'pr reopen') local things=pr close_action=reopened ;;
+    'pr merge') local things=pr close_action=closed ;;
+    'pr ready') local things=pr close_action=ready_for_review ;;
+    'api '*) local things=api ;;
+    *) return 0 ;;
+  esac
+  local repository="${GH_REPO:-}"
+  local arg
+  local previous=""
+  local number=""
+  local method=""
+  local state=""
+  local undo=0
+  local api_path=""
+  local has_input=0
+  local add_assignees=""
+  local remove_assignees=""
+  local add_labels=""
+  local remove_labels=""
+  local add_reviewers=""
+  local remove_reviewers=""
+  if \[ "$things" = api ]; then shift 2; else shift 3; fi 2>/dev/null || return 0
+  for arg in "$@"; do
+    case "$previous" in
+      --add-assignee) local add_assignees="$add_assignees,$arg" previous="" && continue ;;
+      --remove-assignee) local remove_assignees="$remove_assignees,$arg" previous="" && continue ;;
+      --add-label) local add_labels="$add_labels,$arg" previous="" && continue ;;
+      --remove-label) local remove_labels="$remove_labels,$arg" previous="" && continue ;;
+      --add-reviewer) local add_reviewers="$add_reviewers,$arg" previous="" && continue ;;
+      --remove-reviewer) local remove_reviewers="$remove_reviewers,$arg" previous="" && continue ;;
+      -R | --repo) local repository="$arg" previous="" && continue ;;
+      -X | --method) local method="$arg" previous="" && continue ;;
+      -f | -F | --field | --raw-field)
+        case "$arg" in
+          'labels[]='*) local add_labels="$add_labels,${arg#*=}" ;;
+          'assignees[]='*) local add_assignees="$add_assignees,${arg#*=}" ;;
+          'reviewers[]='*) local add_reviewers="$add_reviewers,${arg#*=}" ;;
+          state=*) local state="${arg#*=}" ;;
+        esac
+        local previous=""
+        continue
+        ;;
+      -t | --title | -b | --body | -B | --base | -m | --milestone | -c | --comment | -r | --reason | --body-file | -H | --header | --input | --jq | -q | -p | --project | --add-project | --remove-project | -s | --subject | -d | --delete-branch)
+        if \[ "$previous" = --input ]; then local has_input=1; fi
+        local previous=""
+        continue
+        ;;
+    esac
+    case "$arg" in
+      --add-assignee | --remove-assignee | --add-label | --remove-label | --add-reviewer | --remove-reviewer | -R | --repo | -X | --method | -f | -F | --field | --raw-field | -t | --title | -b | --body | -B | --base | -m | --milestone | -c | --comment | -r | --reason | --body-file | -H | --header | --input | --jq | -q | -p | --project | --add-project | --remove-project | -s | --subject) local previous="$arg" ;;
+      --add-assignee=*) local add_assignees="$add_assignees,${arg#*=}" ;;
+      --remove-assignee=*) local remove_assignees="$remove_assignees,${arg#*=}" ;;
+      --add-label=*) local add_labels="$add_labels,${arg#*=}" ;;
+      --remove-label=*) local remove_labels="$remove_labels,${arg#*=}" ;;
+      --add-reviewer=*) local add_reviewers="$add_reviewers,${arg#*=}" ;;
+      --remove-reviewer=*) local remove_reviewers="$remove_reviewers,${arg#*=}" ;;
+      --repo=*) local repository="${arg#*=}" ;;
+      --method=*) local method="${arg#*=}" ;;
+      --input=*) local has_input=1 ;;
+      --undo) local undo=1 ;;
+      -*) ;;
+      *)
+        if \[ "$things" = api ]; then
+          if \[ -z "$api_path" ]; then local api_path="${arg#/}"; fi
+        elif \[ -z "$number" ]; then
+          local number="$(_otel_gh_event_number "$arg")"
+          if \[ -z "$number" ]; then local number=-; fi # the first argument names the issue or pull request, if it is none that can be told apart (a branch), nothing is registered
+        fi
+        ;;
+    esac
+  done
+  case "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" in
+    '' | "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')") ;;
+    *) return 0 ;; # the events happen in another repository, where this context is not looked up
+  esac
+  if \[ "$things" = api ]; then
+    # repos/{owner}/{repo}/(issues|pulls)/{number}[/(labels[/{name}]|assignees|requested_reviewers)]
+    case "$api_path" in
+      repos/*/*/issues/* | repos/*/*/pulls/*) ;;
+      *) return 0 ;;
+    esac
+    local api_repository="$(\printf '%s' "$api_path" | \cut -d / -f 2-3)"
+    case "$api_repository" in
+      *\{* | *\}*) ;; # gh expands placeholders for the repository of the working directory, which is the one of the job
+      *) if \[ "$(\printf '%s' "$api_repository" | \tr '[:upper:]' '[:lower:]')" != "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')" ]; then return 0; fi ;;
+    esac
+    local number="$(_otel_gh_event_number "$(\printf '%s' "$api_path" | \cut -d / -f 5)")"
+    \[ -n "$number" ] || return 0
+    local things=issue\ pr
+    if \[ "$(\printf '%s' "$api_path" | \cut -d / -f 4)" = pulls ]; then local things=pr; fi
+    if \[ -z "$method" ]; then
+      if \[ -n "$add_labels$add_assignees$add_reviewers$state" ] || \[ "$has_input" = 1 ]; then local method=POST; else local method=GET; fi
+    fi
+    local method="$(\printf '%s' "$method" | \tr '[:lower:]' '[:upper:]')"
+    local subject="$(\printf '%s' "$api_path" | \cut -d / -f 6)"
+    local name="$(\printf '%s' "$api_path" | \cut -d / -f 7-)"
+    case "$method $subject" in
+      'POST labels' | 'PUT labels') _otel_gh_event_save_list "$things" labeled "$number" "$add_labels" ;;
+      'POST assignees') _otel_gh_event_save_list "$things" assigned "$number" "$add_assignees" ;;
+      'DELETE assignees') _otel_gh_event_save_list "$things" unassigned "$number" "$add_assignees" ;;
+      'POST requested_reviewers') _otel_gh_event_save_list pr review_requested "$number" "$add_reviewers" ;;
+      'DELETE requested_reviewers') _otel_gh_event_save_list pr review_request_removed "$number" "$add_reviewers" ;;
+      'DELETE labels') if \[ -n "$name" ]; then _otel_gh_event_save "$things" unlabeled "$number" "$name"; fi ;;
+      'PATCH '*)
+        if \[ -z "$subject" ]; then
+          case "$state" in
+            closed) _otel_gh_event_save "$things" closed "$number" ;;
+            open) _otel_gh_event_save "$things" reopened "$number" ;;
+          esac
+          _otel_gh_event_save_list "$things" assigned "$number" "$add_assignees"
+          _otel_gh_event_save_list "$things" labeled "$number" "$add_labels"
+        fi
+        ;;
+    esac
+    return 0
+  fi
+  case "$number" in
+    '' | -) return 0 ;;
+  esac
+  if \[ -n "$close_action" ]; then
+    if \[ "$close_action" = ready_for_review ] && \[ "$undo" = 1 ]; then local close_action=converted_to_draft; fi
+    _otel_gh_event_save "$things" "$close_action" "$number"
+    return 0
+  fi
+  _otel_gh_event_save_list "$things" assigned "$number" "$add_assignees"
+  _otel_gh_event_save_list "$things" unassigned "$number" "$remove_assignees"
+  _otel_gh_event_save_list "$things" labeled "$number" "$add_labels"
+  _otel_gh_event_save_list "$things" unlabeled "$number" "$remove_labels"
+  if \[ "$is_pr_command" = 1 ]; then
+    _otel_gh_event_save_list "$things" review_requested "$number" "$add_reviewers"
+    _otel_gh_event_save_list "$things" review_request_removed "$number" "$remove_reviewers"
+  fi
+}
+
 _otel_propagate_gh() {
   case "$-" in
     *m*)
@@ -148,6 +337,7 @@ _otel_propagate_gh() {
     'api '* | 'workflow '*) ;;
     *) local request_url_pattern="" ;;
   esac
+  _otel_gh_event_register "$@" || true
   local request_span_handle=""
   if \[ -n "$request_url_pattern" ] && \[ -n "${TRACEPARENT:-}${B3:-}" ]; then
     local request_span_handle="$(otel_span_start CLIENT POST)"
