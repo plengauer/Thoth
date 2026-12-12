@@ -373,13 +373,13 @@ runs:
             done
           done
         done
-    - name: "Configure job-level instrumentation only job"
+    - name: "Configure job-level instrumentation finally job"
       if: ${{ inputs.job_level_instrumentation == 'true' }}
       shell: bash
       run: |
-        # A job that is the one and only job of its workflow runs the workflow-level instrumentation itself at its very end,
-        # instead of the separate workflow-level instrumentation workflow (saving the scheduling of an extra job).
-        # This is only safe if that job is guaranteed to be the last one of the workflow run, so only for single-job workflows.
+        # A job that is guaranteed to be the last job of its workflow run (the only job, or one that always runs after all others)
+        # runs the workflow-level instrumentation itself at its very end, instead of the separate workflow-level instrumentation workflow
+        # (saving the scheduling of an extra job).
         if [ -w "${{ steps.find-workflow-level-instrumentation.outputs.path }}" ]; then workflow_level_path="${{ steps.find-workflow-level-instrumentation.outputs.path }}"; else workflow_level_path="${{ inputs.workflows_directory }}/${{ inputs.workflow_level_instrumentation_file_name }}"; fi
         deferred=false
         cat "${{ steps.find-self.outputs.path }}" | yq '.jobs[].steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/deploy*") | .env // {} | to_entries[] | select(.key == "OTEL_LOGS_EXPORTER" or .key == "OTEL_METRICS_EXPORTER" or .key == "OTEL_TRACES_EXPORTER") | .value' | grep -q '^deferred$' && deferred=true || true
@@ -390,21 +390,39 @@ runs:
           if [ "$workflow_name" = null ] || [ -z "$workflow_name" ]; then workflow_name="$workflow_file"; fi
           cat "$workflow_file" | yq '.jobs | keys[]' | while read -r job_name; do
             if [ -z "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | .uses' 2> /dev/null)" ]; then continue; fi
-            only_job=true
-            [ "${{ inputs.workflow_level_instrumentation }}" = true ] && [ -w "$workflow_level_path" ] || only_job=false # nothing to run otherwise
-            [ -z "${{ inputs.workflow_level_instrumentation_exclude }}" ] || ! printf '%s' "$workflow_name" | grep -qF "$(echo "${{ inputs.workflow_level_instrumentation_exclude }}" | tr ',' '\n' | tr ':' '\n' | tr ';' '\n')" || only_job=false # excluded from workflow-level instrumentation
-            [ "$deferred" = false ] || only_job=false # deferred export needs a later workflow to forward the data
-            [ "$workflow_file" != '.github/workflows/copilot-setup-steps.yml' ] || only_job=false # its steps are embedded into a dynamic workflow
-            [ "$(cat "$workflow_file" | yq '.jobs | length')" = 1 ] || only_job=false # other jobs may still be running or yet to run
-            ! cat "$workflow_file" | yq -o=json '.on' | jq -e 'if type == "object" then has("workflow_call") elif type == "array" then index("workflow_call") != null else . == "workflow_call" end' > /dev/null || only_job=false # the job may be part of a bigger workflow run
-            [ "$(cat "$workflow_file" | yq ".jobs.$job_name.strategy")" = null ] || only_job=false # a matrix may spawn multiple jobs
-            [ "$(cat "$workflow_file" | yq ".jobs.$job_name[\"if\"]")" = null ] || only_job=false # the job may not run at all
-            cat "$workflow_file" | yq ".jobs.$job_name[\"runs-on\"]" | grep -qE '^ubuntu-[a-z0-9.-]+$' || only_job=false # job-level instrumentation only runs on linux
-            if [ "$only_job" = true ]; then
-              yq -i '(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.only_job = true' "$workflow_file"
+            if [ "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | .with.only_job')" != null ]; then
+              yq -i 'del((.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.only_job)' "$workflow_file" # migrate the deprecated input
+              yq -i 'del(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | select(.with | length == 0) | .with)' "$workflow_file"
+            fi
+            is_finally_job=true
+            [ "${{ inputs.workflow_level_instrumentation }}" = true ] && [ -w "$workflow_level_path" ] || is_finally_job=false # nothing to run otherwise
+            [ -z "${{ inputs.workflow_level_instrumentation_exclude }}" ] || ! printf '%s' "$workflow_name" | grep -qF "$(echo "${{ inputs.workflow_level_instrumentation_exclude }}" | tr ',' '\n' | tr ':' '\n' | tr ';' '\n')" || is_finally_job=false # excluded from workflow-level instrumentation
+            [ "$deferred" = false ] || is_finally_job=false # deferred export needs a later workflow to forward the data
+            [ "$workflow_file" != '.github/workflows/copilot-setup-steps.yml' ] || is_finally_job=false # its steps are embedded into a dynamic workflow
+            ! cat "$workflow_file" | yq -o=json '.on' | jq -e 'if type == "object" then has("workflow_call") elif type == "array" then index("workflow_call") != null else . == "workflow_call" end' > /dev/null || is_finally_job=false # the job may be part of a bigger workflow run
+            [ "$(cat "$workflow_file" | yq ".jobs.$job_name.strategy")" = null ] || is_finally_job=false # a matrix may spawn multiple jobs
+            cat "$workflow_file" | yq ".jobs.$job_name[\"runs-on\"]" | grep -qE '^ubuntu-[a-z0-9.-]+$' || is_finally_job=false # job-level instrumentation only runs on linux
+            job_condition="$(cat "$workflow_file" | yq ".jobs.$job_name[\"if\"]" | tr -d ' ' | sed -E 's/^\$\{\{(.*)\}\}$/\1/')"
+            if [ "$(cat "$workflow_file" | yq '.jobs | length')" = 1 ]; then
+              [ "$job_condition" = null ] || [ "$job_condition" = 'always()' ] || is_finally_job=false # the job may not run at all
+            else
+              # with other jobs, this job must be guaranteed to run last and regardless of their outcome, so it has to run always and (transitively) need all of them,
+              # and since logs are only available once the whole workflow run completed, all of them have to be observed by job-level instrumentation
+              [ "$job_condition" = 'always()' ] || is_finally_job=false # otherwise a failure of any job it needs skips it
+              cat "$workflow_file" | yq -o=json '.jobs' | jq -e --arg job "$job_name" --arg action "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@" '
+                . as $jobs
+                | def needs($j): ($jobs[$j].needs // []) | if type == "array" then .[] else . end;
+                (keys - [$job]) as $others
+                | ({ visited: [], frontier: [needs($job)] } | until(.frontier | length == 0; (.visited + .frontier | unique) as $visited | { visited: $visited, frontier: ([.frontier[] | needs(.)] | unique - $visited) }) | .visited) as $reachable
+                | ($others - $reachable | length) == 0
+                  and all($others[]; ($jobs[.]["runs-on"] | type == "string" and test("^ubuntu-[a-z0-9.-]+$")) and any(($jobs[.].steps // [])[]; (.uses // "") | startswith($action)))
+              ' > /dev/null || is_finally_job=false
+            fi
+            if [ "$is_finally_job" = true ]; then
+              yq -i '(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.is_finally_job = true' "$workflow_file"
               WORKFLOW_NAME="$workflow_name" yq -i 'del(.on.workflow_run.workflows[] | select(. == strenv(WORKFLOW_NAME)))' "$workflow_level_path"
-            elif [ "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | .with.only_job')" != null ]; then
-              yq -i 'del((.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.only_job)' "$workflow_file"
+            elif [ "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | .with.is_finally_job')" != null ]; then
+              yq -i 'del((.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*")).with.is_finally_job)' "$workflow_file"
               yq -i 'del(.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | select(.with | length == 0) | .with)' "$workflow_file"
             fi
           done
