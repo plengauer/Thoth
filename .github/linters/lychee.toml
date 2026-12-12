@@ -17,7 +17,11 @@ exclude_path = ['\.github/workflows/']
 # `https://x-access-token:${token}@github.com/...`, not a link. The workflows
 # are already excluded above for the same placeholder, but action.yml files are
 # not.
-exclude = ['^https://x-access-token/']
+# Why: lychee also reports `https://api.github.com/` (403 Forbidden) in
+# actions/instrument/deploy-local/action.yml. It is the REST API base URL used
+# as fallback in `${GITHUB_API_URL:-https://api.github.com}`, not a link, and
+# unauthenticated requests from shared runners are rejected or rate limited.
+exclude = ['^https://x-access-token/', '^https://api\.github\.com/']
 
 # Why: the other 4 findings were `504 Gateway Timeout` answers of github.com for
 # links into this repository (README.md, CONTRIBUTING.md) and into
