@@ -144,7 +144,7 @@ cat <"$log_0_pipe" >"$log_1_pipe" &
 redirect_github_logs_pid="$!"
 exit_code=0
 if [ "${OTEL_GITHUB_INJECT_STEP:-TRUE}" = TRUE ]; then
-  otel_observe "$_OTEL_GITHUB_STEP_AGENT_INJECTION_FUNCTION" "$@" 1>>"$log_0_pipe" 2>>"$log_0_pipe" || exit_code="$?"
+  "$_OTEL_GITHUB_STEP_AGENT_INJECTION_FUNCTION" "$@" 1>>"$log_0_pipe" 2>>"$log_0_pipe" || exit_code="$?"
 else
   "$@" 1>>"$log_0_pipe" 2>>"$log_0_pipe" || exit_code="$?"
 fi
