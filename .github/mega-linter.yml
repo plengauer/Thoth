@@ -169,6 +169,9 @@ JSON_PRETTIER_FILTER_REGEX_EXCLUDE: "(^|/)dashboards/"
 # MegaLinter picks up the per-linter configs in .github/linters by their
 # default names, so nothing has to be configured here for them.
 #
+# .pylintrc: pylint only reports errors (as MegaLinter's default config does) and
+# ignores import-error, see the reasons in that file.
+#
 # .jscpd.json: jscpd runs in CLI lint mode `project`, so FILTER_REGEX_EXCLUDE
 # does not apply to it and the generated-file exclusions are repeated in its own
 # config. The duplication is intentional. jscpd rejects comments in its config
