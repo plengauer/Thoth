@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 
 _otel_gh_workflow_file() {
-  local ref="${3:-$(\gh api repos/"$1" --jq .default_branch 2>/dev/null)}" # SKIP_DEPENDENCY_CHECK
+  local ref="${3:-$(\gh api repos/"$1" --jq .default_branch 2>/dev/null)}"         # SKIP_DEPENDENCY_CHECK
   local path="$(\gh api repos/"$1"/actions/workflows/"$2" --jq .path 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
   \[ -n "$ref" ] && \[ -n "$path" ] || return 1
   \gh api -H 'Accept: application/vnd.github.raw' "repos/$1/contents/$path?ref=$ref" 2>/dev/null # SKIP_DEPENDENCY_CHECK
@@ -61,6 +61,144 @@ _otel_gh_url_matches() {
     $2) \return 0 ;;
     *) \return 1 ;;
   esac
+}
+
+# label and assignee changes carry no payload for a trace context either, so it is saved in the actions cache under an id of the event (see _otel_github_propagation_register).
+# the id is the number of the issue or pull request, the action as the event has it, and the hash of the lower case label name or user login, which must be the one the job-level github instrumentation derives from the event.
+# only what can be derived without asking: the labels and assignees named in the command, events of other repositories do not find the cache of this one, and @me is not resolved.
+# an entry is never replaced, so only the first of identical events on the same item is registered.
+_otel_gh_percent_decode() {
+  \printf '%b' "$(\printf '%s' "$1" | \sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')"
+}
+
+_otel_gh_register_item_event() {
+  _otel_github_propagation_register "item-$1-$2-$(\printf '%s' "$3" | \tr '[:upper:]' '[:lower:]' | \sha256sum | \cut -d ' ' -f 1)"
+}
+
+_otel_gh_register_item_events() {
+  _otel_github_propagation_available || \return 0
+  local repository="${GH_REPO:-}"
+  local number=""
+  local kind=""
+  local method=""
+  local path=""
+  local items=""
+  local previous=""
+  local field=""
+  local arg
+  case "${2:-} ${3:-}" in
+    'issue edit' | 'pr edit') local kind=edit ;;
+    'api '*) local kind=api ;;
+    *) \return 0 ;;
+  esac
+  shift
+  for arg in "$@"; do
+    local field=""
+    case "$previous" in
+      --add-label | --remove-label | --add-assignee | --remove-assignee)
+        if \[ "$kind" = edit ]; then local items="$items
+$previous $arg"; fi
+        local previous=""
+        continue
+        ;;
+      -R | --repo)
+        local repository="$arg"
+        local previous=""
+        continue
+        ;;
+      -X | --method)
+        local method="$arg"
+        local previous=""
+        continue
+        ;;
+      -f | -F | --field | --raw-field) local field="$arg" ;;
+    esac
+    case "$arg" in
+      --add-label=* | --remove-label=* | --add-assignee=* | --remove-assignee=*) if \[ "$kind" = edit ]; then local items="$items
+${arg%%=*} ${arg#*=}"; fi ;;
+      --repo=*) local repository="${arg#--repo=}" ;;
+      --method=*) local method="${arg#--method=}" ;;
+      -X?*) local method="${arg#-X}" ;;
+      -f?* | -F?*) if \[ -z "$field" ]; then local field="${arg#-?}"; fi ;;
+      --field=* | --raw-field=*) local field="${arg#*=}" ;;
+    esac
+    case "$field" in
+      labels=* | 'labels[]='*) local items="$items
+--add-label ${field#*=}" ;;
+      assignees=* | 'assignees[]='*) local items="$items
+--add-assignee ${field#*=}" ;;
+    esac
+    case "$arg" in
+      -*) ;;
+      *)
+        if \[ -z "$field" ]; then
+          # the first number of an edit and the first repos path of an api call, not the values of other options
+          case "$kind $arg" in
+            'edit #'[0-9]* | 'edit '[0-9]*) if \[ -z "$number" ]; then local number="${arg#\#}"; fi ;;
+            'api repos/'* | 'api /repos/'*) if \[ -z "$path" ]; then local path="${arg#/}"; fi ;;
+          esac
+        fi
+        ;;
+    esac
+    local previous="$arg"
+    case "$arg" in
+      --add-label | --remove-label | --add-assignee | --remove-assignee | -R | --repo | -X | --method | -f | -F | --field | --raw-field) ;;
+      *) local previous="" ;;
+    esac
+  done
+  if \[ "$kind" = api ]; then
+    # repos/<owner>/<repo>/issues/<number>/labels or assignees, a label to remove is part of the path
+    case "$path" in
+      repos/*/*/issues/*/labels | repos/*/*/issues/*/assignees | repos/*/*/issues/*/labels/*) ;;
+      *) \return 0 ;;
+    esac
+    local rest="${path#repos/}"
+    local repository="${rest%%/issues/*}"
+    local rest="${rest#*/issues/}"
+    local number="${rest%%/*}"
+    local rest="${rest#*/}"
+    local method="$(\printf '%s' "${method:-POST}" | \tr '[:lower:]' '[:upper:]')"
+    case "$rest $method" in
+      'labels POST') ;;
+      'labels/'* | 'assignees DELETE') ;;
+      'assignees POST') ;;
+      *) \return 0 ;;
+    esac
+    case "$rest $method" in
+      'labels/'*DELETE) local items="--remove-label $(_otel_gh_percent_decode "${rest#labels/}")" ;;
+      'labels/'*) \return 0 ;;
+      'assignees DELETE') local items="$(\printf '%s' "$items" | \sed 's/^--add-assignee /--remove-assignee /')" ;;
+    esac
+  fi
+  case "$number" in
+    '' | *[!0-9]*) \return 0 ;;
+  esac
+  # the cache is the one of this repository, so only events of this repository can find what is saved
+  \[ -z "$repository" ] || \[ "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" = "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')" ] || \return 0
+  local item flag value
+  while IFS= \read -r item; do
+    \[ -n "$item" ] || continue
+    local flag="${item%% *}"
+    local list="${item#* }"
+    while \[ -n "$list" ]; do
+      local value="${list%%,*}"
+      case "$list" in
+        *,*) local list="${list#*,}" ;;
+        *) local list="" ;;
+      esac
+      case "$value" in
+        '' | @*) continue ;;
+      esac
+      case "$flag" in
+        --add-label) _otel_gh_register_item_event "$number" labeled "$value" ;;
+        --remove-label) _otel_gh_register_item_event "$number" unlabeled "$value" ;;
+        --add-assignee) _otel_gh_register_item_event "$number" assigned "$value" ;;
+        --remove-assignee) _otel_gh_register_item_event "$number" unassigned "$value" ;;
+      esac
+    done
+  done <<_otel_gh_end_of_input
+$items
+_otel_gh_end_of_input
 }
 
 _otel_propagate_gh() {
@@ -235,7 +373,13 @@ _otel_propagate_gh() {
       \jq --argjson add_traceparent "$add_traceparent" --argjson add_b3 "$add_b3" --argjson add_tracestate "$add_tracestate" --argjson add_baggage "$add_baggage" --arg baggage "${BAGGAGE:-}" --arg traceparent "${TRACEPARENT:-}" --arg b3 "${B3:-}" --arg tracestate "${TRACESTATE:-}" "(${inputs_path:-.} // {} | has(\"traceparent\") or has(\"tracestate\")) as \$has_tracecontext | if \$add_traceparent and (\$has_tracecontext | not) then $inputs_path.traceparent = \$traceparent else . end | if \$add_b3 then $inputs_path.b3 //= \$b3 else . end | if \$add_tracestate and (\$has_tracecontext | not) then $inputs_path.tracestate = \$tracestate else . end | if \$add_baggage then $inputs_path.baggage //= \$baggage else . end" "$input_file" >"$input_file".tmp && \mv "$input_file".tmp "$input_file"
       if \[ "$is_json" = 1 ]; then local stdin_file="$input_file"; else \set -- "$@" --input "$input_file"; fi
     else
-      if \[ "$2" = api ]; then local prefix='inputs['; local suffix=']'; else local prefix=''; local suffix=''; fi
+      if \[ "$2" = api ]; then
+        local prefix='inputs['
+        local suffix=']'
+      else
+        local prefix=''
+        local suffix=''
+      fi
       if \[ "$add_traceparent" = true ]; then \set -- "$@" -f "${prefix}traceparent${suffix}=$TRACEPARENT"; fi
       if \[ "$add_b3" = true ]; then \set -- "$@" -f "${prefix}b3${suffix}=$B3"; fi
       if \[ "$add_tracestate" = true ]; then \set -- "$@" -f "${prefix}tracestate${suffix}=${TRACESTATE:-}"; fi
@@ -333,6 +477,7 @@ _otel_propagate_gh() {
       fi
     fi
   fi
+  _otel_gh_register_item_events "$@" || \true
   if \[ -n "$request_span_handle" ]; then otel_span_deactivate; fi
   local exit_code=0
   if \[ -n "$stdin_file" ]; then

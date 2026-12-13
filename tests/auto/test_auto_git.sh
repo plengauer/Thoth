@@ -32,6 +32,10 @@ assert_equals "service=git-upload-pack" "$(\echo "$span" | jq -r '.attributes."u
 assert_equals "GET" "$(\echo "$span" | jq -r '.attributes."http.request.method"')"
 assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."user_agent.original"')"
 assert_equals "200" "$(\echo "$span" | jq -r '.attributes."http.response.status_code"')"
+assert_equals "github.com" "$(\echo "$span" | jq -r '.attributes."http.request.header.host"[0]')"
+assert_equals "application/x-git-upload-pack-advertisement" "$(\echo "$span" | jq -r '.attributes."http.response.header.content-type"[0]')"
+assert_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.body.size"')"
+assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.size"')"
 
 span="$(resolve_span '.attributes."url.path" == "/octocat/Hello-World/git-upload-pack"')"
 assert_equals "POST" "$(\echo "$span" | jq -r '.name')"
@@ -40,3 +44,14 @@ assert_equals "$parent_id" "$(\echo "$span" | jq -r '.parent_id')"
 assert_equals "UNSET" "$(\echo "$span" | jq -r '.status.status_code')"
 assert_equals "POST" "$(\echo "$span" | jq -r '.attributes."http.request.method"')"
 assert_equals "200" "$(\echo "$span" | jq -r '.attributes."http.response.status_code"')"
+assert_equals "application/x-git-upload-pack-request" "$(\echo "$span" | jq -r '.attributes."http.request.header.content-type"[0]')"
+assert_equals "application/x-git-upload-pack-result" "$(\echo "$span" | jq -r '.attributes."http.response.header.content-type"[0]')"
+assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.body.size"')"
+assert_equals "$(\echo "$span" | jq -r '.attributes."http.request.header.content-length"[0]')" "$(\echo "$span" | jq -r '.attributes."http.request.body.size"')"
+assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.size"')"
+assert_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.header.authorization"')"
+if \echo x | \grep --line-buffered -q x 1>/dev/null 2>/dev/null; then
+  # with a grep that can filter the trace, the data is traced too, so the size of the response is known even though it is sent in chunks
+  assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.response.body.size"')"
+  assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.response.size"')"
+fi

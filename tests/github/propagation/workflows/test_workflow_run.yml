@@ -1,0 +1,34 @@
+name: Test workflow_run
+on:
+  workflow_run:
+    workflows:
+      - Test workflow_dispatch
+    types:
+      - completed
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo prepare
+  push:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] credentials are needed to push
+        with:
+          token: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+      # pushes propagate their trace context via the actions cache, which needs the runtime token in the environment of the git command
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN)
+            core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL)
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          mkdir -p trigger
+          echo "$GITHUB_RUN_ID" > trigger/relay.txt
+          git add trigger/relay.txt
+          git commit --message "relay"
+          git pull --rebase
+          git push
