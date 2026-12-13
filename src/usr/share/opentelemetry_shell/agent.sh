@@ -525,6 +525,8 @@ _otel_inject() {
     if \[ -n "$instrumentation" ]; then
       local instrumentation="${instrumentation% *}"
       local instrumentation="$(\printf '%s' "$instrumentation" | _otel_line_split | \grep -v '^OTEL_' | _otel_line_join)"
+    elif \[ "${OTEL_SHELL_CONFIG_MUTE_INTERNALS:-FALSE}" = TRUE ]; then
+      local instrumentation="" # nothing special to inject and internal spans are muted, so the command is just called
     else
       local instrumentation=_otel_observe
     fi
@@ -563,7 +565,8 @@ _otel_start_script() {
   elif ! \[ "${OTEL_SHELL_AUTO_INJECTED:-FALSE}" = TRUE ] && \[ -z "${TRACEPARENT:-}${B3:-}" ]; then
     _root_span_handle="$(otel_span_start SERVER "$(_otel_command_self)")"
   elif ! \[ "${OTEL_SHELL_AUTO_INJECTED:-FALSE}" = TRUE ] && \[ -n "${TRACEPARENT:-}${B3:-}" ]; then
-    _root_span_handle="$(otel_span_start INTERNAL "$(_otel_command_self)")"
+    # a process that joins an existing trace only contributes an internal span, so there is nothing to record if internals are muted (its children simply continue the trace of the caller)
+    if \[ "${OTEL_SHELL_CONFIG_MUTE_INTERNALS:-FALSE}" != TRUE ]; then _root_span_handle="$(otel_span_start INTERNAL "$(_otel_command_self)")"; fi
   fi
   if \[ -n "${_root_span_handle:-}" ]; then otel_span_activate "$_root_span_handle"; fi
   unset OTEL_SHELL_AUTO_INJECTED
