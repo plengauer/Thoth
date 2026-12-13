@@ -51,38 +51,10 @@ _otel_inject_git_arguments() {
   done
 }
 
-# saves the trace context under a commit in the actions cache, so that workflows triggered by pushing that commit can join the trace (see the job-level github instrumentation).
-# the cache functions of the github actions of this project are reused, the job-level instrumentation tells where to find them.
-# they run in a bash that is called with a backslash, so it is not injected, and nothing it calls is instrumented.
-# the context is a directory with one file per value (traceparent, tracestate, b3, baggage), like the contexts the github instrumentation passes between jobs and workflows.
-_otel_git_cache_context() {
-  local context_dir="/tmp/opentelemetry_shell.github.push_propagation/$1"
-  if \mkdir -p "$context_dir" 2>/dev/null &&
-    { \[ -z "$2" ] || \printf '%s\n' "$2" >"$context_dir"/traceparent; } 2>/dev/null &&
-    { \[ -z "$3" ] || \printf '%s\n' "$3" >"$context_dir"/tracestate; } 2>/dev/null &&
-    { \[ -z "$4" ] || \printf '%s\n' "$4" >"$context_dir"/b3; } 2>/dev/null &&
-    { \[ -z "$5" ] || \printf '%s\n' "$5" >"$context_dir"/baggage; } 2>/dev/null; then
-    \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "opentelemetry propagation $1" "$context_dir" 1>/dev/null 2>/dev/null || true # SKIP_DEPENDENCY_CHECK
-  fi
-  \rm -rf "$context_dir" 2>/dev/null || true
-}
-
-# registers the trace context for every commit a push is about to send, right before it is sent.
+# registers the trace context for every commit a push is about to send, right before it is sent (see _otel_github_propagation_register).
 # this needs the runtime token of github actions in the environment, without it, no context is propagated.
 _otel_git_push_register() {
-  \[ "${GITHUB_ACTIONS:-}" = true ] && \[ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${ACTIONS_RESULTS_URL:-}" ] || return 0
-  \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ] || return 0
-  local traceparent=""
-  local tracestate=""
-  local b3=""
-  local baggage=""
-  if \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext; then
-    local traceparent="$TRACEPARENT"
-    if \[ -n "${TRACESTATE:-}" ]; then local tracestate="$(\printf '%s' "$TRACESTATE" | \tr -d '\r\n')"; fi
-  fi
-  if \[ -n "${B3:-}" ] && _otel_propagator_enabled b3; then local b3="$B3"; fi
-  if \[ -n "${BAGGAGE:-}" ] && _otel_propagator_enabled baggage; then local baggage="$(\printf '%s' "$BAGGAGE" | \tr -d '\r\n')"; fi
-  \[ -n "$traceparent$b3$baggage" ] || return 0
+  _otel_github_propagation_available || return 0
   local executable="$1"
   shift
   local directory=""
@@ -180,16 +152,13 @@ $refspecs
 _otel_git_end_of_input
   fi
   if \[ -z "$(\printf '%s' "$revisions" | \tr -d '\n')" ]; then return 0; fi
-  # the cache functions are written for bash (called without injection, see above), so without it the context is just not saved
-  # this runs bash like the save does, because type and command -v also report the alias of the bash instrumentation
-  \bash -c : 1>/dev/null 2>/dev/null || return 0 # SKIP_DEPENDENCY_CHECK
   while IFS= \read -r revision; do
     \[ -n "$revision" ] || continue
     local sha="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} rev-parse --verify --quiet "$revision^{commit}" 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
     case "$sha" in
       '' | *[!0-9a-f]*) continue ;;
     esac
-    _otel_git_cache_context "$sha" "$traceparent" "$tracestate" "$b3" "$baggage" || true
+    _otel_github_propagation_register "$sha" || true
   done <<_otel_git_end_of_input
 $revisions
 _otel_git_end_of_input
