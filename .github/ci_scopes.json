@@ -1,0 +1,75 @@
+[
+  {
+    "path": "VERSION",
+    "run": ["build", "shell", "github"],
+    "why": "release version, names every package"
+  },
+  {
+    "path": "src/",
+    "run": ["build", "shell", "github"],
+    "why": "the packaged product"
+  },
+  {
+    "path": "meta/",
+    "run": ["build", "shell", "github"],
+    "why": "packaging, dependencies"
+  },
+  { "path": "actions/", "run": ["github"], "why": "GitHub actions" },
+  { "path": "tests/", "run": ["shell"], "why": "shell tests" },
+  {
+    "path": "INSTALL.sh",
+    "run": ["shell"],
+    "why": "installer, exercised by shell tests"
+  },
+  {
+    "path": "README.md",
+    "run": ["github"],
+    "why": "deploy test extracts the workflow from it"
+  },
+  {
+    "path": ".github/images.json",
+    "run": ["shell"],
+    "why": "container images for shell tests"
+  },
+  {
+    "path": ".github/ci_scopes.json",
+    "run": ["build", "shell", "github"],
+    "why": "this file"
+  },
+  {
+    "path": ".github/workflows/ci.yml",
+    "run": ["build", "shell", "github"],
+    "why": "orchestration"
+  },
+  {
+    "path": ".github/workflows/test.yml",
+    "run": ["build", "shell", "github"],
+    "why": "orchestration"
+  },
+  {
+    "path": ".github/workflows/build.yml",
+    "run": ["build", "shell", "github"],
+    "why": "build, and everything consuming its output"
+  },
+  {
+    "path": ".github/workflows/test_shell.yml",
+    "run": ["shell"],
+    "why": "shell tests"
+  },
+  {
+    "path": ".github/workflows/test_github.yml",
+    "run": ["github"],
+    "why": "github tests"
+  },
+  {
+    "path": ".github/",
+    "run": [],
+    "why": "everything else under .github is not exercised here (longest path wins)"
+  },
+  { "path": "demos/", "run": [], "why": "refreshed by its own workflow" },
+  { "path": "dashboards/", "run": [], "why": "not exercised" },
+  { "path": "action.yml", "run": [], "why": "marketplace stub" },
+  { "path": "CONTRIBUTING.md", "run": [], "why": "docs" },
+  { "path": "FORK.md", "run": [], "why": "docs" },
+  { "path": "LICENSE", "run": [], "why": "docs" }
+]
