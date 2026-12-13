@@ -16,31 +16,43 @@ public final class RootContextAgent {
     private RootContextAgent() {
     }
 
-    public static void premain(String args, Instrumentation instrumentation) {
-        String propagators = System.getenv("OTEL_PROPAGATORS");
-        for (String propagator : (propagators == null || propagators.isEmpty() ? "tracecontext,baggage" : propagators).split(",")) {
-            String traceparent = System.getenv("TRACEPARENT");
-            String b3 = System.getenv("B3");
-            if ("tracecontext".equals(propagator) && traceparent != null) {
-                String[] parts = traceparent.split("-");
-                if (parts.length >= 4) {
-                    attach(parts[1], parts[2], TraceFlags.fromHex(parts[3], 0));
-                }
-            } else if ("b3".equals(propagator) && b3 != null) {
-                String[] parts = b3.split("-");
-                if (parts.length >= 2) {
-                    String traceId = parts[0].length() == 16 ? "0000000000000000" + parts[0] : parts[0];
-                    boolean sampled = parts.length < 3 || "1".equals(parts[2]) || "d".equals(parts[2]);
-                    attach(traceId, parts[1], sampled ? TraceFlags.getSampled() : TraceFlags.getDefault());
-                }
-            } else if ("baggage".equals(propagator)) {
-                W3CBaggagePropagator.getInstance().extract(Context.current(), System.getenv(), new EnvironmentGetter()).makeCurrent();
-            }
+    public static void premain(final String args, final Instrumentation instrumentation) {
+        final String propagators = System.getenv("OTEL_PROPAGATORS");
+        for (final String propagator : (propagators == null || propagators.isEmpty() ? "tracecontext,baggage" : propagators).split(",")) {
+            propagate(propagator);
         }
     }
 
-    private static void attach(String traceId, String spanId, TraceFlags flags) {
-        SpanContext spanContext = SpanContext.create(traceId, spanId, flags, TraceState.getDefault());
+    private static void propagate(final String propagator) {
+        final String traceparent = System.getenv("TRACEPARENT");
+        final String singleHeader = System.getenv("B3");
+        if ("tracecontext".equals(propagator) && traceparent != null) {
+            attachTraceContext(traceparent);
+        } else if ("b3".equals(propagator) && singleHeader != null) {
+            attachB3(singleHeader);
+        } else if ("baggage".equals(propagator)) {
+            W3CBaggagePropagator.getInstance().extract(Context.current(), System.getenv(), new EnvironmentGetter()).makeCurrent();
+        }
+    }
+
+    private static void attachTraceContext(final String traceparent) {
+        final String[] parts = traceparent.split("-");
+        if (parts.length >= 4) {
+            attach(parts[1], parts[2], TraceFlags.fromHex(parts[3], 0));
+        }
+    }
+
+    private static void attachB3(final String singleHeader) {
+        final String[] parts = singleHeader.split("-");
+        if (parts.length >= 2) {
+            final String traceId = parts[0].length() == 16 ? "0000000000000000" + parts[0] : parts[0];
+            final boolean sampled = parts.length < 3 || "1".equals(parts[2]) || "d".equals(parts[2]);
+            attach(traceId, parts[1], sampled ? TraceFlags.getSampled() : TraceFlags.getDefault());
+        }
+    }
+
+    private static void attach(final String traceId, final String spanId, final TraceFlags flags) {
+        final SpanContext spanContext = SpanContext.create(traceId, spanId, flags, TraceState.getDefault());
         if (spanContext.isValid()) {
             Context.current().with(Span.wrap(spanContext)).makeCurrent();
         }
@@ -48,12 +60,12 @@ public final class RootContextAgent {
 
     private static final class EnvironmentGetter implements TextMapGetter<Map<String, String>> {
         @Override
-        public Iterable<String> keys(Map<String, String> environment) {
+        public Iterable<String> keys(final Map<String, String> environment) {
             return environment.keySet();
         }
 
         @Override
-        public String get(Map<String, String> environment, String key) {
+        public String get(final Map<String, String> environment, final String key) {
             return environment.get(key.toUpperCase(Locale.ROOT));
         }
     }

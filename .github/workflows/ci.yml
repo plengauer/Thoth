@@ -6,7 +6,112 @@ on:
         type: string
         required: true
 jobs:
+  determine-scope:
+    runs-on: ubuntu-slim
+    outputs:
+      build: ${{ steps.scope.outputs.build }}
+      shell: ${{ steps.scope.outputs.shell }}
+      github: ${{ steps.scope.outputs.github }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
+    steps:
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+        with:
+          secrets_to_redact: '["${{ github.token }}"]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 2 # pull requests only need the merge commit and its base, pushes fetch their base commit below, the diff compares two trees so the number of commits in between does not matter
+      - id: scope # decides what to run from the changed paths and .github/ci_scopes.json, anything unclear runs everything
+        env:
+          KILL_SWITCH: ${{ vars.CI_OPTIMIZATION_KILL_SWITCH }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -o pipefail
+          selected='build shell github'
+          if [ -z "$KILL_SWITCH" ]; then
+            case "$EVENT" in
+              pull_request) base=HEAD^1 ;; # ref is the merge commit
+              push) base="$BEFORE"; git fetch --quiet --no-tags --depth=1 origin "$BEFORE" || base= ;;
+              *) base= ;;
+            esac
+            if [ -n "$base" ] && files="$(git diff --name-only "$base" HEAD)" && [ -n "$files" ]; then
+              selected="$(printf '%s\n' "$files" | jq -Rr --slurpfile rules .github/ci_scopes.json '
+                . as $file
+                | [ $rules[0][] | select(.path as $p | $file == $p or (($p | endswith("/")) and ($file | startswith($p)))) ]
+                | (max_by(.path | length) // { run: ["build", "shell", "github"] })
+                | .run[]
+              ' | sort -u | tr '\n' ' ')" || selected='build shell github'
+            fi
+          fi
+          for job in build shell github; do
+            case " $selected " in *" $job "*) echo "$job=true" ;; *) echo "$job=false" ;; esac
+          done | tee -a "$GITHUB_OUTPUT"
+  reuse-main-packages: # tests need packages, if nothing relevant changed take the latest ones built on main instead of building
+    needs: determine-scope
+    if: ${{ needs.determine-scope.outputs.build != 'true' && (needs.determine-scope.outputs.shell == 'true' || needs.determine-scope.outputs.github == 'true') }}
+    runs-on: ubuntu-slim
+    outputs:
+      miss: ${{ steps.find.outputs.miss }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
+    steps:
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+        with:
+          secrets_to_redact: '["${{ github.token }}"]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - id: find # newest successful run on main that still has all packages of exactly this VERSION, otherwise miss (= build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          miss=true
+          for row in $(gh run list --workflow test.yml --branch main --event push --status success --limit 30 --json databaseId,headSha --jq '.[] | "\(.databaseId):\(.headSha)"'); do
+            run_id="${row%%:*}"; sha="${row##*:}"
+            rm -rf packages && mkdir packages
+            gh run download "$run_id" --pattern 'packages.*' --dir packages 2>/dev/null || continue
+            [ -r packages/packages.deb."$sha"/opentelemetry-shell_"$(cat VERSION)"_all.deb ] || continue
+            [ -d packages/packages.rpm."$sha" ] && [ -d packages/packages.apk."$sha" ] || continue
+            miss=false
+            break
+          done
+          echo "miss=$miss" >> "$GITHUB_OUTPUT"
+      - if: ${{ steps.find.outputs.miss == 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages.deb.${{ inputs.ref }}
+          path: packages/packages.deb.*/*
+          if-no-files-found: error
+      - if: ${{ steps.find.outputs.miss == 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages.rpm.${{ inputs.ref }}
+          path: packages/packages.rpm.*/*
+          if-no-files-found: error
+      - if: ${{ steps.find.outputs.miss == 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages.apk.${{ inputs.ref }}
+          path: packages/packages.apk.*/*
+          if-no-files-found: error
   build:
+    needs: [determine-scope, reuse-main-packages]
+    if: ${{ !cancelled() && needs.determine-scope.result == 'success' && (needs.determine-scope.outputs.build == 'true' || needs.reuse-main-packages.outputs.miss == 'true') }}
     concurrency:
       group: ci.build
       queue: max
@@ -18,7 +123,8 @@ jobs:
       ref: ${{ inputs.ref }}
     secrets: inherit
   shell:
-    needs: build
+    needs: [determine-scope, reuse-main-packages, build]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.determine-scope.outputs.shell == 'true' }}
     concurrency:
       group: ci.shell
       queue: max
@@ -30,7 +136,8 @@ jobs:
       ref: ${{ inputs.ref }}
     secrets: inherit
   github:
-    needs: build
+    needs: [determine-scope, reuse-main-packages, build]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.determine-scope.outputs.github == 'true' }}
     concurrency:
       group: ci.github
       queue: max
@@ -53,11 +160,10 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
     secrets: inherit
-  join:
-    needs: [shell, github]
+  all: # DELETE ME ONCE THE RULESETS ARE CHANGED TO THE NEW CHECKS BELOW
+    if: ${{ always() }}
+    needs: [determine-scope, reuse-main-packages, build, shell, github]
     runs-on: ubuntu-slim
-    outputs:
-      success: ${{ steps.tests.outputs.success }}
     permissions:
       contents: none
       actions: read
@@ -70,15 +176,18 @@ jobs:
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
         with:
           secrets_to_redact: '["${{ github.token }}"]'
-      - id: tests
-        run: echo "success=true" >> "$GITHUB_OUTPUT"
-  all:
-    if: ${{ success() || failure() }} # this is because we need this to fail and not skipped to avoid PRs getting merged without this passing
-    needs: join
+      - env: # skipped is fine, that is what the optimization does
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
+        run: '[ "$FAILED" = false ] && [ "$CANCELLED" = false ]'
+  report-results: # reports the results as commit statuses, so that the branch protection can require them instead of "all" (then "all" can be deleted)
+    if: ${{ always() }}
+    needs: [determine-scope, reuse-main-packages, build, shell, github]
     runs-on: ubuntu-slim
     permissions:
       contents: none
       actions: read
+      statuses: write
     env:
       OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
     steps:
@@ -89,6 +198,36 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}"]'
       - env:
-          SUCCESS: ${{ needs.join.outputs.success }}
+          RESULT_DETERMINE_SCOPE: ${{ needs.determine-scope.result }}
+          RESULT_REUSE: ${{ needs.reuse-main-packages.result }}
+          RESULT_BUILD: ${{ needs.build.result }}
+          RESULT_SHELL: ${{ needs.shell.result }}
+          RESULT_GITHUB: ${{ needs.github.result }}
+          STATUS_SHA: ${{ github.event.pull_request.head.sha || inputs.ref }} # statuses of a PR belong to its head, not to the merge commit
+          GH_TOKEN: ${{ github.token }}
         run: |
-          [ "$SUCCESS" = 'true' ]
+          combine() {
+            for result in failure cancelled success; do
+              for r in "$@"; do [ "$r" = "$result" ] && { echo "$result"; return; }; done
+            done
+            echo skipped
+          }
+          # skipped is fine (that is what the optimization does) and reported as success, cancelled is not and reported as error
+          report() {
+            case "$2" in
+              success) state=success; description="$3" ;;
+              skipped) state=success; description="skipped, $3" ;;
+              cancelled) state=error; description="cancelled, $3" ;;
+              *) state=failure; description="$3" ;;
+            esac
+            # best effort, the token is read-only for forks and bots, the verdict of "all" does not depend on it
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$STATUS_SHA" -f state="$state" -f context="$1" -f description="$description" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null \
+              || echo "::warning::Could not report the status $1"
+          }
+          summary="build $RESULT_BUILD, shell $RESULT_SHELL, github $RESULT_GITHUB"
+          report ci "$(combine "$RESULT_DETERMINE_SCOPE" "$RESULT_REUSE" "$RESULT_BUILD" "$RESULT_SHELL" "$RESULT_GITHUB")" "$summary"
+          report build "$(combine "$RESULT_BUILD")" "build $RESULT_BUILD"
+          report "test / shell" "$(combine "$RESULT_SHELL")" "shell tests $RESULT_SHELL"
+          report "test / github" "$(combine "$RESULT_GITHUB")" "github tests $RESULT_GITHUB"
+          report test "$(combine "$RESULT_SHELL" "$RESULT_GITHUB")" "shell tests $RESULT_SHELL, github tests $RESULT_GITHUB"
