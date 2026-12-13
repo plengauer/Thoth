@@ -1,5 +1,5 @@
 {
-  "resourceSpans": [
+  "resourceMetrics": [
     {
       "resource": {
         "attributes": [
@@ -18,19 +18,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.61.1"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "a7dbf117-f853-4562-8c81-87b66518a539"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -66,25 +54,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/e97bdf23-1132-4966-ba28-292fb8b62324/resourceGroups/azure-centralus-general-e97bdf23-1132-4966-ba28-292fb8b62324/providers/Microsoft.Compute/virtualMachines/I5b9E6DDRINze2"
+              "stringValue": "/subscriptions/8d478f51-c61d-4849-b215-1f4ddcf04c25/resourceGroups/azure-centralus-general-8d478f51-c61d-4849-b215-1f4ddcf04c25/providers/Microsoft.Compute/virtualMachines/NF2S5KztWr0CFn"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "f5967b7c-34f5-4ffe-9644-e89defeb938b"
+              "stringValue": "420b767a-875c-463a-9ddc-1ea154d5f0cb"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "I5b9E6DDRINze2"
+              "stringValue": "NF2S5KztWr0CFn"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v7"
+              "stringValue": "Standard_D4ds_v6"
             }
           },
           {
@@ -96,19 +84,527 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "420b767a-875c-463a-9ddc-1ea154d5f0cb"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "4220"
+              "intValue": "2895"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "4219"
+              "intValue": "2564"
+            }
+          },
+          {
+            "key": "process.executable.name",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.executable.path",
+            "value": {
+              "stringValue": "/usr/bin/bash"
+            }
+          },
+          {
+            "key": "process.command_line",
+            "value": {
+              "stringValue": "bash -e demo.sh"
+            }
+          },
+          {
+            "key": "process.command",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.owner",
+            "value": {
+              "stringValue": "runner"
+            }
+          },
+          {
+            "key": "process.runtime.name",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.runtime.description",
+            "value": {
+              "stringValue": "Bourne Again Shell"
+            }
+          },
+          {
+            "key": "process.runtime.version",
+            "value": {
+              "stringValue": "5.3-2ubuntu1"
+            }
+          },
+          {
+            "key": "process.runtime.options",
+            "value": {
+              "stringValue": "ehB"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "shell",
+            "version": "5.69.0"
+          },
+          "metrics": [
+            {
+              "name": "http.client.open_connections",
+              "description": "Number of outbound HTTP connections that are currently active or idle on the client",
+              "unit": "{connection}",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "attributes": [
+                      {
+                        "key": "network.protocol.name",
+                        "value": {
+                          "stringValue": "http"
+                        }
+                      },
+                      {
+                        "key": "network.peer.address",
+                        "value": {
+                          "stringValue": "127.0.0.1"
+                        }
+                      },
+                      {
+                        "key": "server.address",
+                        "value": {
+                          "stringValue": "127.0.0.1"
+                        }
+                      },
+                      {
+                        "key": "server.port",
+                        "value": {
+                          "intValue": "12345"
+                        }
+                      },
+                      {
+                        "key": "url.scheme",
+                        "value": {
+                          "stringValue": "http"
+                        }
+                      },
+                      {
+                        "key": "http.connection.state",
+                        "value": {
+                          "stringValue": "active"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1797191705062841895",
+                    "timeUnixNano": "1797191705757394393",
+                    "asInt": "1"
+                  }
+                ],
+                "aggregationTemporality": 2
+              }
+            },
+            {
+              "name": "http.client.active_requests",
+              "description": "Number of active HTTP requests",
+              "unit": "{request}",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "attributes": [
+                      {
+                        "key": "server.address",
+                        "value": {
+                          "stringValue": "127.0.0.1"
+                        }
+                      },
+                      {
+                        "key": "server.port",
+                        "value": {
+                          "intValue": "12345"
+                        }
+                      },
+                      {
+                        "key": "url.scheme",
+                        "value": {
+                          "stringValue": "http"
+                        }
+                      },
+                      {
+                        "key": "http.request.method",
+                        "value": {
+                          "stringValue": "GET"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1797191705066315647",
+                    "timeUnixNano": "1797191705757394393",
+                    "asInt": "1"
+                  }
+                ],
+                "aggregationTemporality": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "shell"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "5.69.0"
+            }
+          },
+          {
+            "key": "azure.vm.scaleset.name",
+            "value": {
+              "stringValue": ""
+            }
+          },
+          {
+            "key": "azure.vm.sku",
+            "value": {
+              "stringValue": ""
+            }
+          },
+          {
+            "key": "cloud.platform",
+            "value": {
+              "stringValue": "azure_vm"
+            }
+          },
+          {
+            "key": "cloud.provider",
+            "value": {
+              "stringValue": "azure"
+            }
+          },
+          {
+            "key": "cloud.region",
+            "value": {
+              "stringValue": "centralus"
+            }
+          },
+          {
+            "key": "cloud.resource_id",
+            "value": {
+              "stringValue": "/subscriptions/8d478f51-c61d-4849-b215-1f4ddcf04c25/resourceGroups/azure-centralus-general-8d478f51-c61d-4849-b215-1f4ddcf04c25/providers/Microsoft.Compute/virtualMachines/NF2S5KztWr0CFn"
+            }
+          },
+          {
+            "key": "host.id",
+            "value": {
+              "stringValue": "420b767a-875c-463a-9ddc-1ea154d5f0cb"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "NF2S5KztWr0CFn"
+            }
+          },
+          {
+            "key": "host.type",
+            "value": {
+              "stringValue": "Standard_D4ds_v6"
+            }
+          },
+          {
+            "key": "os.type",
+            "value": {
+              "stringValue": "linux"
+            }
+          },
+          {
+            "key": "os.version",
+            "value": {
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "420b767a-875c-463a-9ddc-1ea154d5f0cb"
+            }
+          },
+          {
+            "key": "process.pid",
+            "value": {
+              "intValue": "2895"
+            }
+          },
+          {
+            "key": "process.parent_pid",
+            "value": {
+              "intValue": "2564"
+            }
+          },
+          {
+            "key": "process.executable.name",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.executable.path",
+            "value": {
+              "stringValue": "/usr/bin/bash"
+            }
+          },
+          {
+            "key": "process.command_line",
+            "value": {
+              "stringValue": "bash -e demo.sh"
+            }
+          },
+          {
+            "key": "process.command",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.owner",
+            "value": {
+              "stringValue": "runner"
+            }
+          },
+          {
+            "key": "process.runtime.name",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.runtime.description",
+            "value": {
+              "stringValue": "Bourne Again Shell"
+            }
+          },
+          {
+            "key": "process.runtime.version",
+            "value": {
+              "stringValue": "5.3-2ubuntu1"
+            }
+          },
+          {
+            "key": "process.runtime.options",
+            "value": {
+              "stringValue": "ehB"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "shell",
+            "version": "5.69.0"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "1797191705047368448",
+              "observedTimeUnixNano": "1797191705047381212",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "--2026-12-13 19:55:05--  http://127.0.0.1:12345/"
+              },
+              "flags": 3,
+              "traceId": "e92c0e225641a90471b82c52fb461679",
+              "spanId": "c74653514ec5d3bd"
+            },
+            {
+              "timeUnixNano": "1797191705047996160",
+              "observedTimeUnixNano": "1797191705048010666",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "Connecting to 127.0.0.1:12345... connected."
+              },
+              "flags": 3,
+              "traceId": "e92c0e225641a90471b82c52fb461679",
+              "spanId": "c74653514ec5d3bd"
+            },
+            {
+              "timeUnixNano": "1797191705738972928",
+              "observedTimeUnixNano": "1797191705738992353",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "HTTP request sent, awaiting response... 418 I'm a teapot"
+              },
+              "flags": 3,
+              "traceId": "e92c0e225641a90471b82c52fb461679",
+              "spanId": "c74653514ec5d3bd"
+            },
+            {
+              "timeUnixNano": "1797191705741884160",
+              "observedTimeUnixNano": "1797191705741899689",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "2026-12-13 19:55:05 ERROR 418: I'm a teapot."
+              },
+              "flags": 3,
+              "traceId": "e92c0e225641a90471b82c52fb461679",
+              "spanId": "c74653514ec5d3bd"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "shell"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "5.69.0"
+            }
+          },
+          {
+            "key": "azure.vm.scaleset.name",
+            "value": {
+              "stringValue": ""
+            }
+          },
+          {
+            "key": "azure.vm.sku",
+            "value": {
+              "stringValue": ""
+            }
+          },
+          {
+            "key": "cloud.platform",
+            "value": {
+              "stringValue": "azure_vm"
+            }
+          },
+          {
+            "key": "cloud.provider",
+            "value": {
+              "stringValue": "azure"
+            }
+          },
+          {
+            "key": "cloud.region",
+            "value": {
+              "stringValue": "centralus"
+            }
+          },
+          {
+            "key": "cloud.resource_id",
+            "value": {
+              "stringValue": "/subscriptions/8d478f51-c61d-4849-b215-1f4ddcf04c25/resourceGroups/azure-centralus-general-8d478f51-c61d-4849-b215-1f4ddcf04c25/providers/Microsoft.Compute/virtualMachines/NF2S5KztWr0CFn"
+            }
+          },
+          {
+            "key": "host.id",
+            "value": {
+              "stringValue": "420b767a-875c-463a-9ddc-1ea154d5f0cb"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "NF2S5KztWr0CFn"
+            }
+          },
+          {
+            "key": "host.type",
+            "value": {
+              "stringValue": "Standard_D4ds_v6"
+            }
+          },
+          {
+            "key": "os.type",
+            "value": {
+              "stringValue": "linux"
+            }
+          },
+          {
+            "key": "os.version",
+            "value": {
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "420b767a-875c-463a-9ddc-1ea154d5f0cb"
+            }
+          },
+          {
+            "key": "process.pid",
+            "value": {
+              "intValue": "3915"
+            }
+          },
+          {
+            "key": "process.parent_pid",
+            "value": {
+              "intValue": "3914"
             }
           },
           {
@@ -156,13 +652,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "0.5.12-6ubuntu5"
+              "stringValue": "0.5.12-12ubuntu3"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "e"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -171,18 +673,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.61.1"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "f89b4065aa341312b64ff014672d7d03",
-              "spanId": "c7553c593562d65f",
-              "parentSpanId": "08fabd70a1700dec",
+              "traceId": "e92c0e225641a90471b82c52fb461679",
+              "spanId": "907bd887f66c219f",
+              "parentSpanId": "6cc77ebdf4361a08",
               "flags": 768,
               "name": "printf HTTP/1.1 418 I'm a teapot",
               "kind": 1,
-              "startTimeUnixNano": "1787425175748178688",
-              "endTimeUnixNano": "1787425175753824000",
+              "startTimeUnixNano": "1797191705609771520",
+              "endTimeUnixNano": "1797191705620196096",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -224,14 +726,14 @@
               "status": {}
             },
             {
-              "traceId": "f89b4065aa341312b64ff014672d7d03",
-              "spanId": "08fabd70a1700dec",
-              "parentSpanId": "3cfecbece46dfec2",
+              "traceId": "e92c0e225641a90471b82c52fb461679",
+              "spanId": "6cc77ebdf4361a08",
+              "parentSpanId": "9c0ff2197c7c25ab",
               "flags": 768,
               "name": "GET",
               "kind": 2,
-              "startTimeUnixNano": "1787425175741327104",
-              "endTimeUnixNano": "1787425175802850816",
+              "startTimeUnixNano": "1797191705598744064",
+              "endTimeUnixNano": "1797191705749529600",
               "attributes": [
                 {
                   "key": "network.transport",
@@ -248,7 +750,7 @@
                 {
                   "key": "network.peer.port",
                   "value": {
-                    "intValue": "55706"
+                    "intValue": "33374"
                   }
                 },
                 {
@@ -272,7 +774,7 @@
                 {
                   "key": "client.port",
                   "value": {
-                    "intValue": "55706"
+                    "intValue": "33374"
                   }
                 },
                 {
@@ -332,21 +834,21 @@
               ],
               "links": [
                 {
-                  "traceId": "6a057c96ae21ce9d6622b748f7c7a886",
-                  "spanId": "bf2a3b7f15d0a741",
+                  "traceId": "0bc8bd58b2553d2d2c9e3f798515b5ce",
+                  "spanId": "ed45ead264dcdf2f",
                   "flags": 768
                 }
               ],
               "status": {}
             },
             {
-              "traceId": "6a057c96ae21ce9d6622b748f7c7a886",
-              "spanId": "bf2a3b7f15d0a741",
+              "traceId": "0bc8bd58b2553d2d2c9e3f798515b5ce",
+              "spanId": "ed45ead264dcdf2f",
               "flags": 256,
               "name": "send/receive",
               "kind": 5,
-              "startTimeUnixNano": "1787425175541944576",
-              "endTimeUnixNano": "1787425175804145664",
+              "startTimeUnixNano": "1797191705451548416",
+              "endTimeUnixNano": "1797191705753067520",
               "attributes": [
                 {
                   "key": "network.transport",
@@ -363,7 +865,7 @@
                 {
                   "key": "network.peer.port",
                   "value": {
-                    "intValue": "55706"
+                    "intValue": "33374"
                   }
                 },
                 {
@@ -387,14 +889,14 @@
                 {
                   "key": "client.port",
                   "value": {
-                    "intValue": "55706"
+                    "intValue": "33374"
                   }
                 }
               ],
               "links": [
                 {
-                  "traceId": "f89b4065aa341312b64ff014672d7d03",
-                  "spanId": "08fabd70a1700dec",
+                  "traceId": "e92c0e225641a90471b82c52fb461679",
+                  "spanId": "6cc77ebdf4361a08",
                   "flags": 768
                 }
               ],
@@ -422,19 +924,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.61.1"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "95731ed5-b548-499f-9125-bedf9b380f7d"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -470,25 +960,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/e97bdf23-1132-4966-ba28-292fb8b62324/resourceGroups/azure-centralus-general-e97bdf23-1132-4966-ba28-292fb8b62324/providers/Microsoft.Compute/virtualMachines/I5b9E6DDRINze2"
+              "stringValue": "/subscriptions/8d478f51-c61d-4849-b215-1f4ddcf04c25/resourceGroups/azure-centralus-general-8d478f51-c61d-4849-b215-1f4ddcf04c25/providers/Microsoft.Compute/virtualMachines/NF2S5KztWr0CFn"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "f5967b7c-34f5-4ffe-9644-e89defeb938b"
+              "stringValue": "420b767a-875c-463a-9ddc-1ea154d5f0cb"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "I5b9E6DDRINze2"
+              "stringValue": "NF2S5KztWr0CFn"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v7"
+              "stringValue": "Standard_D4ds_v6"
             }
           },
           {
@@ -500,19 +990,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "420b767a-875c-463a-9ddc-1ea154d5f0cb"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "3316"
+              "intValue": "2895"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "2718"
+              "intValue": "2564"
             }
           },
           {
@@ -560,13 +1056,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "ehB"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -575,18 +1077,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.61.1"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "f89b4065aa341312b64ff014672d7d03",
-              "spanId": "3cfecbece46dfec2",
-              "parentSpanId": "49fbbfe93b9f945e",
+              "traceId": "e92c0e225641a90471b82c52fb461679",
+              "spanId": "9c0ff2197c7c25ab",
+              "parentSpanId": "c74653514ec5d3bd",
               "flags": 768,
               "name": "GET",
               "kind": 3,
-              "startTimeUnixNano": "1787425175181674496",
-              "endTimeUnixNano": "1787425175800316928",
+              "startTimeUnixNano": "1797191705008725760",
+              "endTimeUnixNano": "1797191705741174016",
               "attributes": [
                 {
                   "key": "network.protocol.name",
@@ -666,14 +1168,14 @@
               }
             },
             {
-              "traceId": "f89b4065aa341312b64ff014672d7d03",
-              "spanId": "49fbbfe93b9f945e",
-              "parentSpanId": "13dd6a167c651595",
+              "traceId": "e92c0e225641a90471b82c52fb461679",
+              "spanId": "c74653514ec5d3bd",
+              "parentSpanId": "ee306837e1e465ae",
               "flags": 768,
               "name": "wget http://127.0.0.1:12345",
               "kind": 1,
-              "startTimeUnixNano": "1787425175066949888",
-              "endTimeUnixNano": "1787425175801518336",
+              "startTimeUnixNano": "1797191704989060352",
+              "endTimeUnixNano": "1797191705742342400",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -735,14 +1237,14 @@
               }
             },
             {
-              "traceId": "f89b4065aa341312b64ff014672d7d03",
-              "spanId": "39259eb0d3f4befc",
-              "parentSpanId": "13dd6a167c651595",
+              "traceId": "e92c0e225641a90471b82c52fb461679",
+              "spanId": "6df3d8994e4dd424",
+              "parentSpanId": "ee306837e1e465ae",
               "flags": 768,
               "name": "true",
               "kind": 1,
-              "startTimeUnixNano": "1787425175804446464",
-              "endTimeUnixNano": "1787425175810070784",
+              "startTimeUnixNano": "1797191705746279424",
+              "endTimeUnixNano": "1797191705753935360",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -790,516 +1292,14 @@
               "status": {}
             },
             {
-              "traceId": "f89b4065aa341312b64ff014672d7d03",
-              "spanId": "13dd6a167c651595",
+              "traceId": "e92c0e225641a90471b82c52fb461679",
+              "spanId": "ee306837e1e465ae",
               "flags": 256,
               "name": "bash -e demo.sh",
               "kind": 2,
-              "startTimeUnixNano": "1787425175061098496",
-              "endTimeUnixNano": "1787425175810231552",
+              "startTimeUnixNano": "1797191704981848576",
+              "endTimeUnixNano": "1797191705754020864",
               "status": {}
-            }
-          ]
-        }
-      ]
-    }
-  ]
-}
-{
-  "resourceMetrics": [
-    {
-      "resource": {
-        "attributes": [
-          {
-            "key": "telemetry.sdk.language",
-            "value": {
-              "stringValue": "shell"
-            }
-          },
-          {
-            "key": "telemetry.sdk.name",
-            "value": {
-              "stringValue": "opentelemetry"
-            }
-          },
-          {
-            "key": "telemetry.sdk.version",
-            "value": {
-              "stringValue": "5.61.1"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "95731ed5-b548-499f-9125-bedf9b380f7d"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
-            }
-          },
-          {
-            "key": "azure.vm.scaleset.name",
-            "value": {
-              "stringValue": ""
-            }
-          },
-          {
-            "key": "azure.vm.sku",
-            "value": {
-              "stringValue": ""
-            }
-          },
-          {
-            "key": "cloud.platform",
-            "value": {
-              "stringValue": "azure_vm"
-            }
-          },
-          {
-            "key": "cloud.provider",
-            "value": {
-              "stringValue": "azure"
-            }
-          },
-          {
-            "key": "cloud.region",
-            "value": {
-              "stringValue": "centralus"
-            }
-          },
-          {
-            "key": "cloud.resource_id",
-            "value": {
-              "stringValue": "/subscriptions/e97bdf23-1132-4966-ba28-292fb8b62324/resourceGroups/azure-centralus-general-e97bdf23-1132-4966-ba28-292fb8b62324/providers/Microsoft.Compute/virtualMachines/I5b9E6DDRINze2"
-            }
-          },
-          {
-            "key": "host.id",
-            "value": {
-              "stringValue": "f5967b7c-34f5-4ffe-9644-e89defeb938b"
-            }
-          },
-          {
-            "key": "host.name",
-            "value": {
-              "stringValue": "I5b9E6DDRINze2"
-            }
-          },
-          {
-            "key": "host.type",
-            "value": {
-              "stringValue": "Standard_D4ds_v7"
-            }
-          },
-          {
-            "key": "os.type",
-            "value": {
-              "stringValue": "linux"
-            }
-          },
-          {
-            "key": "os.version",
-            "value": {
-              "stringValue": "6.17.0-1022-azure"
-            }
-          },
-          {
-            "key": "process.pid",
-            "value": {
-              "intValue": "3316"
-            }
-          },
-          {
-            "key": "process.parent_pid",
-            "value": {
-              "intValue": "2718"
-            }
-          },
-          {
-            "key": "process.executable.name",
-            "value": {
-              "stringValue": "bash"
-            }
-          },
-          {
-            "key": "process.executable.path",
-            "value": {
-              "stringValue": "/usr/bin/bash"
-            }
-          },
-          {
-            "key": "process.command_line",
-            "value": {
-              "stringValue": "bash -e demo.sh"
-            }
-          },
-          {
-            "key": "process.command",
-            "value": {
-              "stringValue": "bash"
-            }
-          },
-          {
-            "key": "process.owner",
-            "value": {
-              "stringValue": "runner"
-            }
-          },
-          {
-            "key": "process.runtime.name",
-            "value": {
-              "stringValue": "bash"
-            }
-          },
-          {
-            "key": "process.runtime.description",
-            "value": {
-              "stringValue": "Bourne Again Shell"
-            }
-          },
-          {
-            "key": "process.runtime.version",
-            "value": {
-              "stringValue": "5.2.21-2ubuntu4"
-            }
-          },
-          {
-            "key": "process.runtime.options",
-            "value": {
-              "stringValue": "ehB"
-            }
-          }
-        ]
-      },
-      "scopeMetrics": [
-        {
-          "scope": {
-            "name": "shell",
-            "version": "5.61.1"
-          },
-          "metrics": [
-            {
-              "name": "http.client.open_connections",
-              "description": "Number of outbound HTTP connections that are currently active or idle on the client",
-              "unit": "{connection}",
-              "sum": {
-                "dataPoints": [
-                  {
-                    "attributes": [
-                      {
-                        "key": "network.protocol.name",
-                        "value": {
-                          "stringValue": "http"
-                        }
-                      },
-                      {
-                        "key": "network.peer.address",
-                        "value": {
-                          "stringValue": "127.0.0.1"
-                        }
-                      },
-                      {
-                        "key": "server.address",
-                        "value": {
-                          "stringValue": "127.0.0.1"
-                        }
-                      },
-                      {
-                        "key": "server.port",
-                        "value": {
-                          "intValue": "12345"
-                        }
-                      },
-                      {
-                        "key": "url.scheme",
-                        "value": {
-                          "stringValue": "http"
-                        }
-                      },
-                      {
-                        "key": "http.connection.state",
-                        "value": {
-                          "stringValue": "active"
-                        }
-                      }
-                    ],
-                    "startTimeUnixNano": "1787425175206149071",
-                    "timeUnixNano": "1787425175812878010",
-                    "asInt": "1"
-                  }
-                ],
-                "aggregationTemporality": 2
-              }
-            },
-            {
-              "name": "http.client.active_requests",
-              "description": "Number of active HTTP requests",
-              "unit": "{request}",
-              "sum": {
-                "dataPoints": [
-                  {
-                    "attributes": [
-                      {
-                        "key": "server.address",
-                        "value": {
-                          "stringValue": "127.0.0.1"
-                        }
-                      },
-                      {
-                        "key": "server.port",
-                        "value": {
-                          "intValue": "12345"
-                        }
-                      },
-                      {
-                        "key": "url.scheme",
-                        "value": {
-                          "stringValue": "http"
-                        }
-                      },
-                      {
-                        "key": "http.request.method",
-                        "value": {
-                          "stringValue": "GET"
-                        }
-                      }
-                    ],
-                    "startTimeUnixNano": "1787425175207918017",
-                    "timeUnixNano": "1787425175812878010",
-                    "asInt": "1"
-                  }
-                ],
-                "aggregationTemporality": 2
-              }
-            }
-          ]
-        }
-      ]
-    }
-  ]
-}
-{
-  "resourceLogs": [
-    {
-      "resource": {
-        "attributes": [
-          {
-            "key": "telemetry.sdk.language",
-            "value": {
-              "stringValue": "shell"
-            }
-          },
-          {
-            "key": "telemetry.sdk.name",
-            "value": {
-              "stringValue": "opentelemetry"
-            }
-          },
-          {
-            "key": "telemetry.sdk.version",
-            "value": {
-              "stringValue": "5.61.1"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "95731ed5-b548-499f-9125-bedf9b380f7d"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
-            }
-          },
-          {
-            "key": "azure.vm.scaleset.name",
-            "value": {
-              "stringValue": ""
-            }
-          },
-          {
-            "key": "azure.vm.sku",
-            "value": {
-              "stringValue": ""
-            }
-          },
-          {
-            "key": "cloud.platform",
-            "value": {
-              "stringValue": "azure_vm"
-            }
-          },
-          {
-            "key": "cloud.provider",
-            "value": {
-              "stringValue": "azure"
-            }
-          },
-          {
-            "key": "cloud.region",
-            "value": {
-              "stringValue": "centralus"
-            }
-          },
-          {
-            "key": "cloud.resource_id",
-            "value": {
-              "stringValue": "/subscriptions/e97bdf23-1132-4966-ba28-292fb8b62324/resourceGroups/azure-centralus-general-e97bdf23-1132-4966-ba28-292fb8b62324/providers/Microsoft.Compute/virtualMachines/I5b9E6DDRINze2"
-            }
-          },
-          {
-            "key": "host.id",
-            "value": {
-              "stringValue": "f5967b7c-34f5-4ffe-9644-e89defeb938b"
-            }
-          },
-          {
-            "key": "host.name",
-            "value": {
-              "stringValue": "I5b9E6DDRINze2"
-            }
-          },
-          {
-            "key": "host.type",
-            "value": {
-              "stringValue": "Standard_D4ds_v7"
-            }
-          },
-          {
-            "key": "os.type",
-            "value": {
-              "stringValue": "linux"
-            }
-          },
-          {
-            "key": "os.version",
-            "value": {
-              "stringValue": "6.17.0-1022-azure"
-            }
-          },
-          {
-            "key": "process.pid",
-            "value": {
-              "intValue": "3316"
-            }
-          },
-          {
-            "key": "process.parent_pid",
-            "value": {
-              "intValue": "2718"
-            }
-          },
-          {
-            "key": "process.executable.name",
-            "value": {
-              "stringValue": "bash"
-            }
-          },
-          {
-            "key": "process.executable.path",
-            "value": {
-              "stringValue": "/usr/bin/bash"
-            }
-          },
-          {
-            "key": "process.command_line",
-            "value": {
-              "stringValue": "bash -e demo.sh"
-            }
-          },
-          {
-            "key": "process.command",
-            "value": {
-              "stringValue": "bash"
-            }
-          },
-          {
-            "key": "process.owner",
-            "value": {
-              "stringValue": "runner"
-            }
-          },
-          {
-            "key": "process.runtime.name",
-            "value": {
-              "stringValue": "bash"
-            }
-          },
-          {
-            "key": "process.runtime.description",
-            "value": {
-              "stringValue": "Bourne Again Shell"
-            }
-          },
-          {
-            "key": "process.runtime.version",
-            "value": {
-              "stringValue": "5.2.21-2ubuntu4"
-            }
-          },
-          {
-            "key": "process.runtime.options",
-            "value": {
-              "stringValue": "ehB"
-            }
-          }
-        ]
-      },
-      "scopeLogs": [
-        {
-          "scope": {
-            "name": "shell",
-            "version": "5.61.1"
-          },
-          "logRecords": [
-            {
-              "timeUnixNano": "1787425175201202688",
-              "observedTimeUnixNano": "1787425175201215165",
-              "severityText": "unspecified",
-              "body": {
-                "stringValue": "--2026-08-22 18:59:35--  http://127.0.0.1:12345/"
-              },
-              "flags": 3,
-              "traceId": "f89b4065aa341312b64ff014672d7d03",
-              "spanId": "49fbbfe93b9f945e"
-            },
-            {
-              "timeUnixNano": "1787425175201314816",
-              "observedTimeUnixNano": "1787425175201322150",
-              "severityText": "unspecified",
-              "body": {
-                "stringValue": "Connecting to 127.0.0.1:12345... connected."
-              },
-              "flags": 3,
-              "traceId": "f89b4065aa341312b64ff014672d7d03",
-              "spanId": "49fbbfe93b9f945e"
-            },
-            {
-              "timeUnixNano": "1787425175799104768",
-              "observedTimeUnixNano": "1787425175799134723",
-              "severityText": "unspecified",
-              "body": {
-                "stringValue": "HTTP request sent, awaiting response... 418 I'm a teapot"
-              },
-              "flags": 3,
-              "traceId": "f89b4065aa341312b64ff014672d7d03",
-              "spanId": "49fbbfe93b9f945e"
-            },
-            {
-              "timeUnixNano": "1787425175801007616",
-              "observedTimeUnixNano": "1787425175801023736",
-              "severityText": "unspecified",
-              "body": {
-                "stringValue": "2026-08-22 18:59:35 ERROR 418: I'm a teapot."
-              },
-              "flags": 3,
-              "traceId": "f89b4065aa341312b64ff014672d7d03",
-              "spanId": "49fbbfe93b9f945e"
             }
           ]
         }
