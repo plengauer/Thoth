@@ -56,6 +56,9 @@ inputs:
   job_level_instrumentation_copilot:
     description: 'Instrument Copilot'
     default: 'true'
+  job_level_instrumentation_step_id:
+    description: 'ID to give the job-level instrumentation step of every job that does not have one yet, to be able to reference its outputs from other steps of the same job (e.g. steps.<id>.outputs.cache_restored).'
+    default: ''
   job_level_trace_detail_level:
     description: 'Level of detail of the recorded traces, one of "low" (only job and step spans, no injection into steps), "medium" (additionally commands within steps, but no internals), "high" (additionally internals), or "max" (additionally all subprocesses). Deployed to all job-level instrumentations, including already existing ones.'
   action_repository:
@@ -132,6 +135,7 @@ runs:
         job_level_instrumentation_exclude: ${{ inputs.job_level_instrumentation_exclude }}
         job_level_instrumentation_secret_redaction_strategy: ${{ inputs.job_level_instrumentation_secret_redaction_strategy }}
         job_level_instrumentation_copilot: ${{ inputs.job_level_instrumentation_copilot }}
+        job_level_instrumentation_step_id: ${{ inputs.job_level_instrumentation_step_id }}
         job_level_trace_detail_level: ${{ inputs.job_level_trace_detail_level }}
         action_repository: ${{ inputs.action_repository }}
         action_version: ${{ inputs.action_version }}
