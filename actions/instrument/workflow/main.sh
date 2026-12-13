@@ -123,7 +123,7 @@ echo "::endgroup::"
 
 # Without job-level instrumentation (there is no workflow context), there is no caller context either, for example for the runs that github creates itself for dynamic workflows (coding agent, code scanning, dependency graph, ...).
 # Only the job itself has the event that triggered the run, but what the run itself says (its event, the commit, the pull requests, and when it was created) is enough to do the best it can:
-# look up what happened to issues and pull requests around that time, and whether the context of what happened was propagated, see agent.instrumentation.github.cache.sh.
+# look up what happened to issues and pull requests around that time, and whether the context of what happened was propagated, see _otel_github_context_save in api.sh.
 # This is a guess, and guesses are tried closest in time first, the first context that is found wins.
 best_effort_context_key() {
   local key="opentelemetry context $1 $2" id

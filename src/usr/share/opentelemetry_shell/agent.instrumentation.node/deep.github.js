@@ -1,7 +1,7 @@
 // Appends the active trace context as an invisible HTML comment to the body of issues, pull requests, reviews, comments, and releases
 // that are written via the GitHub REST API, so that workflows triggered by them can continue the trace (see the job-level instrumentation).
 // Events that have no body to carry it (assigning, labeling, requesting reviews, closing, and reopening issues and pull requests) are saved to the actions cache instead,
-// under the key "opentelemetry context <thing> <action> <id>..." that the job-level and workflow-level instrumentation look up (see agent.instrumentation.github.cache.sh).
+// under the key "opentelemetry context <thing> <action> <id>..." that the job-level and workflow-level instrumentation look up.
 // The same is done for the gh CLI by the shell instrumentation, this covers everything that talks to the API from node.js directly,
 // like actions/github-script or any action using octokit. Actions are bundled, so their http clients cannot be patched via require.
 // Instead, this hooks into node.js core: the diagnostics channel that every copy of undici (including the one behind the global fetch) publishes to,

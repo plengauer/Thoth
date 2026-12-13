@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 
 _otel_gh_workflow_file() {
-  local ref="${3:-$(\gh api repos/"$1" --jq .default_branch 2>/dev/null)}" # SKIP_DEPENDENCY_CHECK
+  local ref="${3:-$(\gh api repos/"$1" --jq .default_branch 2>/dev/null)}"         # SKIP_DEPENDENCY_CHECK
   local path="$(\gh api repos/"$1"/actions/workflows/"$2" --jq .path 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
   \[ -n "$ref" ] && \[ -n "$path" ] || return 1
   \gh api -H 'Accept: application/vnd.github.raw' "repos/$1/contents/$path?ref=$ref" 2>/dev/null # SKIP_DEPENDENCY_CHECK
@@ -63,7 +63,11 @@ _otel_gh_url_matches() {
   esac
 }
 
-# saves the context for the events that a gh command causes without writing a body that could carry it (see agent.instrumentation.github.cache.sh).
+_otel_gh_percent_decode() {
+  \printf '%b' "$(\printf '%s' "$1" | \sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')"
+}
+
+# saves the context for the events that a gh command causes without writing a body that could carry it.
 # $1 are the things the event can be about (an issue and a pull request share their numbers, and the REST API does not tell them apart), $2 the action, $3 the number, and the rest are more ids.
 _otel_gh_event_save() {
   local things="$1"
@@ -133,6 +137,7 @@ _otel_gh_event_register() {
   local undo=0
   local api_path=""
   local has_input=0
+  local field=""
   local add_assignees=""
   local remove_assignees=""
   local add_labels=""
@@ -150,44 +155,47 @@ _otel_gh_event_register() {
       --remove-reviewer) local remove_reviewers="$remove_reviewers,$arg" previous="" && continue ;;
       -R | --repo) local repository="$arg" previous="" && continue ;;
       -X | --method) local method="$arg" previous="" && continue ;;
-      -f | -F | --field | --raw-field)
-        case "$arg" in
-          'labels[]='*) local add_labels="$add_labels,${arg#*=}" ;;
-          'assignees[]='*) local add_assignees="$add_assignees,${arg#*=}" ;;
-          'reviewers[]='*) local add_reviewers="$add_reviewers,${arg#*=}" ;;
-          state=*) local state="${arg#*=}" ;;
-        esac
-        local previous=""
-        continue
-        ;;
+      -f | -F | --field | --raw-field) local field="$arg" previous="" ;;
       -t | --title | -b | --body | -B | --base | -m | --milestone | -c | --comment | -r | --reason | --body-file | -H | --header | --input | --jq | -q | -p | --project | --add-project | --remove-project | -s | --subject | -d | --delete-branch)
         if \[ "$previous" = --input ]; then local has_input=1; fi
         local previous=""
         continue
         ;;
     esac
-    case "$arg" in
-      --add-assignee | --remove-assignee | --add-label | --remove-label | --add-reviewer | --remove-reviewer | -R | --repo | -X | --method | -f | -F | --field | --raw-field | -t | --title | -b | --body | -B | --base | -m | --milestone | -c | --comment | -r | --reason | --body-file | -H | --header | --input | --jq | -q | -p | --project | --add-project | --remove-project | -s | --subject) local previous="$arg" ;;
-      --add-assignee=*) local add_assignees="$add_assignees,${arg#*=}" ;;
-      --remove-assignee=*) local remove_assignees="$remove_assignees,${arg#*=}" ;;
-      --add-label=*) local add_labels="$add_labels,${arg#*=}" ;;
-      --remove-label=*) local remove_labels="$remove_labels,${arg#*=}" ;;
-      --add-reviewer=*) local add_reviewers="$add_reviewers,${arg#*=}" ;;
-      --remove-reviewer=*) local remove_reviewers="$remove_reviewers,${arg#*=}" ;;
-      --repo=*) local repository="${arg#*=}" ;;
-      --method=*) local method="${arg#*=}" ;;
-      --input=*) local has_input=1 ;;
-      --undo) local undo=1 ;;
-      -*) ;;
-      *)
-        if \[ "$things" = api ]; then
-          if \[ -z "$api_path" ]; then local api_path="${arg#/}"; fi
-        elif \[ -z "$number" ]; then
-          local number="$(_otel_gh_event_number "$arg")"
-          if \[ -z "$number" ]; then local number=-; fi # the first argument names the issue or pull request, if it is none that can be told apart (a branch), nothing is registered
-        fi
-        ;;
+    if \[ -z "$field" ]; then
+      case "$arg" in
+        --add-assignee | --remove-assignee | --add-label | --remove-label | --add-reviewer | --remove-reviewer | -R | --repo | -X | --method | -f | -F | --field | --raw-field | -t | --title | -b | --body | -B | --base | -m | --milestone | -c | --comment | -r | --reason | --body-file | -H | --header | --input | --jq | -q | -p | --project | --add-project | --remove-project | -s | --subject) local previous="$arg" ;;
+        --add-assignee=*) local add_assignees="$add_assignees,${arg#*=}" ;;
+        --remove-assignee=*) local remove_assignees="$remove_assignees,${arg#*=}" ;;
+        --add-label=*) local add_labels="$add_labels,${arg#*=}" ;;
+        --remove-label=*) local remove_labels="$remove_labels,${arg#*=}" ;;
+        --add-reviewer=*) local add_reviewers="$add_reviewers,${arg#*=}" ;;
+        --remove-reviewer=*) local remove_reviewers="$remove_reviewers,${arg#*=}" ;;
+        --repo=*) local repository="${arg#*=}" ;;
+        --method=*) local method="${arg#*=}" ;;
+        -X?*) local method="${arg#-X}" ;;
+        -f?* | -F?*) local field="${arg#-?}" ;;
+        --field=* | --raw-field=*) local field="${arg#*=}" ;;
+        --input=*) local has_input=1 ;;
+        --undo) local undo=1 ;;
+        -*) ;;
+        *)
+          if \[ "$things" = api ]; then
+            if \[ -z "$api_path" ]; then local api_path="${arg#/}"; fi
+          elif \[ -z "$number" ]; then
+            local number="$(_otel_gh_event_number "$arg")"
+            if \[ -z "$number" ]; then local number=-; fi # the first argument names the issue or pull request, if it is none that can be told apart (a branch), nothing is registered
+          fi
+          ;;
+      esac
+    fi
+    case "$field" in
+      labels=* | 'labels[]='*) local add_labels="$add_labels,${field#*=}" ;;
+      assignees=* | 'assignees[]='*) local add_assignees="$add_assignees,${field#*=}" ;;
+      reviewers=* | 'reviewers[]='*) local add_reviewers="$add_reviewers,${field#*=}" ;;
+      state=*) local state="${field#*=}" ;;
     esac
+    local field=""
   done
   case "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" in
     '' | "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')") ;;
@@ -215,12 +223,12 @@ _otel_gh_event_register() {
     local subject="$(\printf '%s' "$api_path" | \cut -d / -f 6)"
     local name="$(\printf '%s' "$api_path" | \cut -d / -f 7-)"
     case "$method $subject" in
-      'POST labels' | 'PUT labels') _otel_gh_event_save_list "$things" labeled "$number" "$add_labels" ;;
+      'POST labels') _otel_gh_event_save_list "$things" labeled "$number" "$add_labels" ;;
       'POST assignees') _otel_gh_event_save_list "$things" assigned "$number" "$add_assignees" ;;
       'DELETE assignees') _otel_gh_event_save_list "$things" unassigned "$number" "$add_assignees" ;;
       'POST requested_reviewers') _otel_gh_event_save_list pr review_requested "$number" "$add_reviewers" ;;
       'DELETE requested_reviewers') _otel_gh_event_save_list pr review_request_removed "$number" "$add_reviewers" ;;
-      'DELETE labels') if \[ -n "$name" ]; then _otel_gh_event_save "$things" unlabeled "$number" "$name"; fi ;;
+      'DELETE labels') if \[ -n "$name" ]; then _otel_gh_event_save "$things" unlabeled "$number" "$(_otel_gh_percent_decode "$name")"; fi ;;
       'PATCH '*)
         if \[ -z "$subject" ]; then
           case "$state" in
@@ -337,7 +345,6 @@ _otel_propagate_gh() {
     'api '* | 'workflow '*) ;;
     *) local request_url_pattern="" ;;
   esac
-  _otel_gh_event_register "$@" || true
   local request_span_handle=""
   if \[ -n "$request_url_pattern" ] && \[ -n "${TRACEPARENT:-}${B3:-}" ]; then
     local request_span_handle="$(otel_span_start CLIENT POST)"
@@ -425,7 +432,13 @@ _otel_propagate_gh() {
       \jq --argjson add_traceparent "$add_traceparent" --argjson add_b3 "$add_b3" --argjson add_tracestate "$add_tracestate" --argjson add_baggage "$add_baggage" --arg baggage "${BAGGAGE:-}" --arg traceparent "${TRACEPARENT:-}" --arg b3 "${B3:-}" --arg tracestate "${TRACESTATE:-}" "(${inputs_path:-.} // {} | has(\"traceparent\") or has(\"tracestate\")) as \$has_tracecontext | if \$add_traceparent and (\$has_tracecontext | not) then $inputs_path.traceparent = \$traceparent else . end | if \$add_b3 then $inputs_path.b3 //= \$b3 else . end | if \$add_tracestate and (\$has_tracecontext | not) then $inputs_path.tracestate = \$tracestate else . end | if \$add_baggage then $inputs_path.baggage //= \$baggage else . end" "$input_file" >"$input_file".tmp && \mv "$input_file".tmp "$input_file"
       if \[ "$is_json" = 1 ]; then local stdin_file="$input_file"; else \set -- "$@" --input "$input_file"; fi
     else
-      if \[ "$2" = api ]; then local prefix='inputs['; local suffix=']'; else local prefix=''; local suffix=''; fi
+      if \[ "$2" = api ]; then
+        local prefix='inputs['
+        local suffix=']'
+      else
+        local prefix=''
+        local suffix=''
+      fi
       if \[ "$add_traceparent" = true ]; then \set -- "$@" -f "${prefix}traceparent${suffix}=$TRACEPARENT"; fi
       if \[ "$add_b3" = true ]; then \set -- "$@" -f "${prefix}b3${suffix}=$B3"; fi
       if \[ "$add_tracestate" = true ]; then \set -- "$@" -f "${prefix}tracestate${suffix}=${TRACESTATE:-}"; fi
@@ -523,6 +536,7 @@ _otel_propagate_gh() {
       fi
     fi
   fi
+  _otel_gh_event_register "$@" || \true
   if \[ -n "$request_span_handle" ]; then otel_span_deactivate; fi
   local exit_code=0
   if \[ -n "$stdin_file" ]; then
