@@ -76,7 +76,7 @@ artifacts_json="$(mktemp)"
 gh_jobs "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" | jq .jobs[] >"$jobs_json" && echo "Jobs and Steps ... done" >&2 &
 gh_artifacts "$INPUT_WORKFLOW_RUN_ID" | jq -r .artifacts[] >"$artifacts_json" && echo "Artifacts ... done" >&2 &
 count=1
-if [ -n "${INPUT___ONLY_JOB_STATUS:-}" ]; then # logs are only available once the workflow run completed, the only job is observed by job-level instrumentation anyway
+if [ -n "${INPUT___FINALLY_JOB_STATUS:-}" ]; then # logs are only available once the workflow run completed, all jobs are observed by job-level instrumentation anyway
   count=60
 fi
 while [ "$count" -lt 60 ] && ! (gh_workflow_run_logs "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" "$logs_zip" && { unzip -t "$logs_zip" 1>/dev/null 2>/dev/null || [ "$(wc -c <"$logs_zip")" -eq 22 ]; }); do # sometimes downloads fail; runs without executed jobs yield an empty 22-byte zip that unzip -t rejects
@@ -85,8 +85,8 @@ while [ "$count" -lt 60 ] && ! (gh_workflow_run_logs "$INPUT_WORKFLOW_RUN_ID" "$
 done
 echo "Logs ... done" >&2
 wait
-if [ -n "${INPUT___ONLY_JOB_STATUS:-}" ]; then # the only job is still running (this is part of it), so lets complete it the same way as the workflow run
-  jq --arg conclusion "$INPUT___ONLY_JOB_STATUS" --arg completed_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 'if .status != "completed" then .status = "completed" | .conclusion = (.conclusion // $conclusion) | .completed_at = (.completed_at // $completed_at) else . end' <"$jobs_json" >"$jobs_json".tmp && mv "$jobs_json".tmp "$jobs_json"
+if [ -n "${INPUT___FINALLY_JOB_STATUS:-}" ]; then # the finally job is still running (this is part of it), so lets complete it the same way as the workflow run
+  jq --arg conclusion "$INPUT___FINALLY_JOB_STATUS" --arg completed_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 'if .status != "completed" then .status = "completed" | .conclusion = (.conclusion // $conclusion) | .completed_at = (.completed_at // $completed_at) else . end' <"$jobs_json" >"$jobs_json".tmp && mv "$jobs_json".tmp "$jobs_json"
 fi
 if jq -s -e 'any(.[]; .conclusion != "skipped" and (.started_at == null or .started_at == "" or .completed_at == null or .completed_at == ""))' <"$jobs_json" >/dev/null; then
   echo "::notice::Workflow telemetry not exported because a non-skipped job has missing timestamps."
@@ -99,7 +99,7 @@ if [ -r "$logs_zip" ] && unzip -t "$logs_zip" 1>/dev/null 2>/dev/null; then
   }
 else
   read_log_file() { true; }
-  if [ "$(wc -c <"$logs_zip")" -ne 22 ] && [ -z "${INPUT___ONLY_JOB_STATUS:-}" ]; then echo '::warning::Downloading logs failed, zip file was corrupt!'; fi
+  if [ "$(wc -c <"$logs_zip")" -ne 22 ] && [ -z "${INPUT___FINALLY_JOB_STATUS:-}" ]; then echo '::warning::Downloading logs failed, zip file was corrupt!'; fi
   rm -rf "$logs_zip"
 fi
 echo "::endgroup::"
@@ -533,4 +533,4 @@ done
 echo "::endgroup::"
 
 otel_shutdown
-while pgrep ${INPUT___ONLY_JOB_STATUS:+-s 0} -f /opt/opentelemetry_shell/; do sleep 1; done # as part of the only job, only wait for our own processes, not for leftovers of the job
+while pgrep ${INPUT___FINALLY_JOB_STATUS:+-s 0} -f /opt/opentelemetry_shell/; do sleep 1; done # as part of the finally job, only wait for our own processes, not for leftovers of the job
