@@ -1,6 +1,8 @@
 name: Relay pr close to end
 on:
   pull_request:
+    paths:
+      - trigger/pr.txt
     types:
       - closed
 jobs:

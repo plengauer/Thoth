@@ -1,6 +1,8 @@
 name: Relay pr open to pr comment
 on:
   pull_request:
+    paths:
+      - trigger/pr.txt
     types:
       - opened
 jobs:
