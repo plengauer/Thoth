@@ -1623,7 +1623,7 @@ jobs:
               cat .github/workflows/observability_workflow.yml | yq '.on.workflow_run.workflows[]' | grep -qxF "$name" || { echo "$name is not exported by the workflow-level instrumentation yet"; return 1; }
             done < <(echo "$EXPECTED_EXPORTED_WORKFLOWS" | tr '|' '\n')
             ! cat .github/workflows/observability_workflow.yml | yq '.on.workflow_run.workflows[]' | grep -qxF -e 'Test repository_dispatch' -e 'Test workflow_dispatch' -e 'Test push 2' -e 'Test issues' || { echo "single job workflows are still exported by the workflow-level instrumentation"; return 1; }
-            [ "$(for file in test_repository_dispatch test_workflow_dispatch test_push_2 test_issues; do cat ".github/workflows/$file.yml" | yq '.jobs.*.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.only_job'; done | grep -cx true)" = 4 ] || { echo "single job workflows do not run the workflow-level instrumentation themselves yet"; return 1; }
+            [ "$(for file in test_repository_dispatch test_workflow_dispatch test_push_2 test_issues; do cat ".github/workflows/$file.yml" | yq '.jobs.*.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.is_finally_job'; done | grep -cx true)" = 4 ] || { echo "single job workflows do not run the workflow-level instrumentation themselves yet"; return 1; }
           }
           idle() { [ "$(gh run list --repo "$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY" --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')" = 0 ]; }
           stable=0
