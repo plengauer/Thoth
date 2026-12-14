@@ -1,8 +1,8 @@
-name: Test issues
+name: Relay pr close to end
 on:
-  issues:
+  pull_request:
     types:
-      - opened
+      - closed
 jobs:
   observe:
     runs-on: ubuntu-latest
@@ -14,4 +14,4 @@ jobs:
         run: |
           echo "cache_restored=$CACHE_RESTORED"
           [ "$CACHE_RESTORED" = true ]
-      - run: echo issue opened
+      - run: echo pr closed

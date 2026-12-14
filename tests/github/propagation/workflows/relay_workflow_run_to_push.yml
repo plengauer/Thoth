@@ -1,8 +1,8 @@
-name: Test workflow_run
+name: Relay workflow run to push
 on:
   workflow_run:
     workflows:
-      - Test workflow_dispatch
+      - Relay workflow dispatch to workflow run
     types:
       - completed
 jobs:
@@ -23,7 +23,9 @@ jobs:
           script: |
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN)
             core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL)
-      - run: |
+      - env:
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+        run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           mkdir -p trigger
@@ -32,3 +34,7 @@ jobs:
           git commit --message "relay"
           git pull --rebase
           git push
+          # diagnostics (the test repository is deleted afterwards): was the context of the pushed commit saved, and was everything there to save it?
+          echo "github_actions=${GITHUB_ACTIONS:-} runtime_token=${ACTIONS_RUNTIME_TOKEN:+set} results_url=${ACTIONS_RESULTS_URL:+set} functions=${OTEL_SHELL_GITHUB_FUNCTIONS:-} traceparent=${TRACEPARENT:-} propagators=${OTEL_PROPAGATORS:-}"
+          echo "pushed commit $(git rev-parse HEAD)"
+          gh cache list --repo "$GITHUB_REPOSITORY" --key "opentelemetry context" || true

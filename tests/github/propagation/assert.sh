@@ -20,8 +20,10 @@ case "$level" in low | medium | high | max) ;; *)
   ;;
 esac
 
-# The chain is: Test push -> (repository dispatch) -> Test repository_dispatch -> (workflow dispatch) -> Test workflow_dispatch
-#   -> (workflow run) -> Test workflow_run -> (push) -> Test push 2 -> (issue) -> Test issues
+# The chain is: Relay push to repository dispatch -> (repository dispatch) -> Relay repository dispatch to workflow dispatch -> (workflow dispatch)
+#   -> Relay workflow dispatch to workflow run -> (workflow run) -> Relay workflow run to push -> (push) -> Relay push to issue open -> (issue opened)
+#   -> Relay issue open to issue comment -> (issue commented) -> Relay issue comment to issue close -> (issue closed) -> Relay issue close to pr open
+#   -> (pr opened) -> Relay pr open to pr comment -> (pr commented) -> Relay pr comment to pr close -> (pr closed) -> Relay pr close to end
 problems="$(jq -r --arg level "$level" '
   # field access that works for flat records ("trace.id") as well as nested ones ({trace: {id}})
   def f($k): .[$k] // (try getpath($k | split(".")) catch null);
@@ -44,30 +46,40 @@ problems="$(jq -r --arg level "$level" '
   | (reduce $S[] as $s ({}; .[$s.id] = $s)) as $by
   # spans of other workflows of the repository (e.g. copilot-setup-steps) are not subject of the assertions
   | [
-      { name: "Test push",                event: "push",                jobs: ["prepare", "dispatch-repository"] },
-      { name: "Test repository_dispatch", event: "repository_dispatch", jobs: ["dispatch-workflow"] },
-      { name: "Test workflow_dispatch",   event: "workflow_dispatch",   jobs: ["work"] },
-      { name: "Test workflow_run",        event: "workflow_run",        jobs: ["prepare", "push"] },
-      { name: "Test push 2",              event: "push",                jobs: ["create-issue"] },
-      { name: "Test issues",              event: "issues",              jobs: ["observe"] }
+      { name: "Relay push to repository dispatch",                event: "push",                jobs: ["prepare", "dispatch-repository"] },
+      { name: "Relay repository dispatch to workflow dispatch",   event: "repository_dispatch", jobs: ["dispatch-workflow"] },
+      { name: "Relay workflow dispatch to workflow run",          event: "workflow_dispatch",   jobs: ["work"] },
+      { name: "Relay workflow run to push",                       event: "workflow_run",        jobs: ["prepare", "push"] },
+      { name: "Relay push to issue open",                         event: "push",                jobs: ["create-issue"] },
+      { name: "Relay issue open to issue comment",                event: "issues",              jobs: ["comment-issue"] },
+      { name: "Relay issue comment to issue close",               event: "issue_comment",       jobs: ["close-issue"] },
+      { name: "Relay issue close to pr open",                     event: "issues",              jobs: ["open-pr"] },
+      { name: "Relay pr open to pr comment",                      event: "pull_request",        jobs: ["comment-pr"] },
+      { name: "Relay pr comment to pr close",                     event: "pull_request_review", jobs: ["close-pr"] },
+      { name: "Relay pr close to end",                            event: "pull_request",        jobs: ["observe"] }
     ] as $workflows
   | ($workflows | map(.jobs[]) | unique) as $jobnames
-  | ($S | map(select((.type == "workflow" and (.name | startswith("Test "))) or (.type == "job" and ([.name] | inside($jobnames)))))) as $R
+  | ($S | map(select((.type == "workflow" and (.name | startswith("Relay "))) or (.type == "job" and ([.name] | inside($jobnames)))))) as $R
   # the propagation points: the workflow span of "to" must descend from the job "job" of the workflow "from", from within the job (with
   # the exception of workflow runs, where the workflow span of the triggering run is the parent)
   | [
-      { from: "Test push",                to: "Test repository_dispatch", job: "dispatch-repository", exact: false },
-      { from: "Test repository_dispatch", to: "Test workflow_dispatch",   job: "dispatch-workflow",   exact: false },
-      { from: "Test workflow_dispatch",   to: "Test workflow_run",        job: null,                  exact: true },
-      { from: "Test workflow_run",        to: "Test push 2",              job: "push",                exact: false },
-      { from: "Test push 2",              to: "Test issues",              job: "create-issue",        exact: false }
+      { from: "Relay push to repository dispatch",              to: "Relay repository dispatch to workflow dispatch", job: "dispatch-repository", exact: false },
+      { from: "Relay repository dispatch to workflow dispatch", to: "Relay workflow dispatch to workflow run",        job: "dispatch-workflow",   exact: false },
+      { from: "Relay workflow dispatch to workflow run",        to: "Relay workflow run to push",                     job: null,                  exact: true },
+      { from: "Relay workflow run to push",                     to: "Relay push to issue open",                       job: "push",                exact: false },
+      { from: "Relay push to issue open",                       to: "Relay issue open to issue comment",              job: "create-issue",        exact: false },
+      { from: "Relay issue open to issue comment",              to: "Relay issue comment to issue close",             job: "comment-issue",       exact: false },
+      { from: "Relay issue comment to issue close",             to: "Relay issue close to pr open",                   job: "close-issue",         exact: false },
+      { from: "Relay issue close to pr open",                   to: "Relay pr open to pr comment",                    job: "open-pr",             exact: false },
+      { from: "Relay pr open to pr comment",                    to: "Relay pr comment to pr close",                   job: "comment-pr",          exact: false },
+      { from: "Relay pr comment to pr close",                   to: "Relay pr close to end",                          job: "close-pr",            exact: false }
     ] as $edges
   # at the level low the steps are not instrumented (OTEL_GITHUB_INJECT_STEP=FALSE, decorate_action.sh runs the step bare), and the context
   # is injected by the instrumented gh/git/curl calls within the steps. So only the workflow run hop (the workflow span parents to the
   # triggering workflow span, no injection needed) is connected at low, which is expected and observed (9 traces for the 6 workflows).
   # Every other level must connect the whole chain.
   | ($level != "low") as $connected
-  | (if $connected then ($S | map(select(.type == "workflow" and .name == "Test push")) | .[0].trace) else null end) as $trace
+  | (if $connected then ($S | map(select(.type == "workflow" and .name == "Relay push to repository dispatch")) | .[0].trace) else null end) as $trace
   # spans of commands within steps, i.e. the processes started by a step (curl, git, gh, ...), as opposed to workflow, job, and step spans
   | ($S | map(select(.type == null and ((ancestors($by; .parent) | any(.type == "step")) and (ancestors($by; .parent) | any(.type == "job" and ([.name] | inside($jobnames)))))))) as $commands
   | (
@@ -83,19 +95,19 @@ problems="$(jq -r --arg level "$level" '
             | (if $x.event != $w.event then "workflow span \"\($w.name)\": expected event \($w.event), found \($x.event)" else empty end),
               (if $x.conclusion != "success" then "workflow span \"\($w.name)\": expected conclusion success, found \($x.conclusion)" else empty end),
               (if $x.kind != "consumer" then "workflow span \"\($w.name)\": expected kind consumer, found \($x.kind)" else empty end),
-              (if $trace != null and $x.trace != $trace then "workflow span \"\($w.name)\": not in the trace of \"Test push\" (\($x.trace) vs \($trace))" else empty end),
+              (if $trace != null and $x.trace != $trace then "workflow span \"\($w.name)\": not in the trace of \"Relay push to repository dispatch\" (\($x.trace) vs \($trace))" else empty end),
               ( $w.jobs[] as $jn
                 | ($S | map(select(.type == "job" and .name == $jn and .parent == $x.id))) as $js
                 | if ($js | length) != 1 then "job span \"\($w.name)\" / \"\($jn)\": expected exactly 1 child of the workflow span, found \($js | length)"
                   else
                     (if $js[0].conclusion != "success" then "job span \"\($w.name)\" / \"\($jn)\": expected conclusion success, found \($js[0].conclusion)" else empty end),
                     (if $js[0].kind != "server" then "job span \"\($w.name)\" / \"\($jn)\": expected kind server, found \($js[0].kind)" else empty end),
-                    (if $trace != null and $js[0].trace != $trace then "job span \"\($w.name)\" / \"\($jn)\": not in the trace of \"Test push\"" else empty end)
+                    (if $trace != null and $js[0].trace != $trace then "job span \"\($w.name)\" / \"\($jn)\": not in the trace of \"Relay push to repository dispatch\"" else empty end)
                   end
               )
           end
       ),
-      ( $S | map(select(.type == "workflow" and (.name | startswith("Test ")) and ([.name] | inside($workflows | map(.name)) | not)))
+      ( $S | map(select(.type == "workflow" and (.name | startswith("Relay ")) and ([.name] | inside($workflows | map(.name)) | not)))
         | .[] | "unexpected workflow span \"\(.name)\"" ),
       ( $R | map(select(.type == "job")) | map(select(.parent == "" or $by[.parent] == null or $by[.parent].type != "workflow"))
         | .[] | "job span \"\(.name)\" is not a child of a workflow span" ),
@@ -110,7 +122,7 @@ problems="$(jq -r --arg level "$level" '
           ($S | map(select(.trace == $trace))) as $T
           | ($T | map(select(.parent == ""))) as $roots
           | ($T | map(select(.parent != "" and $by[.parent] == null))) as $orphans
-          | (if ($roots | length) != 1 or $roots[0].name != "Test push" or $roots[0].type != "workflow" then "expected exactly 1 root span (workflow \"Test push\"), found \($roots | map("\(.type // "span") \"\(.name)\"") | join(", "))" else empty end),
+          | (if ($roots | length) != 1 or $roots[0].name != "Relay push to repository dispatch" or $roots[0].type != "workflow" then "expected exactly 1 root span (workflow \"Relay push to repository dispatch\"), found \($roots | map("\(.type // "span") \"\(.name)\"") | join(", "))" else empty end),
             (if ($orphans | length) > 0 then "\($orphans | length) spans have a missing parent (e.g. \($orphans | .[0:5] | map("\(.type // "span") \"\(.name)\"") | join(", ")))" else empty end)
         end ),
 
@@ -119,15 +131,15 @@ problems="$(jq -r --arg level "$level" '
         | if ($S | map(select(.type == "step" and .parent == $j.id)) | length) == 0 then "job span \"\($j.name)\" has no step spans" else empty end ),
 
       # the trace detail level, thresholds from observed runs within the trace of the test chain (client spans below steps: 14 for medium,
-      # high and max, none for low; internal spans below steps: 12 for medium, 60-62 for high and max, so max is not distinguishable from high here)
+      # high and max, none for low; internal spans below steps: about 2 per workflow for medium, about 10 per workflow for high and max, so max is not distinguishable from high here)
       ( ($commands | map(select(.kind == "client")) | length) as $client
         | ($commands | map(select(.kind == "internal")) | length) as $internal
         | if $level == "low" then (if ($commands | length) > 0 then "trace detail level low, but there are \($commands | length) spans below steps (e.g. \($commands | .[0:5] | map("\(.kind) \"\(.name)\"") | join(", ")))" else empty end)
           else
             (if $client < 10 then "trace detail level \($level), but there are only \($client) client spans below steps (expected at least 10)" else empty end),
-            (if $level == "medium" and $internal >= 30 then "trace detail level medium, but there are \($internal) internal spans below steps (expected only a few)" else empty end),
-            (if $level == "high" and $internal < 30 then "trace detail level high, but there are only \($internal) internal spans below steps (expected the full process tree)" else empty end),
-            (if $level == "max" and $internal < 30 then "trace detail level max, but there are only \($internal) internal spans below steps (expected the full process tree)" else empty end)
+            (if $level == "medium" and $internal >= 45 then "trace detail level medium, but there are \($internal) internal spans below steps (expected only a few)" else empty end),
+            (if $level == "high" and $internal < 45 then "trace detail level high, but there are only \($internal) internal spans below steps (expected the full process tree)" else empty end),
+            (if $level == "max" and $internal < 45 then "trace detail level max, but there are only \($internal) internal spans below steps (expected the full process tree)" else empty end)
           end ),
 
       # the propagation points

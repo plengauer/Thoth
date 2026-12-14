@@ -1,0 +1,15 @@
+name: Relay pr open to pr comment
+on:
+  pull_request:
+    types:
+      - opened
+jobs:
+  comment-pr:
+    runs-on: ubuntu-latest
+    steps:
+      # a review comment rather than a plain comment, because plain comments on pull requests are issue comments, which would also trigger the relay of issue comments
+      - env:
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr review "$NUMBER" --comment --body "Commented by Relay pr open to pr comment"

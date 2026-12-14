@@ -1,0 +1,15 @@
+name: Relay issue open to issue comment
+on:
+  issues:
+    types:
+      - opened
+jobs:
+  comment-issue:
+    runs-on: ubuntu-latest
+    steps:
+      # the context of the opened issue is in its body, the comment carries it on in its own body
+      - env:
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: gh issue comment "$NUMBER" --body "Commented by Relay issue open to issue comment"
