@@ -201,6 +201,7 @@ if [ "$INPUT_CACHE" = "true" ]; then
   [ "$(sudo find /var/cache/opentelemetry_shell/packages/ -name '*.deb' 2>/dev/null | wc -l)" -gt 0 ] || write_back_cache=TRUE
   # hand the restored wheelhouse to the debian postinst so its pip installs can resolve fully offline (it falls back to the network on its own if the wheelhouse is incomplete)
   if [ -n "$(sudo find /var/cache/opentelemetry_shell/wheels -maxdepth 1 -name '*.whl' 2>/dev/null | head -n 1)" ]; then export OTEL_SHELL_CONFIG_INSTALL_PIP_FIND_LINKS=/var/cache/opentelemetry_shell/wheels; fi
+  sudo rm -f /etc/apt/apt.conf.d/docker-clean
 fi
 install_deb() { sudo_e -H apt-get -o Dpkg::Options::=--force-unsafe-io "$@" || { sudo apt-get update && sudo_e -H apt-get -o Dpkg::Options::=--force-unsafe-io "$@"; }; } # runners are ephemeral, dpkg does not need to fsync every unpacked file
 deb_file="$(sudo find /var/cache/opentelemetry_shell/packages/ -maxdepth 1 -name 'opentelemetry-shell_*.deb' 2>/dev/null | sort -V | tail -n 1)"
