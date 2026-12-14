@@ -203,7 +203,7 @@ if [ "$INPUT_CACHE" = "true" ]; then
   if [ -n "$(sudo find /var/cache/opentelemetry_shell/wheels -maxdepth 1 -name '*.whl' 2>/dev/null | head -n 1)" ]; then export OTEL_SHELL_CONFIG_INSTALL_PIP_FIND_LINKS=/var/cache/opentelemetry_shell/wheels; fi
 fi
 install_deb() { sudo_e -H apt-get -o Dpkg::Options::=--force-unsafe-io "$@" || { sudo apt-get update && sudo_e -H apt-get -o Dpkg::Options::=--force-unsafe-io "$@"; }; } # runners are ephemeral, dpkg does not need to fsync every unpacked file
-deb_file="$(sudo find /var/cache/apt/archives/ -maxdepth 1 -name 'opentelemetry-shell_*.deb' 2>/dev/null | sort -V | tail -n 1)"
+deb_file="$(sudo find /var/cache/opentelemetry_shell/packages/ /var/cache/apt/archives/ -maxdepth 1 -name 'opentelemetry-shell_*.deb' 2>/dev/null | sort -V | tail -n 1)"
 if [ "$INPUT_CACHE" = "true" ] && [ -z "$deb_file" ]; then write_back_cache=TRUE; fi
 if ! type otel.sh && [ -n "$deb_file" ] && [ -r "$deb_file" ]; then
   echo "::debug::Cached debian file found ..."
@@ -248,7 +248,7 @@ if ! type otelcol-contrib; then
   fi
 fi
 if [ "${write_back_cache:-FALSE}" = TRUE ] && [ -n "${cache_key:-}" ]; then
-  run cache_save "$cache_key" '/var/cache/apt/archives/*.deb' /root/.cache/pip /root/.cache/uv '/var/cache/opentelemetry_shell/wheels/*.whl' || echo "::debug::Dependency cache save was unavailable."
+  run cache_save "$cache_key" '/var/cache/apt/archives/*.deb' '/var/cache/opentelemetry_shell/packages/*.deb' /root/.cache/pip /root/.cache/uv '/var/cache/opentelemetry_shell/wheels/*.whl' || echo "::debug::Dependency cache save was unavailable."
 fi
 echo "::endgroup::"
 
