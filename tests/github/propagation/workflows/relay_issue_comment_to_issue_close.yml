@@ -1,6 +1,8 @@
-name: Relay workflow dispatch to issue close
+name: Relay issue comment to issue close
 on:
-  workflow_dispatch:
+  issue_comment:
+    types:
+      - created
 jobs:
   close-issue:
     runs-on: ubuntu-latest
@@ -14,4 +16,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: gh issue close "$(gh issue list --state open --limit 1 --json number --jq '.[0].number')"
+          NUMBER: ${{ github.event.issue.number }}
+        run: gh issue close "$NUMBER"

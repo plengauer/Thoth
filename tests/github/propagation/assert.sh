@@ -22,7 +22,7 @@ esac
 
 # The chain is: Relay push to repository dispatch -> (repository dispatch) -> Relay repository dispatch to workflow dispatch -> (workflow dispatch)
 #   -> Relay workflow dispatch to workflow run -> (workflow run) -> Relay workflow run to push -> (push) -> Relay push to issue open -> (issue opened)
-#   -> Relay issue open to issue comment -> (issue commented) -> Relay issue comment to workflow dispatch -> (workflow dispatch) -> Relay workflow dispatch to issue close -> (issue closed) -> Relay issue close to pr open
+#   -> Relay issue open to issue comment -> (issue commented) -> Relay issue comment to issue close -> (issue closed) -> Relay issue close to pr open
 #   -> (pr opened) -> Relay pr open to pr comment -> (pr commented) -> Relay pr comment to pr close -> (pr closed) -> Relay pr close to end
 problems="$(jq -r --arg level "$level" '
   # field access that works for flat records ("trace.id") as well as nested ones ({trace: {id}})
@@ -52,8 +52,7 @@ problems="$(jq -r --arg level "$level" '
       { name: "Relay workflow run to push",                       event: "workflow_run",        jobs: ["prepare", "push"] },
       { name: "Relay push to issue open",                         event: "push",                jobs: ["create-issue"] },
       { name: "Relay issue open to issue comment",                event: "issues",              jobs: ["comment-issue"] },
-      { name: "Relay issue comment to workflow dispatch",         event: "issue_comment",       jobs: ["dispatch-workflow"] },
-      { name: "Relay workflow dispatch to issue close",           event: "workflow_dispatch",   jobs: ["close-issue"] },
+      { name: "Relay issue comment to issue close",               event: "issue_comment",       jobs: ["close-issue"] },
       { name: "Relay issue close to pr open",                     event: "issues",              jobs: ["open-pr"] },
       { name: "Relay pr open to pr comment",                      event: "pull_request",        jobs: ["comment-pr"] },
       { name: "Relay pr comment to pr close",                     event: "pull_request_review", jobs: ["close-pr"] },
@@ -69,9 +68,8 @@ problems="$(jq -r --arg level "$level" '
       { from: "Relay workflow dispatch to workflow run",        to: "Relay workflow run to push",                     job: null,                  exact: true },
       { from: "Relay workflow run to push",                     to: "Relay push to issue open",                       job: "push",                exact: false },
       { from: "Relay push to issue open",                       to: "Relay issue open to issue comment",              job: "create-issue",        exact: false },
-      { from: "Relay issue open to issue comment",              to: "Relay issue comment to workflow dispatch",       job: "comment-issue",       exact: false },
-      { from: "Relay issue comment to workflow dispatch",       to: "Relay workflow dispatch to issue close",         job: "dispatch-workflow",   exact: false },
-      { from: "Relay workflow dispatch to issue close",         to: "Relay issue close to pr open",                   job: "close-issue",         exact: false },
+      { from: "Relay issue open to issue comment",              to: "Relay issue comment to issue close",             job: "comment-issue",       exact: false },
+      { from: "Relay issue comment to issue close",             to: "Relay issue close to pr open",                   job: "close-issue",         exact: false },
       { from: "Relay issue close to pr open",                   to: "Relay pr open to pr comment",                    job: "open-pr",             exact: false },
       { from: "Relay pr open to pr comment",                    to: "Relay pr comment to pr close",                   job: "comment-pr",          exact: false },
       { from: "Relay pr comment to pr close",                   to: "Relay pr close to end",                          job: "close-pr",            exact: false }
