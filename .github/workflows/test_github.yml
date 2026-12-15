@@ -1778,6 +1778,7 @@ jobs:
       - id: download-spans
         name: download-spans
         env:
+          DT_API_TOKEN: ${{ secrets.DYNATRACE_MCP_TOKEN }}
           STEPS_RESOLVE_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.resolve-config.outputs.repository }}
         run: |
           dtctl query --context ci "fetch spans, from:now()-6h | filter github.repository.name == \"$STEPS_RESOLVE_CONFIG_OUTPUTS_REPOSITORY\" | limit 50000" --max-result-records 50000 -o json > "$RUNNER_TEMP/spans.json"
