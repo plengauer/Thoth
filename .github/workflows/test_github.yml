@@ -1732,9 +1732,9 @@ jobs:
               echo "::endgroup::"
             done
           done
-          gh run list --repo "$repository" --workflow relay_pr_close_to_end.yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+          for workflow in relay_issue_comment_to_issue_close relay_pr_close_to_end; do gh run list --repo "$repository" --workflow "$workflow".yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
             gh run view "$run_id" --repo "$repository" --log 2>&1 | grep -vE 'Z   [A-Za-z_]+: ' | tail -n 200 || true
-          done
+          done; done
       # the telemetry ends up in Dynatrace, give it time
       - name: Download spans
         env:
