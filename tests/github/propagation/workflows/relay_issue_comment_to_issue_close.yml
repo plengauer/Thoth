@@ -8,7 +8,6 @@ jobs:
     cache-mode: write
     runs-on: ubuntu-latest
     steps:
-      # closing carries no body, so the context is propagated via the actions cache, which needs the runtime token in the environment of the gh command
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |

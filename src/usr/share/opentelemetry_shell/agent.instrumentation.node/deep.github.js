@@ -1,7 +1,5 @@
 // Appends the active trace context as an invisible HTML comment to the body of issues, pull requests, reviews, comments, and releases
 // that are written via the GitHub REST API, so that workflows triggered by them can continue the trace (see the job-level instrumentation).
-// Events that have no body to carry it (assigning, labeling, requesting reviews, closing, and reopening issues and pull requests) are saved to the actions cache instead,
-// under the key "opentelemetry context <thing> <action> <id>..." that the job-level and workflow-level instrumentation look up.
 // The same is done for the gh CLI by the shell instrumentation, this covers everything that talks to the API from node.js directly,
 // like actions/github-script or any action using octokit. Actions are bundled, so their http clients cannot be patched via require.
 // Instead, this hooks into node.js core: the diagnostics channel that every copy of undici (including the one behind the global fetch) publishes to,
@@ -13,7 +11,6 @@ const https = require('https');
 const fs = require('fs');
 const crypto = require('crypto');
 const child_process = require('child_process');
-// the original, because the cache functions run in a bash that must not be injected, and nothing it calls must be instrumented (this is loaded before child_process is patched, see deep.inject.js)
 const spawn_sync = child_process.spawnSync;
 
 let api_url;
@@ -25,7 +22,6 @@ try {
 const api_path_prefix = api_url.pathname.replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const body_path_pattern = new RegExp('^' + api_path_prefix + '/repos/[^/]+/[^/]+/(issues|pulls|releases|commits/[^/]+/comments|comments)(/|\\?|$)');
 
-// repos/{owner}/{repo}/(issues|pulls)/{number}[/(labels[/{name}]|assignees|requested_reviewers)]
 const event_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/(issues|pulls)/([0-9]+)(?:/(labels|assignees|requested_reviewers)(?:/([^/?]+))?)?(?:\\?.*)?$');
 
 function is_event_request(method, host, path) {
@@ -75,7 +71,6 @@ function header_carrier(headers) {
   return carrier;
 }
 
-// the values of the context to propagate, those of the carrier if it has a context, or the ones of the environment otherwise
 function context_values(carrier) {
   if (!carrier || !(carrier.traceparent || carrier.b3)) carrier = active_carrier();
   const traceparent = carrier.traceparent || (propagator_enabled('tracecontext') ? process.env.TRACEPARENT : undefined);
@@ -98,13 +93,10 @@ function context_comment(carrier) {
   return fields.length ? '<!-- ' + fields.join(' ') + ' -->' : null;
 }
 
-// lowercase, no bot suffix, no @ prefix, and no blanks, like the shell instrumentation does it, so that what is saved here is found by the key alone
 function context_id(value) {
   return String(value).toLowerCase().replace(/\s+/g, '_').replace(/^@/, '').replace(/\[bot\]$/, '').replace(/^copilot-swe-agent$/, 'copilot');
 }
 
-// saves the context under the key of a thing, an action, and ids, with the cache functions of the job-level instrumentation,
-// right away, so that it is there before the event happens and triggers a workflow
 function save_context(carrier, thing, action, ...ids) {
   const functions = process.env.OTEL_SHELL_GITHUB_FUNCTIONS;
   if (process.env.GITHUB_ACTIONS != 'true' || !process.env.ACTIONS_RUNTIME_TOKEN || !process.env.ACTIONS_RESULTS_URL || !functions) return;
@@ -119,7 +111,6 @@ function save_context(carrier, thing, action, ...ids) {
     }
     spawn_sync('bash', [ '-c', '. "$1" && cache_save "$2" "$3"', 'bash', functions, key, directory ], { stdio: 'ignore', timeout: 60000 });
   } catch (err) {
-    // never break a request because of propagation
   } finally {
     try { fs.rmSync(directory, { recursive: true, force: true }); } catch (err) { /* nothing to clean up */ }
   }
@@ -129,8 +120,6 @@ function names(value) {
   return (Array.isArray(value) ? value : value == null ? [] : [ value ]).map(entry => typeof entry == 'string' ? entry : entry && (entry.name || entry.login)).filter(entry => typeof entry == 'string' && entry && !entry.includes('/') && entry != '@me');
 }
 
-// events that have no body to carry the context: assigning, labeling, requesting reviews, closing, and reopening.
-// the REST API does not tell issues and pull requests apart by their numbers, so an issues endpoint saves the context for both.
 function register_event(method, path, text, carrier) {
   try {
     const match = event_path_pattern.exec(path || '');
@@ -163,7 +152,6 @@ function register_event(method, path, text, carrier) {
       save('labeled', names(json.labels));
     }
   } catch (err) {
-    // never break a request because of propagation
   }
 }
 

@@ -30,7 +30,6 @@ CLIENT
 \cat >"$dir"/other.js <<'CLIENT'
 fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/actions/runs', { method: 'POST', body: JSON.stringify({ body: 'untouched' }) }).then(response => response.text());
 CLIENT
-# events without a body (labels, assignees, ...) are saved to the cache under their key instead, the fake of the cache functions records the keys and what was saved under them
 \cat >"$dir"/labels.js <<'CLIENT'
 fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/issues/42/labels', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ labels: [ 'Bug Fix', 'Other' ] }) }).then(response => response.text());
 CLIENT
@@ -87,7 +86,6 @@ for deep in FALSE TRUE; do
   assert_equals 'from http' "$(last_body /repos/octocat/hello-world/issues/42/comments)"
 done
 
-# events without a body save the context under the key of the thing, the action, and the ids, once per id, and for issues also for pull requests, whose numbers they share
 export GITHUB_ACTIONS=true ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL=http://127.0.0.1:1/ GITHUB_REPOSITORY=octocat/hello-world
 export OTEL_SHELL_GITHUB_FUNCTIONS="$dir"/functions.sh KEYS_FILE="$dir"/keys
 for deep in FALSE TRUE; do

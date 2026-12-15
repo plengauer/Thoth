@@ -27,12 +27,10 @@ export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 export GITHUB_REPOSITORY=owner/project
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
 
-# the key the job-level instrumentation derives from an event, ids are lower case and without blanks
 context_key() {
   \echo "opentelemetry context $1 $2 $3${4:+ $(\printf '%s' "$4" | \tr '[:upper:]' '[:lower:]' | \tr -s '[:space:]' _)}"
 }
 
-# the keys of an issue and a pull request, the rest api does not tell them apart
 both_keys() {
   context_key issue "$@"
   context_key pr "$@"
@@ -81,7 +79,6 @@ assert_keys "$(both_keys assigned 5 alice)"
 $TEST_SHELL auto/gh.sh api --method DELETE -H 'Accept: application/json' repos/owner/project/issues/5/assignees -f 'assignees[]=alice'
 assert_keys "$(both_keys unassigned 5 alice)"
 
-# more events without a body: closing, reopening, ready for review, and review requests
 $TEST_SHELL auto/gh.sh issue close 9
 assert_keys "$(context_key issue closed 9 '')"
 $TEST_SHELL auto/gh.sh pr ready 9 --undo

@@ -67,8 +67,6 @@ _otel_gh_percent_decode() {
   \printf '%b' "$(\printf '%s' "$1" | \sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')"
 }
 
-# saves the context for the events that a gh command causes without writing a body that could carry it.
-# $1 are the things the event can be about (an issue and a pull request share their numbers, and the REST API does not tell them apart), $2 the action, $3 the number, and the rest are more ids.
 _otel_gh_event_save() {
   local things="$1"
   local action="$2"
@@ -77,7 +75,6 @@ _otel_gh_event_save() {
   for thing in $things; do _otel_github_context_save "$thing" "$action" "$@"; done
 }
 
-# saves the context for every id in a comma separated list
 _otel_gh_event_save_list() {
   local things="$1"
   local action="$2"
@@ -85,13 +82,12 @@ _otel_gh_event_save_list() {
   local id
   \printf '%s\n' "$4" | \tr ',' '\n' | while IFS= \read -r id; do
     case "$id" in
-      '' | @me | */*) ;; # the current user is only known to the server, and teams do not have a login
+      '' | @me | */*) ;;
       *) _otel_gh_event_save "$things" "$action" "$number" "$id" ;;
     esac
   done
 }
 
-# the number of the issue or pull request an argument or a path points to, if it is one of the repository the job runs in
 _otel_gh_event_number() {
   local number=""
   case "$1" in
@@ -109,10 +105,8 @@ _otel_gh_event_number() {
   esac
 }
 
-# registers the context for the events that issue, pr, and api commands cause without a body (assignments, labels, review requests, closing, reopening, ...), right before they are sent.
-# this only works if the number of the issue or pull request is given and if it is one of the repository the job runs in, because the context is looked up there.
 _otel_gh_event_register() {
-  _otel_github_context_registrable || return 0
+  \type _otel_github_context_registrable 1>/dev/null 2>/dev/null && _otel_github_context_registrable || return 0
   local things=""
   local close_action=""
   local is_pr_command=0
@@ -184,7 +178,7 @@ _otel_gh_event_register() {
             if \[ -z "$api_path" ]; then local api_path="${arg#/}"; fi
           elif \[ -z "$number" ]; then
             local number="$(_otel_gh_event_number "$arg")"
-            if \[ -z "$number" ]; then local number=-; fi # the first argument names the issue or pull request, if it is none that can be told apart (a branch), nothing is registered
+            if \[ -z "$number" ]; then local number=-; fi
           fi
           ;;
       esac
@@ -199,17 +193,16 @@ _otel_gh_event_register() {
   done
   case "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" in
     '' | "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')") ;;
-    *) return 0 ;; # the events happen in another repository, where this context is not looked up
+    *) return 0 ;;
   esac
   if \[ "$things" = api ]; then
-    # repos/{owner}/{repo}/(issues|pulls)/{number}[/(labels[/{name}]|assignees|requested_reviewers)]
     case "$api_path" in
       repos/*/*/issues/* | repos/*/*/pulls/*) ;;
       *) return 0 ;;
     esac
     local api_repository="$(\printf '%s' "$api_path" | \cut -d / -f 2-3)"
     case "$api_repository" in
-      *\{* | *\}*) ;; # gh expands placeholders for the repository of the working directory, which is the one of the job
+      *\{* | *\}*) ;;
       *) if \[ "$(\printf '%s' "$api_repository" | \tr '[:upper:]' '[:lower:]')" != "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')" ]; then return 0; fi ;;
     esac
     local number="$(_otel_gh_event_number "$(\printf '%s' "$api_path" | \cut -d / -f 5)")"
@@ -290,11 +283,11 @@ _otel_propagate_gh() {
     case "$arg" in
       repos/*/actions/workflows/*/dispatches | /repos/*/actions/workflows/*/dispatches)
         local workflow_path="${arg#/}"
-        local request_url_pattern="*/repos/*/actions/workflows/*/dispatches" # gh expands placeholders like {owner} and encodes names, and GitHub Enterprise Server prefixes /api/v3, so match generically
+        local request_url_pattern="*/repos/*/actions/workflows/*/dispatches"
         ;;
       repos/*/dispatches | /repos/*/dispatches)
         local is_dispatch=1
-        local request_url_pattern="*/repos/*/dispatches" # gh expands placeholders like {owner} and {repo}, and GitHub Enterprise Server prefixes /api/v3, so match generically
+        local request_url_pattern="*/repos/*/dispatches"
         ;;
       repos/*/issues | repos/*/issues/* | repos/*/pulls | repos/*/pulls/* | repos/*/releases | repos/*/releases/* | repos/*/commits/*/comments | repos/*/comments/* | /repos/*/issues | /repos/*/issues/* | /repos/*/pulls | /repos/*/pulls/* | /repos/*/releases | /repos/*/releases/* | /repos/*/commits/*/comments | /repos/*/comments/*)
         local is_body_api=1

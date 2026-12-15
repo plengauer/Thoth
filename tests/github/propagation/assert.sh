@@ -20,10 +20,6 @@ case "$level" in low | medium | high | max) ;; *)
   ;;
 esac
 
-# The chain is: Relay push to repository dispatch -> (repository dispatch) -> Relay repository dispatch to workflow dispatch -> (workflow dispatch)
-#   -> Relay workflow dispatch to workflow run -> (workflow run) -> Relay workflow run to push -> (push) -> Relay push to issue open -> (issue opened)
-#   -> Relay issue open to issue comment -> (issue commented) -> Relay issue comment to issue close -> (issue closed) -> Relay issue close to pr open
-#   -> (pr opened) -> Relay pr open to pr comment -> (pr commented) -> Relay pr comment to pr close -> (pr closed) -> Relay pr close to end
 problems="$(jq -r --arg level "$level" '
   # field access that works for flat records ("trace.id") as well as nested ones ({trace: {id}})
   def f($k): .[$k] // (try getpath($k | split(".")) catch null);
@@ -131,7 +127,6 @@ problems="$(jq -r --arg level "$level" '
         | if ($S | map(select(.type == "step" and .parent == $j.id)) | length) == 0 then "job span \"\($j.name)\" has no step spans" else empty end ),
 
       # the trace detail level, thresholds from observed runs within the trace of the test chain (client spans below steps: 14 for medium,
-      # high and max, none for low; internal spans below steps: about 2 per workflow for medium, about 10 per workflow for high and max, so max is not distinguishable from high here)
       ( ($commands | map(select(.kind == "client")) | length) as $client
         | ($commands | map(select(.kind == "internal")) | length) as $internal
         | if $level == "low" then (if ($commands | length) > 0 then "trace detail level low, but there are \($commands | length) spans below steps (e.g. \($commands | .[0:5] | map("\(.kind) \"\(.name)\"") | join(", ")))" else empty end)

@@ -1715,27 +1715,23 @@ jobs:
           STEPS_CONFIG_OUTPUTS_USER: ${{ steps.config.outputs.user }}
           STEPS_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.config.outputs.repository }}
         run: |
-          # diagnostics (the test repository is deleted afterwards): what did the workflows that hand over via the actions cache log?
           repository="$STEPS_CONFIG_OUTPUTS_USER/$STEPS_CONFIG_OUTPUTS_REPOSITORY"
           gh cache list --repo "$repository" --limit 100 || true
-          # the producer of a push, what it had to save its context, and the cache entries that it saw afterwards
           gh run list --repo "$repository" --workflow relay_workflow_run_to_push.yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
             echo "::group::relay_workflow_run_to_push.yml ($run_id)"
             gh run view "$run_id" --repo "$repository" --log 2>&1 | grep -E 'github_actions=|pushed commit|opentelemetry context' || true
             echo "::endgroup::"
           done
-          # the consumers, how they resolved their caller context, and the last workflow of the chain in full
           for workflow in relay_push_to_issue_open relay_issue_comment_to_issue_close relay_issue_close_to_pr_open relay_pr_comment_to_pr_close relay_pr_close_to_end; do
             gh run list --repo "$repository" --workflow "$workflow".yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
               echo "::group::$workflow.yml ($run_id)"
-              gh run view "$run_id" --repo "$repository" --log 2>&1 | grep -vE 'Z   [A-Za-z_]+: ' | awk '/##\[group\]Resolve Trace Context/ { show = 1 } show { print } /##\[endgroup\]/ { show = 0 }' | tail -n 60 || true # without the environment dumps
+              gh run view "$run_id" --repo "$repository" --log 2>&1 | grep -vE 'Z   [A-Za-z_]+: ' | awk '/##\[group\]Resolve Trace Context/ { show = 1 } show { print } /##\[endgroup\]/ { show = 0 }' | tail -n 60 || true
               echo "::endgroup::"
             done
           done
           for workflow in relay_issue_comment_to_issue_close relay_pr_close_to_end; do gh run list --repo "$repository" --workflow "$workflow".yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
             gh run view "$run_id" --repo "$repository" --log 2>&1 | grep -vE 'Z   [A-Za-z_]+: ' | tail -n 200 || true
           done; done
-      # the telemetry ends up in Dynatrace, give it time
       - name: Download spans
         env:
           DT_API_TOKEN: ${{ secrets.DYNATRACE_MCP_TOKEN }}

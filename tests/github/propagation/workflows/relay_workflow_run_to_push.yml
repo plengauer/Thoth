@@ -17,7 +17,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] credentials are needed to push
         with:
           token: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
-      # pushes propagate their trace context via the actions cache, which needs the runtime token in the environment of the git command
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -34,7 +33,6 @@ jobs:
           git commit --message "relay"
           git pull --rebase
           git push
-          # diagnostics (the test repository is deleted afterwards): was the context of the pushed commit saved, and was everything there to save it?
           echo "github_actions=${GITHUB_ACTIONS:-} runtime_token=${ACTIONS_RUNTIME_TOKEN:+set} results_url=${ACTIONS_RESULTS_URL:+set} functions=${OTEL_SHELL_GITHUB_FUNCTIONS:-} traceparent=${TRACEPARENT:-} propagators=${OTEL_PROPAGATORS:-}"
           echo "pushed commit $(git rev-parse HEAD)"
           gh cache list --repo "$GITHUB_REPOSITORY" --key "opentelemetry context" || true

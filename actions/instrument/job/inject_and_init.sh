@@ -458,7 +458,6 @@ echo "::endgroup::"
 echo "::group::Resolve Trace Context"
 export OTEL_SHELL_GITHUB_FUNCTIONS="$(readlink -f ../shared/github.sh)"
 opentelemetry_root_dir="$(mktemp -d)"
-# the key of the cache entry that events without a body to carry the context are propagated by: "opentelemetry context <thing> <action> <id>..."
 context_cache_key() {
   local key="opentelemetry context $1 $2" id
   shift 2
@@ -509,7 +508,6 @@ resolve_caller_context() {
     release) body_path=.release.body actions='published created released prereleased edited' ;;
     discussion) body_path=.discussion.body actions='created edited' ;;
   esac
-  # what happened to an issue or a pull request without a body to carry the context is propagated via the cache, see the gh and node.js instrumentations
   if [ -n "$event_thing" ] && [[ "$event_number" =~ ^[0-9]+$ ]]; then
     event_action="$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
     case "$event_action" in
@@ -525,11 +523,9 @@ resolve_caller_context() {
     fi
   fi
   while IFS= read -r cache_key; do
-    [[ "$cache_key" == 'opentelemetry context '*[^\ ] ]] || continue # a key without its last id, like one for a commit that is not known, is none
-    # the context is restored to where it was saved from, a directory named after the key, see the git instrumentation
+    [[ "$cache_key" == 'opentelemetry context '*[^\ ] ]] || continue
     cache_dir=/tmp/opentelemetry_shell.github.context/"$(printf '%s' "$cache_key" | sha256sum | cut -d ' ' -f 1)"
     sudo rm -rf "$cache_dir" 2>/dev/null || true
-    # the cache is restored as root, with the owner and mode the files had where they were saved, so they are read as root too
     if cache_restore "$cache_key" </dev/null 2>/dev/null; then
       caller_traceparent="$(sudo cat "$cache_dir"/traceparent 2>/dev/null || true)"
       caller_tracestate="$(sudo cat "$cache_dir"/tracestate 2>/dev/null || true)"
@@ -537,7 +533,6 @@ resolve_caller_context() {
       caller_baggage="$(sudo cat "$cache_dir"/baggage 2>/dev/null || true)"
     fi
     sudo rm -rf "$cache_dir" 2>/dev/null || true
-    # restoring creates the directory as root if it did not exist, which would keep later saves in this job from saving their context there (see the shell instrumentation)
     sudo rmdir /tmp/opentelemetry_shell.github.context 2>/dev/null || true
     [ -z "${caller_traceparent:-}${caller_b3:-}" ] || break
   done <<<"$cache_keys"
