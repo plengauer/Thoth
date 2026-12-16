@@ -185,26 +185,6 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
     secrets: inherit
-  all: # DELETE ME ONCE THE RULESETS ARE CHANGED TO THE NEW CHECKS BELOW
-    if: ${{ always() }}
-    needs: [calculate-scope, reuse-main-packages, build, shell, github]
-    runs-on: ubuntu-slim
-    permissions:
-      contents: none
-      actions: read
-    env:
-      OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
-    steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
-        env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
-          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
-        with:
-          secrets_to_redact: '["${{ github.token }}"]'
-      - env: # skipped is fine, that is what the optimization does
-          FAILED: ${{ contains(needs.*.result, 'failure') }}
-          CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
-        run: '[ "$FAILED" = false ] && [ "$CANCELLED" = false ]'
   reset-results: # resets the commit statuses reported by "report-results" to pending, so results of an earlier run on the same commit do not linger while this one is running, nothing depends on it except "report-results", so it never delays the build and cannot overlap with the report
     runs-on: ubuntu-slim
     permissions:
