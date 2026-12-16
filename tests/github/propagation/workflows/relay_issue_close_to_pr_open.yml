@@ -1,0 +1,26 @@
+name: Relay issue close to pr open
+on:
+  issues:
+    types:
+      - closed
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] credentials are needed to push
+        with:
+          token: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+      - env:
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          branch="relay-$GITHUB_RUN_ID"
+          git switch --create "$branch"
+          mkdir -p trigger
+          echo "$GITHUB_RUN_ID" > trigger/pr.txt
+          git add trigger/pr.txt
+          git commit --message "relay pr"
+          git push --set-upstream origin "$branch"
+          gh pr create --base main --head "$branch" --title "Relay pr $GITHUB_RUN_ID" --body "Created by Relay issue close to pr open"

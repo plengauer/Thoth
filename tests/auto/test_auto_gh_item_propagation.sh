@@ -27,13 +27,18 @@ export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 export GITHUB_REPOSITORY=owner/project
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
 
-# the id the job-level instrumentation derives from an event
-item_id() {
-  \echo "item-$1-$2-$(\printf '%s' "$3" | \tr '[:upper:]' '[:lower:]' | \sha256sum | \cut -d ' ' -f 1)"
+context_key() {
+  \echo "opentelemetry context $1 $2 $3${4:+ $(\printf '%s' "$4" | \tr '[:upper:]' '[:lower:]' | \tr -s '[:space:]' _)}"
+}
+
+both_keys() {
+  context_key issue "$@"
+  context_key pr "$@"
 }
 
 registered_context() {
-  \zstd -q -d --long=30 -c "$dir/blobs/$(\printf '%s' "opentelemetry propagation $1" | \sha256sum | \cut -d ' ' -f 1)" | \tar -P -xOf - /tmp/opentelemetry_shell.github.propagation/"$1"/traceparent
+  local hash="$(\printf '%s' "$1" | \sha256sum | \cut -d ' ' -f 1)"
+  \zstd -q -d --long=30 -c "$dir/blobs/$hash" | \tar -P -xOf - /tmp/opentelemetry_shell.github.context/"$hash"/traceparent
 }
 
 assert_registered() {
@@ -42,7 +47,7 @@ assert_registered() {
 }
 
 assert_keys() {
-  assert_equals "$(for id in "$@"; do \echo "opentelemetry propagation $id"; done)" "$(\cat "$dir/keys")"
+  assert_equals "$(for key in "$@"; do \echo "$key"; done)" "$(\cat "$dir/keys")"
   : >"$dir/keys"
 }
 
@@ -58,21 +63,27 @@ export ACTIONS_RESULTS_URL="$results_url"
 
 # labels are compared in lower case, several can be given at once, and @me cannot be resolved
 $TEST_SHELL auto/gh.sh issue edit 42 --add-label Bug,good\ first\ issue --add-assignee @me,Alice
-assert_keys "$(item_id 42 labeled bug)" "$(item_id 42 labeled 'good first issue')" "$(item_id 42 assigned alice)"
-assert_registered "gh issue edit 42 --add-label Bug,good first issue --add-assignee @me,Alice" "$(item_id 42 labeled bug)"
+assert_keys "$(context_key issue assigned 42 alice)" "$(context_key issue labeled 42 bug)" "$(context_key issue labeled 42 'good first issue')"
+assert_registered "gh issue edit 42 --add-label Bug,good first issue --add-assignee @me,Alice" "$(context_key issue labeled 42 bug)"
 
 $TEST_SHELL auto/gh.sh pr edit 7 --remove-label=bug --remove-assignee alice
-assert_keys "$(item_id 7 unlabeled bug)" "$(item_id 7 unassigned alice)"
+assert_keys "$(context_key pr unassigned 7 alice)" "$(context_key pr unlabeled 7 bug)"
 
 # the api, a label to remove is part of the path
 $TEST_SHELL auto/gh.sh api repos/owner/project/issues/5/labels -f 'labels[]=bug' -f 'labels[]=help wanted'
-assert_keys "$(item_id 5 labeled bug)" "$(item_id 5 labeled 'help wanted')"
+assert_keys "$(both_keys labeled 5 bug)" "$(both_keys labeled 5 'help wanted')"
 $TEST_SHELL auto/gh.sh api -X DELETE repos/owner/project/issues/5/labels/help%20wanted
-assert_keys "$(item_id 5 unlabeled 'help wanted')"
+assert_keys "$(both_keys unlabeled 5 'help wanted')"
 $TEST_SHELL auto/gh.sh api repos/owner/project/issues/5/assignees -f 'assignees[]=alice'
-assert_keys "$(item_id 5 assigned alice)"
+assert_keys "$(both_keys assigned 5 alice)"
 $TEST_SHELL auto/gh.sh api --method DELETE -H 'Accept: application/json' repos/owner/project/issues/5/assignees -f 'assignees[]=alice'
-assert_keys "$(item_id 5 unassigned alice)"
+assert_keys "$(both_keys unassigned 5 alice)"
+
+$TEST_SHELL auto/gh.sh issue close 9
+assert_keys "$(context_key issue closed 9 '')"
+$TEST_SHELL auto/gh.sh pr ready 9 --undo
+$TEST_SHELL auto/gh.sh pr edit 9 --add-reviewer bob
+assert_keys "$(context_key pr converted_to_draft 9 '')" "$(context_key pr review_requested 9 bob)"
 
 # other repositories do not find the cache of this one, and other commands register nothing
 $TEST_SHELL auto/gh.sh issue edit 42 --add-label bug -R other/repo
