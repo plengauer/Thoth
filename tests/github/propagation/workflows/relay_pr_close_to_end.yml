@@ -1,0 +1,17 @@
+name: Relay pr close to end
+on:
+  pull_request:
+    paths:
+      - trigger/pr.txt
+    types:
+      - closed
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
+        run: |
+          echo "cache_restored=$CACHE_RESTORED"
+          [ "$CACHE_RESTORED" = true ]
+      - run: echo pr closed

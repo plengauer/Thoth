@@ -14,6 +14,13 @@ if ! type otel.sh 2>/dev/null; then
   if [ "$GITHUB_REPOSITORY" = "$GITHUB_ACTION_REPOSITORY" ] && [ -f "$GITHUB_WORKSPACE"/opentelemetry-shell_"$version"_"$arch".deb ]; then
     echo "::debug::Installing local debian ..."
     install_deb install -y "$GITHUB_WORKSPACE"/opentelemetry-shell_"$version"_"$arch".deb || exit 1
+  elif [ -n "${OTEL_GITHUB_INSTALL_PACKAGE_URL:-}" ]; then
+    echo "::debug::Downloading debian from the configured URL and installing ..."
+    debian_file=/var/cache/apt/archives/opentelemetry-shell_"$version"_"$arch".deb
+    package_file="$(mktemp)"
+    wget -q -O "$package_file" "$OTEL_GITHUB_INSTALL_PACKAGE_URL" || exit 1
+    sudo mv "$package_file" "$debian_file"
+    install_deb -o Binary::apt::APT::Keep-Downloaded-Packages=true install -y "$debian_file" || exit 1
   else
     echo "::debug::Downloading debian and installing ..."
     debian_file=/var/cache/opentelemetry_shell/packages/opentelemetry-shell_"$version"_"$arch".deb

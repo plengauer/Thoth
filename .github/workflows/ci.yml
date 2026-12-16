@@ -6,7 +6,7 @@ on:
         type: string
         required: true
 jobs:
-  determine-scope:
+  calculate-scope:
     runs-on: ubuntu-slim
     outputs:
       build: ${{ steps.scope.outputs.build }}
@@ -54,9 +54,9 @@ jobs:
           for job in build shell github; do
             case " $selected " in *" $job "*) echo "$job=true" ;; *) echo "$job=false" ;; esac
           done | tee -a "$GITHUB_OUTPUT"
-  reuse-main-packages: # tests need packages, if nothing relevant changed take the latest ones built on main instead of building
-    needs: determine-scope
-    if: ${{ needs.determine-scope.outputs.build != 'true' && (needs.determine-scope.outputs.shell == 'true' || needs.determine-scope.outputs.github == 'true') }}
+  reuse-main-packages: # tests need packages, if nothing relevant changed take the ones already built on main, or published in the release, instead of building
+    needs: calculate-scope
+    if: ${{ needs.calculate-scope.outputs.build != 'true' && (needs.calculate-scope.outputs.shell == 'true' || needs.calculate-scope.outputs.github == 'true') }}
     runs-on: ubuntu-slim
     outputs:
       miss: ${{ steps.find.outputs.miss }}
@@ -76,42 +76,67 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
-      - id: find # newest successful run on main that still has all packages of exactly this VERSION, otherwise miss (= build)
+      - id: find # assembles a complete set of deb, rpm and apk packages of exactly this VERSION, otherwise miss (= build)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          miss=true
-          for row in $(gh run list --workflow test.yml --branch main --event push --status success --limit 30 --json databaseId,headSha --jq '.[] | "\(.databaseId):\(.headSha)"'); do
+          version="$(cat VERSION)"
+          rm -rf packages
+          mkdir -p packages/deb packages/rpm packages/apk
+          collected() { # a kind is collected once its directory holds at least one package file of exactly this version
+            case "$1" in
+              deb) ls packages/deb/opentelemetry-shell_"$version"_*.deb ;;
+              rpm) ls packages/rpm/opentelemetry-shell-"$version"-*.rpm ;;
+              apk) ls packages/apk/opentelemetry-shell-"$version"-*.apk ;;
+            esac > /dev/null 2>&1
+          }
+          missing() { for kind in deb rpm apk; do if ! collected "$kind"; then printf '%s\n' "$kind"; fi; done; }
+          reset() { rm -rf packages/"$1"; mkdir -p packages/"$1"; } # whatever arrived is unusable, drop it so the next source can try again
+          flatten() { find packages/"$1" -mindepth 2 -type f -exec mv -f {} packages/"$1"/ \; 2> /dev/null || true; } # gh extracts into a subdirectory when it downloads more than one artifact
+          # scavenge the newest successful runs on main, every kind may come from a different run as long as the version matches
+          for row in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow test.yml --branch main --event push --status success --limit 30 --json databaseId,headSha --jq '.[] | "\(.databaseId):\(.headSha)"'); do
+            if [ -z "$(missing)" ]; then break; fi
             run_id="${row%%:*}"; sha="${row##*:}"
-            rm -rf packages && mkdir packages
-            gh run download "$run_id" --pattern 'packages.*' --dir packages 2>/dev/null || continue
-            [ -r packages/packages.deb."$sha"/opentelemetry-shell_"$(cat VERSION)"_all.deb ] || continue
-            [ -d packages/packages.rpm."$sha" ] && [ -d packages/packages.apk."$sha" ] || continue
-            miss=false
-            break
+            # the VERSION of the commit and the names of the artifacts decide whether a run is worth anything, neither of them needs a download
+            candidate="$(gh api "repos/$GITHUB_REPOSITORY/contents/VERSION?ref=$sha" -H 'Accept: application/vnd.github.raw' 2> /dev/null | tr -d '[:space:]')" || candidate=''
+            if [ "$candidate" != "$version" ]; then echo "run $run_id builds ${candidate:-an unknown version}, not $version"; continue; fi
+            names="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" --jq '.artifacts[] | select(.expired | not) | .name' 2> /dev/null)" || names=''
+            for kind in $(missing); do
+              if ! printf '%s\n' "$names" | grep -qxF "packages.$kind.$sha"; then continue; fi
+              if gh run download "$run_id" --name "packages.$kind.$sha" --dir packages/"$kind" 2> /dev/null; then flatten "$kind"; else reset "$kind"; fi
+              if collected "$kind"; then echo "run $run_id provides the $kind packages of $version"; else echo "::warning::Could not take the $kind packages of $version from run $run_id."; reset "$kind"; fi
+            done
           done
-          echo "miss=$miss" >> "$GITHUB_OUTPUT"
+          # the release of exactly this version fills whatever the runs could not provide, it holds the very same files and never expires
+          for kind in $(missing); do
+            if gh release download "v$version" --repo "$GITHUB_REPOSITORY" --pattern "*.$kind" --dir packages/"$kind" 2> /dev/null; then flatten "$kind"; else reset "$kind"; fi
+            if collected "$kind"; then echo "release v$version provides the $kind packages of $version"; else echo "release v$version does not provide the $kind packages of $version"; reset "$kind"; fi
+          done
+          # the architecture independent deb is the one most tests install, so it has to be there on top of the architecture specific ones
+          if ! [ -r packages/deb/opentelemetry-shell_"$version"_all.deb ]; then echo "the architecture independent deb package of $version is missing"; reset deb; fi
+          if [ -z "$(missing)" ]; then miss=false; else miss=true; echo "building instead, no complete package set of $version could be assembled, missing $(missing | tr '\n' ' ')"; fi
+          echo "miss=$miss" | tee -a "$GITHUB_OUTPUT"
       - if: ${{ steps.find.outputs.miss == 'false' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages.deb.${{ inputs.ref }}
-          path: packages/packages.deb.*/*
+          path: packages/deb/*
           if-no-files-found: error
       - if: ${{ steps.find.outputs.miss == 'false' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages.rpm.${{ inputs.ref }}
-          path: packages/packages.rpm.*/*
+          path: packages/rpm/*
           if-no-files-found: error
       - if: ${{ steps.find.outputs.miss == 'false' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages.apk.${{ inputs.ref }}
-          path: packages/packages.apk.*/*
+          path: packages/apk/*
           if-no-files-found: error
   build:
-    needs: [determine-scope, reuse-main-packages]
-    if: ${{ !cancelled() && needs.determine-scope.result == 'success' && (needs.determine-scope.outputs.build == 'true' || needs.reuse-main-packages.outputs.miss == 'true') }}
+    needs: [calculate-scope, reuse-main-packages]
+    if: ${{ !cancelled() && needs.calculate-scope.result == 'success' && (needs.calculate-scope.outputs.build == 'true' || needs.reuse-main-packages.outputs.miss == 'true') }}
     concurrency:
       group: ci.build
       queue: max
@@ -123,8 +148,8 @@ jobs:
       ref: ${{ inputs.ref }}
     secrets: inherit
   shell:
-    needs: [determine-scope, reuse-main-packages, build]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.determine-scope.outputs.shell == 'true' }}
+    needs: [calculate-scope, reuse-main-packages, build]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.calculate-scope.outputs.shell == 'true' }}
     concurrency:
       group: ci.shell
       queue: max
@@ -136,8 +161,8 @@ jobs:
       ref: ${{ inputs.ref }}
     secrets: inherit
   github:
-    needs: [determine-scope, reuse-main-packages, build]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.determine-scope.outputs.github == 'true' }}
+    needs: [calculate-scope, reuse-main-packages, build]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.calculate-scope.outputs.github == 'true' }}
     concurrency:
       group: ci.github
       queue: max
@@ -162,7 +187,7 @@ jobs:
     secrets: inherit
   all: # DELETE ME ONCE THE RULESETS ARE CHANGED TO THE NEW CHECKS BELOW
     if: ${{ always() }}
-    needs: [determine-scope, reuse-main-packages, build, shell, github]
+    needs: [calculate-scope, reuse-main-packages, build, shell, github]
     runs-on: ubuntu-slim
     permissions:
       contents: none
@@ -182,7 +207,7 @@ jobs:
         run: '[ "$FAILED" = false ] && [ "$CANCELLED" = false ]'
   report-results: # reports the results as commit statuses, so that the branch protection can require them instead of "all" (then "all" can be deleted)
     if: ${{ always() }}
-    needs: [determine-scope, reuse-main-packages, build, shell, github]
+    needs: [calculate-scope, reuse-main-packages, build, shell, github]
     runs-on: ubuntu-slim
     permissions:
       contents: none
@@ -198,7 +223,7 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}"]'
       - env:
-          RESULT_DETERMINE_SCOPE: ${{ needs.determine-scope.result }}
+          RESULT_CALCULATE_SCOPE: ${{ needs.calculate-scope.result }}
           RESULT_REUSE: ${{ needs.reuse-main-packages.result }}
           RESULT_BUILD: ${{ needs.build.result }}
           RESULT_SHELL: ${{ needs.shell.result }}
@@ -226,7 +251,7 @@ jobs:
               || echo "::warning::Could not report the status $1"
           }
           summary="build $RESULT_BUILD, shell $RESULT_SHELL, github $RESULT_GITHUB"
-          report ci "$(combine "$RESULT_DETERMINE_SCOPE" "$RESULT_REUSE" "$RESULT_BUILD" "$RESULT_SHELL" "$RESULT_GITHUB")" "$summary"
+          report ci "$(combine "$RESULT_CALCULATE_SCOPE" "$RESULT_REUSE" "$RESULT_BUILD" "$RESULT_SHELL" "$RESULT_GITHUB")" "$summary"
           report build "$(combine "$RESULT_BUILD")" "build $RESULT_BUILD"
           report "test / shell" "$(combine "$RESULT_SHELL")" "shell tests $RESULT_SHELL"
           report "test / github" "$(combine "$RESULT_GITHUB")" "github tests $RESULT_GITHUB"

@@ -1,6 +1,8 @@
-name: Test push 2
+name: Relay push to issue open
 on:
   push:
+    branches:
+      - main
     paths:
       - trigger/relay.txt
 jobs:
@@ -10,4 +12,4 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
           GH_REPO: ${{ github.repository }}
-        run: gh issue create --title "Test issue $GITHUB_RUN_ID" --body "Created by Test push 2"
+        run: gh issue create --title "Relay issue $GITHUB_RUN_ID" --body "Created by Relay push to issue open"
