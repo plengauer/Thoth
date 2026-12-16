@@ -8,6 +8,7 @@ per_page=100
 host=api.github.com
 path="/repos/$repository/releases?per_page=$per_page"
 url=https://"$host""$path"
+# shellcheck disable=SC2059 # the format string is intentionally composed from variables
 printf "HEAD $path HTTP/1.1\r\nConnection: close\r\nUser-Agent: ncat\r\nHost: $host\r\n\r\n" | ncat --ssl -i 3 --no-shutdown "$host" 443 | tr '[:upper:]' '[:lower:]' |
   grep '^link: ' | cut -d ' ' -f 2- | tr -d ' <>' | tr ',' '\n' |
   grep 'rel="last"' | cut -d ';' -f1 | cut -d '?' -f 2- | tr '&' '\n' |
@@ -61,19 +62,19 @@ bash -e demo.sh
 ## Full Trace
 ```json
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "8e901e41283089af",
-  "parent_span_id": "4e0a0c951e839ec3",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "ae8b0c4c9458d2dc",
+  "parent_span_id": "1579f10124673251",
   "name": "GET",
   "kind": "CLIENT",
   "status": "UNSET",
-  "time_start": 1791638802977249536,
-  "time_end": 1791638803986692352,
+  "time_start": 1797189417934367488,
+  "time_end": 1797189418967276288,
   "attributes": {
     "network.transport": "tcp",
-    "network.protocol.name": "https",
+    "network.protocol.name": "http",
     "network.protocol.version": "2",
-    "network.peer.address": "140.82.114.5",
+    "network.peer.address": "140.82.114.6",
     "network.peer.port": 443,
     "server.address": "api.github.com",
     "server.port": 443,
@@ -85,19 +86,19 @@ bash -e demo.sh
     "http.request.header.host": [
       "api.github.com"
     ],
-    "user_agent.original": "curl/8.5.0",
+    "user_agent.original": "curl/8.18.0",
     "http.request.header.user-agent": [
-      "curl/8.5.0"
+      "curl/8.18.0"
     ],
     "http.request.header.accept": [
       "*/*"
     ],
     "http.request.header.traceparent": [
-      "00-b45e43a33b44d17fac43463d11aee488-4e0a0c951e839ec3-03"
+      "00-9827ac7b663bf4e02261fb22111aaebc-1579f10124673251-03"
     ],
     "http.response.status_code": 200,
     "http.response.header.date": [
-      "Sat, 10 Oct 2026 13:26:43 GMT"
+      "Sun, 13 Dec 2026 19:16:58 GMT"
     ],
     "http.response.header.content-type": [
       "application/json; charset=utf-8"
@@ -109,934 +110,7 @@ bash -e demo.sh
       "Accept,Accept-Encoding, Accept, X-Requested-With"
     ],
     "http.response.header.etag": [
-      "W/\"67b2cec350f4b2c41e2d474a30e2b6981e09f778d4246881b40651d0807384fe\""
-    ],
-    "http.response.header.x-github-media-type": [
-      "github.v3; format=json"
-    ],
-    "http.response.header.link": [
-      "<https://api.github.com/repositories/692042935/releases?per_page=100&page=2>; rel=\"next\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=4>; rel=\"last\""
-    ],
-    "http.response.header.x-github-api-version-selected": [
-      "2022-11-28"
-    ],
-    "http.response.header.access-control-expose-headers": [
-      "ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning"
-    ],
-    "http.response.header.access-control-allow-origin": [
-      "*"
-    ],
-    "http.response.header.strict-transport-security": [
-      "max-age=31536000; includeSubdomains; preload"
-    ],
-    "http.response.header.x-frame-options": [
-      "deny"
-    ],
-    "http.response.header.x-content-type-options": [
-      "nosniff"
-    ],
-    "http.response.header.x-xss-protection": [
-      "0"
-    ],
-    "http.response.header.referrer-policy": [
-      "origin-when-cross-origin, strict-origin-when-cross-origin"
-    ],
-    "http.response.header.content-security-policy": [
-      "default-src 'none'"
-    ],
-    "http.response.header.server": [
-      "github.com"
-    ],
-    "http.response.header.accept-ranges": [
-      "bytes"
-    ],
-    "http.response.header.x-ratelimit-limit": [
-      "60"
-    ],
-    "http.response.header.x-ratelimit-remaining": [
-      "54"
-    ],
-    "http.response.header.x-ratelimit-used": [
-      "6"
-    ],
-    "http.response.header.x-ratelimit-resource": [
-      "core"
-    ],
-    "http.response.header.x-ratelimit-reset": [
-      "1791641230"
-    ],
-    "http.response.header.x-github-request-id": [
-      "C809:2355E8:19DABD:537B7F:6ACA3D12"
-    ],
-    "http.response.header.x-github-edge-region": [
-      "iad"
-    ]
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "00487f0a-fc84-417e-a4ed-db945037f959",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 5500,
-    "process.parent_pid": 4213,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "xargs -I {} curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page={}",
-    "process.command": "xargs",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "6f04cb00a933dae7",
-  "parent_span_id": "b362a8fc072ec30c",
-  "name": "GET",
-  "kind": "CLIENT",
-  "status": "UNSET",
-  "time_start": 1791638804380606976,
-  "time_end": 1791638805147060992,
-  "attributes": {
-    "network.transport": "tcp",
-    "network.protocol.name": "https",
-    "network.protocol.version": "2",
-    "network.peer.address": "140.82.114.5",
-    "network.peer.port": 443,
-    "server.address": "api.github.com",
-    "server.port": 443,
-    "url.full": "https://api.github.com:443/repos/plengauer/Thoth/releases?per_page=100&page=2",
-    "url.path": "/repos/plengauer/Thoth/releases",
-    "url.query": "per_page=100&page=2",
-    "url.scheme": "https",
-    "http.request.method": "GET",
-    "http.request.header.host": [
-      "api.github.com"
-    ],
-    "user_agent.original": "curl/8.5.0",
-    "http.request.header.user-agent": [
-      "curl/8.5.0"
-    ],
-    "http.request.header.accept": [
-      "*/*"
-    ],
-    "http.request.header.traceparent": [
-      "00-b45e43a33b44d17fac43463d11aee488-b362a8fc072ec30c-03"
-    ],
-    "http.response.status_code": 200,
-    "http.response.header.date": [
-      "Sat, 10 Oct 2026 13:26:44 GMT"
-    ],
-    "http.response.header.content-type": [
-      "application/json; charset=utf-8"
-    ],
-    "http.response.header.cache-control": [
-      "public, max-age=60, s-maxage=60"
-    ],
-    "http.response.header.vary": [
-      "Accept,Accept-Encoding, Accept, X-Requested-With"
-    ],
-    "http.response.header.etag": [
-      "W/\"185d30190154c40ee955fe4366bf922a278c269f6f040bf69c246365b6e88a67\""
-    ],
-    "http.response.header.x-github-media-type": [
-      "github.v3; format=json"
-    ],
-    "http.response.header.link": [
-      "<https://api.github.com/repositories/692042935/releases?per_page=100&page=1>; rel=\"prev\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=3>; rel=\"next\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=4>; rel=\"last\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=1>; rel=\"first\""
-    ],
-    "http.response.header.x-github-api-version-selected": [
-      "2022-11-28"
-    ],
-    "http.response.header.access-control-expose-headers": [
-      "ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning"
-    ],
-    "http.response.header.access-control-allow-origin": [
-      "*"
-    ],
-    "http.response.header.strict-transport-security": [
-      "max-age=31536000; includeSubdomains; preload"
-    ],
-    "http.response.header.x-frame-options": [
-      "deny"
-    ],
-    "http.response.header.x-content-type-options": [
-      "nosniff"
-    ],
-    "http.response.header.x-xss-protection": [
-      "0"
-    ],
-    "http.response.header.referrer-policy": [
-      "origin-when-cross-origin, strict-origin-when-cross-origin"
-    ],
-    "http.response.header.content-security-policy": [
-      "default-src 'none'"
-    ],
-    "http.response.header.server": [
-      "github.com"
-    ],
-    "http.response.header.accept-ranges": [
-      "bytes"
-    ],
-    "http.response.header.x-ratelimit-limit": [
-      "60"
-    ],
-    "http.response.header.x-ratelimit-remaining": [
-      "53"
-    ],
-    "http.response.header.x-ratelimit-used": [
-      "7"
-    ],
-    "http.response.header.x-ratelimit-resource": [
-      "core"
-    ],
-    "http.response.header.x-ratelimit-reset": [
-      "1791641230"
-    ],
-    "http.response.header.x-github-request-id": [
-      "C80A:5A869:18DB5E:5176A5:6ACA3D14"
-    ],
-    "http.response.header.x-github-edge-region": [
-      "iad"
-    ]
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "9ca6b066-7cb0-41b1-b46d-6d0e28443d5d",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 7043,
-    "process.parent_pid": 4213,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "xargs -I {} curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page={}",
-    "process.command": "xargs",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "428fdf422b8d16c1",
-  "parent_span_id": "ff5ad47bc06b1854",
-  "name": "GET",
-  "kind": "CLIENT",
-  "status": "UNSET",
-  "time_start": 1791638805538969088,
-  "time_end": 1791638806317447168,
-  "attributes": {
-    "network.transport": "tcp",
-    "network.protocol.name": "https",
-    "network.protocol.version": "2",
-    "network.peer.address": "140.82.114.5",
-    "network.peer.port": 443,
-    "server.address": "api.github.com",
-    "server.port": 443,
-    "url.full": "https://api.github.com:443/repos/plengauer/Thoth/releases?per_page=100&page=3",
-    "url.path": "/repos/plengauer/Thoth/releases",
-    "url.query": "per_page=100&page=3",
-    "url.scheme": "https",
-    "http.request.method": "GET",
-    "http.request.header.host": [
-      "api.github.com"
-    ],
-    "user_agent.original": "curl/8.5.0",
-    "http.request.header.user-agent": [
-      "curl/8.5.0"
-    ],
-    "http.request.header.accept": [
-      "*/*"
-    ],
-    "http.request.header.traceparent": [
-      "00-b45e43a33b44d17fac43463d11aee488-ff5ad47bc06b1854-03"
-    ],
-    "http.response.status_code": 200,
-    "http.response.header.date": [
-      "Sat, 10 Oct 2026 13:26:45 GMT"
-    ],
-    "http.response.header.content-type": [
-      "application/json; charset=utf-8"
-    ],
-    "http.response.header.cache-control": [
-      "public, max-age=60, s-maxage=60"
-    ],
-    "http.response.header.vary": [
-      "Accept,Accept-Encoding, Accept, X-Requested-With"
-    ],
-    "http.response.header.etag": [
-      "W/\"17c95cd336e03de43b7897fffac31186d552af8df4ac3b614154594ea5ce2cb1\""
-    ],
-    "http.response.header.x-github-media-type": [
-      "github.v3; format=json"
-    ],
-    "http.response.header.link": [
-      "<https://api.github.com/repositories/692042935/releases?per_page=100&page=2>; rel=\"prev\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=4>; rel=\"next\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=4>; rel=\"last\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=1>; rel=\"first\""
-    ],
-    "http.response.header.x-github-api-version-selected": [
-      "2022-11-28"
-    ],
-    "http.response.header.access-control-expose-headers": [
-      "ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning"
-    ],
-    "http.response.header.access-control-allow-origin": [
-      "*"
-    ],
-    "http.response.header.strict-transport-security": [
-      "max-age=31536000; includeSubdomains; preload"
-    ],
-    "http.response.header.x-frame-options": [
-      "deny"
-    ],
-    "http.response.header.x-content-type-options": [
-      "nosniff"
-    ],
-    "http.response.header.x-xss-protection": [
-      "0"
-    ],
-    "http.response.header.referrer-policy": [
-      "origin-when-cross-origin, strict-origin-when-cross-origin"
-    ],
-    "http.response.header.content-security-policy": [
-      "default-src 'none'"
-    ],
-    "http.response.header.server": [
-      "github.com"
-    ],
-    "http.response.header.accept-ranges": [
-      "bytes"
-    ],
-    "http.response.header.x-ratelimit-limit": [
-      "60"
-    ],
-    "http.response.header.x-ratelimit-remaining": [
-      "52"
-    ],
-    "http.response.header.x-ratelimit-used": [
-      "8"
-    ],
-    "http.response.header.x-ratelimit-resource": [
-      "core"
-    ],
-    "http.response.header.x-ratelimit-reset": [
-      "1791641230"
-    ],
-    "http.response.header.x-github-request-id": [
-      "C80B:28C9C0:18A2DC:50E7A7:6ACA3D15"
-    ],
-    "http.response.header.x-github-edge-region": [
-      "iad"
-    ]
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "92ece56d-105c-4a9c-b389-d09e635f2440",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 8013,
-    "process.parent_pid": 4213,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "xargs -I {} curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page={}",
-    "process.command": "xargs",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "579ba9f7061c15c0",
-  "parent_span_id": "80060ebd1599b4c4",
-  "name": "GET",
-  "kind": "CLIENT",
-  "status": "UNSET",
-  "time_start": 1791638806707556608,
-  "time_end": 1791638807454569472,
-  "attributes": {
-    "network.transport": "tcp",
-    "network.protocol.name": "https",
-    "network.protocol.version": "2",
-    "network.peer.address": "140.82.114.5",
-    "network.peer.port": 443,
-    "server.address": "api.github.com",
-    "server.port": 443,
-    "url.full": "https://api.github.com:443/repos/plengauer/Thoth/releases?per_page=100&page=4",
-    "url.path": "/repos/plengauer/Thoth/releases",
-    "url.query": "per_page=100&page=4",
-    "url.scheme": "https",
-    "http.request.method": "GET",
-    "http.request.header.host": [
-      "api.github.com"
-    ],
-    "user_agent.original": "curl/8.5.0",
-    "http.request.header.user-agent": [
-      "curl/8.5.0"
-    ],
-    "http.request.header.accept": [
-      "*/*"
-    ],
-    "http.request.header.traceparent": [
-      "00-b45e43a33b44d17fac43463d11aee488-80060ebd1599b4c4-03"
-    ],
-    "http.response.status_code": 200,
-    "http.response.header.date": [
-      "Sat, 10 Oct 2026 13:26:47 GMT"
-    ],
-    "http.response.header.content-type": [
-      "application/json; charset=utf-8"
-    ],
-    "http.response.header.cache-control": [
-      "public, max-age=60, s-maxage=60"
-    ],
-    "http.response.header.vary": [
-      "Accept,Accept-Encoding, Accept, X-Requested-With"
-    ],
-    "http.response.header.etag": [
-      "W/\"471bb69787986e892c2ada07799a24f79852de7075fc77d2259100b2e2fbd3c4\""
-    ],
-    "http.response.header.x-github-media-type": [
-      "github.v3; format=json"
-    ],
-    "http.response.header.link": [
-      "<https://api.github.com/repositories/692042935/releases?per_page=100&page=3>; rel=\"prev\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=1>; rel=\"first\""
-    ],
-    "http.response.header.x-github-api-version-selected": [
-      "2022-11-28"
-    ],
-    "http.response.header.access-control-expose-headers": [
-      "ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning"
-    ],
-    "http.response.header.access-control-allow-origin": [
-      "*"
-    ],
-    "http.response.header.strict-transport-security": [
-      "max-age=31536000; includeSubdomains; preload"
-    ],
-    "http.response.header.x-frame-options": [
-      "deny"
-    ],
-    "http.response.header.x-content-type-options": [
-      "nosniff"
-    ],
-    "http.response.header.x-xss-protection": [
-      "0"
-    ],
-    "http.response.header.referrer-policy": [
-      "origin-when-cross-origin, strict-origin-when-cross-origin"
-    ],
-    "http.response.header.content-security-policy": [
-      "default-src 'none'"
-    ],
-    "http.response.header.server": [
-      "github.com"
-    ],
-    "http.response.header.accept-ranges": [
-      "bytes"
-    ],
-    "http.response.header.x-ratelimit-limit": [
-      "60"
-    ],
-    "http.response.header.x-ratelimit-remaining": [
-      "51"
-    ],
-    "http.response.header.x-ratelimit-used": [
-      "9"
-    ],
-    "http.response.header.x-ratelimit-resource": [
-      "core"
-    ],
-    "http.response.header.x-ratelimit-reset": [
-      "1791641230"
-    ],
-    "http.response.header.x-github-request-id": [
-      "C80C:86B65:1B2D71:596072:6ACA3D16"
-    ],
-    "http.response.header.x-github-edge-region": [
-      "iad"
-    ]
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "acf7571e-051c-450a-8652-22447cb78f4c",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 8983,
-    "process.parent_pid": 4213,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "xargs -I {} curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page={}",
-    "process.command": "xargs",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "9fde65b51d1dcd6f",
-  "parent_span_id": "c0a4154990417e6d",
-  "name": "GET",
-  "kind": "CLIENT",
-  "status": "UNSET",
-  "time_start": 1791638808168619008,
-  "time_end": 1791638809206234368,
-  "attributes": {
-    "network.protocol.name": "https",
-    "network.transport": "tcp",
-    "network.peer.address": "140.82.114.3",
-    "network.peer.port": 443,
-    "server.address": "github.com",
-    "server.port": 443,
-    "url.full": "https://github.com/plengauer/Thoth/releases/download/v1.13.7/opentelemetry-shell_1.13.7.deb",
-    "url.path": "/plengauer/Thoth/releases/download/v1.13.7/opentelemetry-shell_1.13.7.deb",
-    "url.scheme": "https",
-    "user_agent.original": "wget",
-    "http.request.method": "GET",
-    "http.response.status_code": 302
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "aef3ec16-a846-409d-a303-b0d7efe25bb5",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 9818,
-    "process.parent_pid": 4205,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "xargs wget",
-    "process.command": "xargs",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "dda015d5c45315fe",
-  "parent_span_id": "c0a4154990417e6d",
-  "name": "GET",
-  "kind": "CLIENT",
-  "status": "UNSET",
-  "time_start": 1791638808393507840,
-  "time_end": 1791638809336055552,
-  "attributes": {
-    "network.protocol.name": "https",
-    "network.transport": "tcp",
-    "network.peer.address": "185.199.111.133",
-    "network.peer.port": 443,
-    "server.address": "release-assets.githubusercontent.com",
-    "server.port": 443,
-    "url.full": "https://release-assets.githubusercontent.com/github-production-release-asset/692042935/5544a935-3cf9-4f9b-b6ed-d668fd012e99?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-10-10T14%3A23%3A02Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.7.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-10-10T13%3A22%3A11Z&ske=2026-10-10T14%3A23%3A02Z&sks=b&skv=2018-11-09&sig=0lyyXOSyF1gPuTjSicRiLMPgCE0qkrBmN4Xq5EwcqUU%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5MTYzOTEwOCwibmJmIjoxNzkxNjM4ODA4LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.k-Z2Pjw9N49qiQl4x7Dgh0wxJOhqpLQKWZupE5wldYQ&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.7.deb&response-content-type=application%2Foctet-stream",
-    "url.path": "/github-production-release-asset/692042935/5544a935-3cf9-4f9b-b6ed-d668fd012e99",
-    "url.query": "sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-10-10T14%3A23%3A02Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.7.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-10-10T13%3A22%3A11Z&ske=2026-10-10T14%3A23%3A02Z&sks=b&skv=2018-11-09&sig=0lyyXOSyF1gPuTjSicRiLMPgCE0qkrBmN4Xq5EwcqUU%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5MTYzOTEwOCwibmJmIjoxNzkxNjM4ODA4LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.k-Z2Pjw9N49qiQl4x7Dgh0wxJOhqpLQKWZupE5wldYQ&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.7.deb&response-content-type=application%2Foctet-stream",
-    "url.scheme": "https",
-    "user_agent.original": "wget",
-    "http.request.method": "GET",
-    "http.response.status_code": 200,
-    "http.response.header.content-type": [
-      "application/octet-stream"
-    ],
-    "http.response.body.size": 7202,
-    "http.response.header.content-length": [
-      "7202"
-    ]
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "aef3ec16-a846-409d-a303-b0d7efe25bb5",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 9818,
-    "process.parent_pid": 4205,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "xargs wget",
-    "process.command": "xargs",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "2ab0356d6186fb5c",
-  "parent_span_id": "c0a4154990417e6d",
-  "name": "GET",
-  "kind": "CLIENT",
-  "status": "UNSET",
-  "time_start": 1791638809332344576,
-  "time_end": 1791638809642621696,
-  "attributes": {
-    "network.protocol.name": "https",
-    "network.transport": "tcp",
-    "network.peer.address": "140.82.114.3",
-    "network.peer.port": 443,
-    "server.address": "github.com",
-    "server.port": 443,
-    "url.full": "https://github.com/plengauer/Thoth/releases/download/v1.13.6/opentelemetry-shell_1.13.6.deb",
-    "url.path": "/plengauer/Thoth/releases/download/v1.13.6/opentelemetry-shell_1.13.6.deb",
-    "url.scheme": "https",
-    "user_agent.original": "wget",
-    "http.request.method": "GET",
-    "http.response.status_code": 302
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "aef3ec16-a846-409d-a303-b0d7efe25bb5",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 9818,
-    "process.parent_pid": 4205,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "xargs wget",
-    "process.command": "xargs",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "9783aef6a4e4a42b",
-  "parent_span_id": "c0a4154990417e6d",
-  "name": "GET",
-  "kind": "CLIENT",
-  "status": "UNSET",
-  "time_start": 1791638809590850816,
-  "time_end": 1791638809824392960,
-  "attributes": {
-    "network.protocol.name": "https",
-    "network.transport": "tcp",
-    "network.peer.address": "185.199.111.133",
-    "network.peer.port": 443,
-    "server.address": "release-assets.githubusercontent.com",
-    "server.port": 443,
-    "url.full": "https://release-assets.githubusercontent.com/github-production-release-asset/692042935/e8091cbc-915a-4ba7-bca7-308817fe26c4?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-10-10T14%3A26%3A17Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.6.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-10-10T13%3A25%3A45Z&ske=2026-10-10T14%3A26%3A17Z&sks=b&skv=2018-11-09&sig=rtOoNI5DpdCZMOWwvf%2FVdYI8W5thJoz%2Bfyzlw4j8l8c%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5MTYzOTEwOSwibmJmIjoxNzkxNjM4ODA5LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.p3s01ED2A3OdPzCkF3iYhA7eNJnhbt8ZdT3yo09lZqE&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.6.deb&response-content-type=application%2Foctet-stream",
-    "url.path": "/github-production-release-asset/692042935/e8091cbc-915a-4ba7-bca7-308817fe26c4",
-    "url.query": "sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-10-10T14%3A26%3A17Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.6.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-10-10T13%3A25%3A45Z&ske=2026-10-10T14%3A26%3A17Z&sks=b&skv=2018-11-09&sig=rtOoNI5DpdCZMOWwvf%2FVdYI8W5thJoz%2Bfyzlw4j8l8c%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5MTYzOTEwOSwibmJmIjoxNzkxNjM4ODA5LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.p3s01ED2A3OdPzCkF3iYhA7eNJnhbt8ZdT3yo09lZqE&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.6.deb&response-content-type=application%2Foctet-stream",
-    "url.scheme": "https",
-    "user_agent.original": "wget",
-    "http.request.method": "GET",
-    "http.response.status_code": 200,
-    "http.response.header.content-type": [
-      "application/octet-stream"
-    ],
-    "http.response.body.size": 7184,
-    "http.response.header.content-length": [
-      "7184"
-    ]
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "aef3ec16-a846-409d-a303-b0d7efe25bb5",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 9818,
-    "process.parent_pid": 4205,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "xargs wget",
-    "process.command": "xargs",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "afa2910a4fddf3dd",
-  "parent_span_id": "c0a4154990417e6d",
-  "name": "GET",
-  "kind": "CLIENT",
-  "status": "UNSET",
-  "time_start": 1791638809818076160,
-  "time_end": 1791638810176692736,
-  "attributes": {
-    "network.protocol.name": "https",
-    "network.transport": "tcp",
-    "network.peer.address": "140.82.114.3",
-    "network.peer.port": 443,
-    "server.address": "github.com",
-    "server.port": 443,
-    "url.full": "https://github.com/plengauer/Thoth/releases/download/v1.13.5/opentelemetry-shell_1.13.5.deb",
-    "url.path": "/plengauer/Thoth/releases/download/v1.13.5/opentelemetry-shell_1.13.5.deb",
-    "url.scheme": "https",
-    "user_agent.original": "wget",
-    "http.request.method": "GET",
-    "http.response.status_code": 302
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "aef3ec16-a846-409d-a303-b0d7efe25bb5",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 9818,
-    "process.parent_pid": 4205,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "xargs wget",
-    "process.command": "xargs",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "6b021129f65ae673",
-  "parent_span_id": "c0a4154990417e6d",
-  "name": "GET",
-  "kind": "CLIENT",
-  "status": "UNSET",
-  "time_start": 1791638810134157056,
-  "time_end": 1791638810261887488,
-  "attributes": {
-    "network.protocol.name": "https",
-    "network.transport": "tcp",
-    "network.peer.address": "185.199.111.133",
-    "network.peer.port": 443,
-    "server.address": "release-assets.githubusercontent.com",
-    "server.port": 443,
-    "url.full": "https://release-assets.githubusercontent.com/github-production-release-asset/692042935/25d95ab9-56aa-4a77-8e84-d4947ecef0fc?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-10-10T14%3A27%3A12Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.5.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-10-10T13%3A26%3A49Z&ske=2026-10-10T14%3A27%3A12Z&sks=b&skv=2018-11-09&sig=CtYYbXobAjJNtnbjshiR%2BiZFvQ71En0%2FsBBdmv4ckbg%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5MTYzOTExMCwibmJmIjoxNzkxNjM4ODEwLCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.wWMXbemeyp6ife9yTm8JihipbPb_EOwJSNKCU2BsdaI&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.5.deb&response-content-type=application%2Foctet-stream",
-    "url.path": "/github-production-release-asset/692042935/25d95ab9-56aa-4a77-8e84-d4947ecef0fc",
-    "url.query": "sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-10-10T14%3A27%3A12Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.5.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-10-10T13%3A26%3A49Z&ske=2026-10-10T14%3A27%3A12Z&sks=b&skv=2018-11-09&sig=CtYYbXobAjJNtnbjshiR%2BiZFvQ71En0%2FsBBdmv4ckbg%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5MTYzOTExMCwibmJmIjoxNzkxNjM4ODEwLCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.wWMXbemeyp6ife9yTm8JihipbPb_EOwJSNKCU2BsdaI&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.5.deb&response-content-type=application%2Foctet-stream",
-    "url.scheme": "https",
-    "user_agent.original": "wget",
-    "http.request.method": "GET",
-    "http.response.status_code": 200,
-    "http.response.header.content-type": [
-      "application/octet-stream"
-    ],
-    "http.response.body.size": 7176,
-    "http.response.header.content-length": [
-      "7176"
-    ]
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "aef3ec16-a846-409d-a303-b0d7efe25bb5",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 9818,
-    "process.parent_pid": 4205,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "xargs wget",
-    "process.command": "xargs",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "953397230d3c2bce",
-  "parent_span_id": "ca713afb6488839f",
-  "name": "HEAD",
-  "kind": "CLIENT",
-  "status": "UNSET",
-  "time_start": 1791638797874017024,
-  "time_end": 1791638801550020096,
-  "attributes": {
-    "network.transport": "tcp",
-    "network.peer.port": 443,
-    "server.address": "api.github.com",
-    "server.port": 443,
-    "network.protocol.name": "http",
-    "network.protocol.version": "1.1",
-    "url.full": "http://api.github.com:443/repos/plengauer/Thoth/releases?per_page=100",
-    "url.path": "/repos/plengauer/Thoth/releases",
-    "url.query": "per_page=100",
-    "url.scheme": "http",
-    "http.request.method": "HEAD",
-    "http.request.body.size": 0,
-    "user_agent.original": "netcat",
-    "http.request.header.connection": [
-      "close"
-    ],
-    "http.request.header.user-agent": [
-      "ncat"
-    ],
-    "http.request.header.host": [
-      "api.github.com"
-    ],
-    "http.response.status_code": 200,
-    "http.response.header.date": [
-      "Sat, 10 Oct 2026 13:26:38 GMT"
-    ],
-    "http.response.header.content-type": [
-      "application/json; charset=utf-8"
-    ],
-    "http.response.header.cache-control": [
-      "public, max-age=60, s-maxage=60"
-    ],
-    "http.response.header.vary": [
-      "Accept,Accept-Encoding, Accept, X-Requested-With"
-    ],
-    "http.response.header.etag": [
-      "W/\"8be572eb38641f2863bbb9599621417b5194d2cd6db7799ec6af4fe43b1ff02e\""
+      "W/\"c9089cc0fea889e5c29e696b3936619574f0d0bb1f7057ab03820c252332af6c\""
     ],
     "http.response.header.x-github-media-type": [
       "github.v3; format=json"
@@ -1090,10 +164,937 @@ bash -e demo.sh
       "core"
     ],
     "http.response.header.x-ratelimit-reset": [
-      "1791641230"
+      "1797190952"
     ],
     "http.response.header.x-github-request-id": [
-      "C808:28C9C0:18854F:50869A:6ACA3D0D"
+      "0C11:36A5D8:63B7E1:11828C8:6B1EEF29"
+    ],
+    "http.response.header.x-github-edge-region": [
+      "iad"
+    ]
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 5788,
+    "process.parent_pid": 4213,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "xargs -I {} curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page={}",
+    "process.command": "xargs",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "771e3f809203f2da",
+  "parent_span_id": "1a09ee4cf665bce9",
+  "name": "GET",
+  "kind": "CLIENT",
+  "status": "UNSET",
+  "time_start": 1797189419393396224,
+  "time_end": 1797189420353533952,
+  "attributes": {
+    "network.transport": "tcp",
+    "network.protocol.name": "http",
+    "network.protocol.version": "2",
+    "network.peer.address": "140.82.114.6",
+    "network.peer.port": 443,
+    "server.address": "api.github.com",
+    "server.port": 443,
+    "url.full": "https://api.github.com:443/repos/plengauer/Thoth/releases?per_page=100&page=2",
+    "url.path": "/repos/plengauer/Thoth/releases",
+    "url.query": "per_page=100&page=2",
+    "url.scheme": "https",
+    "http.request.method": "GET",
+    "http.request.header.host": [
+      "api.github.com"
+    ],
+    "user_agent.original": "curl/8.18.0",
+    "http.request.header.user-agent": [
+      "curl/8.18.0"
+    ],
+    "http.request.header.accept": [
+      "*/*"
+    ],
+    "http.request.header.traceparent": [
+      "00-9827ac7b663bf4e02261fb22111aaebc-1a09ee4cf665bce9-03"
+    ],
+    "http.response.status_code": 200,
+    "http.response.header.date": [
+      "Sun, 13 Dec 2026 19:16:59 GMT"
+    ],
+    "http.response.header.content-type": [
+      "application/json; charset=utf-8"
+    ],
+    "http.response.header.cache-control": [
+      "public, max-age=60, s-maxage=60"
+    ],
+    "http.response.header.vary": [
+      "Accept,Accept-Encoding, Accept, X-Requested-With"
+    ],
+    "http.response.header.etag": [
+      "W/\"86e7c588b53aacc239ad8b35006b5745a2bf717bbc436e14d45ef8b83d233c31\""
+    ],
+    "http.response.header.x-github-media-type": [
+      "github.v3; format=json"
+    ],
+    "http.response.header.link": [
+      "<https://api.github.com/repositories/692042935/releases?per_page=100&page=1>; rel=\"prev\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=3>; rel=\"next\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=4>; rel=\"last\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=1>; rel=\"first\""
+    ],
+    "http.response.header.x-github-api-version-selected": [
+      "2022-11-28"
+    ],
+    "http.response.header.access-control-expose-headers": [
+      "ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning"
+    ],
+    "http.response.header.access-control-allow-origin": [
+      "*"
+    ],
+    "http.response.header.strict-transport-security": [
+      "max-age=31536000; includeSubdomains; preload"
+    ],
+    "http.response.header.x-frame-options": [
+      "deny"
+    ],
+    "http.response.header.x-content-type-options": [
+      "nosniff"
+    ],
+    "http.response.header.x-xss-protection": [
+      "0"
+    ],
+    "http.response.header.referrer-policy": [
+      "origin-when-cross-origin, strict-origin-when-cross-origin"
+    ],
+    "http.response.header.content-security-policy": [
+      "default-src 'none'"
+    ],
+    "http.response.header.server": [
+      "github.com"
+    ],
+    "http.response.header.accept-ranges": [
+      "bytes"
+    ],
+    "http.response.header.x-ratelimit-limit": [
+      "60"
+    ],
+    "http.response.header.x-ratelimit-remaining": [
+      "54"
+    ],
+    "http.response.header.x-ratelimit-used": [
+      "6"
+    ],
+    "http.response.header.x-ratelimit-resource": [
+      "core"
+    ],
+    "http.response.header.x-ratelimit-reset": [
+      "1797190952"
+    ],
+    "http.response.header.x-github-request-id": [
+      "0C12:3D8AF:2B745F5:7BF1A17:6B1EEF2B"
+    ],
+    "http.response.header.x-github-edge-region": [
+      "iad"
+    ]
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 7437,
+    "process.parent_pid": 4213,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "xargs -I {} curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page={}",
+    "process.command": "xargs",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "7fab0afbd0acc3ce",
+  "parent_span_id": "5ecbb050be910b04",
+  "name": "GET",
+  "kind": "CLIENT",
+  "status": "UNSET",
+  "time_start": 1797189420791984896,
+  "time_end": 1797189421753344768,
+  "attributes": {
+    "network.transport": "tcp",
+    "network.protocol.name": "http",
+    "network.protocol.version": "2",
+    "network.peer.address": "140.82.114.6",
+    "network.peer.port": 443,
+    "server.address": "api.github.com",
+    "server.port": 443,
+    "url.full": "https://api.github.com:443/repos/plengauer/Thoth/releases?per_page=100&page=3",
+    "url.path": "/repos/plengauer/Thoth/releases",
+    "url.query": "per_page=100&page=3",
+    "url.scheme": "https",
+    "http.request.method": "GET",
+    "http.request.header.host": [
+      "api.github.com"
+    ],
+    "user_agent.original": "curl/8.18.0",
+    "http.request.header.user-agent": [
+      "curl/8.18.0"
+    ],
+    "http.request.header.accept": [
+      "*/*"
+    ],
+    "http.request.header.traceparent": [
+      "00-9827ac7b663bf4e02261fb22111aaebc-5ecbb050be910b04-03"
+    ],
+    "http.response.status_code": 200,
+    "http.response.header.date": [
+      "Sun, 13 Dec 2026 19:17:01 GMT"
+    ],
+    "http.response.header.content-type": [
+      "application/json; charset=utf-8"
+    ],
+    "http.response.header.cache-control": [
+      "public, max-age=60, s-maxage=60"
+    ],
+    "http.response.header.vary": [
+      "Accept,Accept-Encoding, Accept, X-Requested-With"
+    ],
+    "http.response.header.etag": [
+      "W/\"a8e3390949d082fe851cfc7b09a04e0a09eb1b29c8c67dc28f2d0e931ff7d62b\""
+    ],
+    "http.response.header.x-github-media-type": [
+      "github.v3; format=json"
+    ],
+    "http.response.header.link": [
+      "<https://api.github.com/repositories/692042935/releases?per_page=100&page=2>; rel=\"prev\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=4>; rel=\"next\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=4>; rel=\"last\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=1>; rel=\"first\""
+    ],
+    "http.response.header.x-github-api-version-selected": [
+      "2022-11-28"
+    ],
+    "http.response.header.access-control-expose-headers": [
+      "ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning"
+    ],
+    "http.response.header.access-control-allow-origin": [
+      "*"
+    ],
+    "http.response.header.strict-transport-security": [
+      "max-age=31536000; includeSubdomains; preload"
+    ],
+    "http.response.header.x-frame-options": [
+      "deny"
+    ],
+    "http.response.header.x-content-type-options": [
+      "nosniff"
+    ],
+    "http.response.header.x-xss-protection": [
+      "0"
+    ],
+    "http.response.header.referrer-policy": [
+      "origin-when-cross-origin, strict-origin-when-cross-origin"
+    ],
+    "http.response.header.content-security-policy": [
+      "default-src 'none'"
+    ],
+    "http.response.header.server": [
+      "github.com"
+    ],
+    "http.response.header.accept-ranges": [
+      "bytes"
+    ],
+    "http.response.header.x-ratelimit-limit": [
+      "60"
+    ],
+    "http.response.header.x-ratelimit-remaining": [
+      "53"
+    ],
+    "http.response.header.x-ratelimit-used": [
+      "7"
+    ],
+    "http.response.header.x-ratelimit-resource": [
+      "core"
+    ],
+    "http.response.header.x-ratelimit-reset": [
+      "1797190952"
+    ],
+    "http.response.header.x-github-request-id": [
+      "0C13:23BA23:25A78BD:6B26956:6B1EEF2C"
+    ],
+    "http.response.header.x-github-edge-region": [
+      "iad"
+    ]
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 8427,
+    "process.parent_pid": 4213,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "xargs -I {} curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page={}",
+    "process.command": "xargs",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "3aebc2ba267e2afd",
+  "parent_span_id": "f42e7b68d2183550",
+  "name": "GET",
+  "kind": "CLIENT",
+  "status": "UNSET",
+  "time_start": 1797189422169200128,
+  "time_end": 1797189423132497152,
+  "attributes": {
+    "network.transport": "tcp",
+    "network.protocol.name": "http",
+    "network.protocol.version": "2",
+    "network.peer.address": "140.82.114.6",
+    "network.peer.port": 443,
+    "server.address": "api.github.com",
+    "server.port": 443,
+    "url.full": "https://api.github.com:443/repos/plengauer/Thoth/releases?per_page=100&page=4",
+    "url.path": "/repos/plengauer/Thoth/releases",
+    "url.query": "per_page=100&page=4",
+    "url.scheme": "https",
+    "http.request.method": "GET",
+    "http.request.header.host": [
+      "api.github.com"
+    ],
+    "user_agent.original": "curl/8.18.0",
+    "http.request.header.user-agent": [
+      "curl/8.18.0"
+    ],
+    "http.request.header.accept": [
+      "*/*"
+    ],
+    "http.request.header.traceparent": [
+      "00-9827ac7b663bf4e02261fb22111aaebc-f42e7b68d2183550-03"
+    ],
+    "http.response.status_code": 200,
+    "http.response.header.date": [
+      "Sun, 13 Dec 2026 19:17:02 GMT"
+    ],
+    "http.response.header.content-type": [
+      "application/json; charset=utf-8"
+    ],
+    "http.response.header.cache-control": [
+      "public, max-age=60, s-maxage=60"
+    ],
+    "http.response.header.vary": [
+      "Accept,Accept-Encoding, Accept, X-Requested-With"
+    ],
+    "http.response.header.etag": [
+      "W/\"4394d39b2d4367c2eb1e0ca26f419eca1880c4ad065f1e722dee3991c4d81090\""
+    ],
+    "http.response.header.x-github-media-type": [
+      "github.v3; format=json"
+    ],
+    "http.response.header.link": [
+      "<https://api.github.com/repositories/692042935/releases?per_page=100&page=3>; rel=\"prev\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=1>; rel=\"first\""
+    ],
+    "http.response.header.x-github-api-version-selected": [
+      "2022-11-28"
+    ],
+    "http.response.header.access-control-expose-headers": [
+      "ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning"
+    ],
+    "http.response.header.access-control-allow-origin": [
+      "*"
+    ],
+    "http.response.header.strict-transport-security": [
+      "max-age=31536000; includeSubdomains; preload"
+    ],
+    "http.response.header.x-frame-options": [
+      "deny"
+    ],
+    "http.response.header.x-content-type-options": [
+      "nosniff"
+    ],
+    "http.response.header.x-xss-protection": [
+      "0"
+    ],
+    "http.response.header.referrer-policy": [
+      "origin-when-cross-origin, strict-origin-when-cross-origin"
+    ],
+    "http.response.header.content-security-policy": [
+      "default-src 'none'"
+    ],
+    "http.response.header.server": [
+      "github.com"
+    ],
+    "http.response.header.accept-ranges": [
+      "bytes"
+    ],
+    "http.response.header.x-ratelimit-limit": [
+      "60"
+    ],
+    "http.response.header.x-ratelimit-remaining": [
+      "52"
+    ],
+    "http.response.header.x-ratelimit-used": [
+      "8"
+    ],
+    "http.response.header.x-ratelimit-resource": [
+      "core"
+    ],
+    "http.response.header.x-ratelimit-reset": [
+      "1797190952"
+    ],
+    "http.response.header.x-github-request-id": [
+      "0C14:2DA5E2:612638:1123A5F:6B1EEF2E"
+    ],
+    "http.response.header.x-github-edge-region": [
+      "iad"
+    ]
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 9421,
+    "process.parent_pid": 4213,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "xargs -I {} curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page={}",
+    "process.command": "xargs",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "c15fa61aca0131b9",
+  "parent_span_id": "04438d9f44991821",
+  "name": "GET",
+  "kind": "CLIENT",
+  "status": "UNSET",
+  "time_start": 1797189423657775360,
+  "time_end": 1797189424690262272,
+  "attributes": {
+    "network.protocol.name": "http",
+    "network.transport": "tcp",
+    "network.peer.address": "140.82.114.3",
+    "network.peer.port": 443,
+    "server.address": "github.com",
+    "server.port": 443,
+    "url.full": "https://github.com/plengauer/Thoth/releases/download/v1.13.7/opentelemetry-shell_1.13.7.deb",
+    "url.path": "/plengauer/Thoth/releases/download/v1.13.7/opentelemetry-shell_1.13.7.deb",
+    "url.scheme": "https",
+    "user_agent.original": "wget",
+    "http.request.method": "GET",
+    "http.response.status_code": 302
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 9969,
+    "process.parent_pid": 4214,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "xargs wget",
+    "process.command": "xargs",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "45a2cd5488bb70f2",
+  "parent_span_id": "04438d9f44991821",
+  "name": "GET",
+  "kind": "CLIENT",
+  "status": "UNSET",
+  "time_start": 1797189423837324544,
+  "time_end": 1797189424813889024,
+  "attributes": {
+    "network.protocol.name": "http",
+    "network.transport": "tcp",
+    "network.peer.address": "185.199.109.133",
+    "network.peer.port": 443,
+    "server.address": "release-assets.githubusercontent.com",
+    "server.port": 443,
+    "url.full": "https://release-assets.githubusercontent.com/github-production-release-asset/692042935/5544a935-3cf9-4f9b-b6ed-d668fd012e99?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-12-13T19%3A57%3A49Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.7.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-12-13T18%3A57%3A41Z&ske=2026-12-13T19%3A57%3A49Z&sks=b&skv=2018-11-09&sig=y59dWlUf1ivOoNyaxOmklDH2jEZS8N0UYMvDNWGv8sk%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NzE4OTcyMywibmJmIjoxNzk3MTg5NDIzLCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.bS-9LdJvukIdnjj5Ryb0bZLWtxjkU0nrcegoTm17xC0&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.7.deb&response-content-type=application%2Foctet-stream",
+    "url.path": "/github-production-release-asset/692042935/5544a935-3cf9-4f9b-b6ed-d668fd012e99",
+    "url.query": "sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-12-13T19%3A57%3A49Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.7.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-12-13T18%3A57%3A41Z&ske=2026-12-13T19%3A57%3A49Z&sks=b&skv=2018-11-09&sig=y59dWlUf1ivOoNyaxOmklDH2jEZS8N0UYMvDNWGv8sk%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NzE4OTcyMywibmJmIjoxNzk3MTg5NDIzLCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.bS-9LdJvukIdnjj5Ryb0bZLWtxjkU0nrcegoTm17xC0&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.7.deb&response-content-type=application%2Foctet-stream",
+    "url.scheme": "https",
+    "user_agent.original": "wget",
+    "http.request.method": "GET",
+    "http.response.status_code": 200,
+    "http.response.header.content-type": [
+      "application/octet-stream"
+    ],
+    "http.response.body.size": 7202,
+    "http.response.header.content-length": [
+      "7202"
+    ]
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 9969,
+    "process.parent_pid": 4214,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "xargs wget",
+    "process.command": "xargs",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "7faee3f777ad25e3",
+  "parent_span_id": "04438d9f44991821",
+  "name": "GET",
+  "kind": "CLIENT",
+  "status": "UNSET",
+  "time_start": 1797189424799785472,
+  "time_end": 1797189425026039040,
+  "attributes": {
+    "network.protocol.name": "http",
+    "network.transport": "tcp",
+    "network.peer.address": "140.82.114.3",
+    "network.peer.port": 443,
+    "server.address": "github.com",
+    "server.port": 443,
+    "url.full": "https://github.com/plengauer/Thoth/releases/download/v1.13.6/opentelemetry-shell_1.13.6.deb",
+    "url.path": "/plengauer/Thoth/releases/download/v1.13.6/opentelemetry-shell_1.13.6.deb",
+    "url.scheme": "https",
+    "user_agent.original": "wget",
+    "http.request.method": "GET",
+    "http.response.status_code": 302
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 9969,
+    "process.parent_pid": 4214,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "xargs wget",
+    "process.command": "xargs",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "291166e5b36b37ef",
+  "parent_span_id": "04438d9f44991821",
+  "name": "GET",
+  "kind": "CLIENT",
+  "status": "UNSET",
+  "time_start": 1797189424970481920,
+  "time_end": 1797189425214670592,
+  "attributes": {
+    "network.protocol.name": "http",
+    "network.transport": "tcp",
+    "network.peer.address": "185.199.109.133",
+    "network.peer.port": 443,
+    "server.address": "release-assets.githubusercontent.com",
+    "server.port": 443,
+    "url.full": "https://release-assets.githubusercontent.com/github-production-release-asset/692042935/e8091cbc-915a-4ba7-bca7-308817fe26c4?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-12-13T19%3A51%3A25Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.6.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-12-13T18%3A51%3A18Z&ske=2026-12-13T19%3A51%3A25Z&sks=b&skv=2018-11-09&sig=PJ1lLzEAXjaQtk4vSAgDMnVFhM4Jf29XBnxdOWC%2BZtU%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NzE4OTcyNCwibmJmIjoxNzk3MTg5NDI0LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.-DpZLJ-GThpppXMccguK_WZ9rUkLJ5qJNwRmRJWJyrg&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.6.deb&response-content-type=application%2Foctet-stream",
+    "url.path": "/github-production-release-asset/692042935/e8091cbc-915a-4ba7-bca7-308817fe26c4",
+    "url.query": "sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-12-13T19%3A51%3A25Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.6.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-12-13T18%3A51%3A18Z&ske=2026-12-13T19%3A51%3A25Z&sks=b&skv=2018-11-09&sig=PJ1lLzEAXjaQtk4vSAgDMnVFhM4Jf29XBnxdOWC%2BZtU%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NzE4OTcyNCwibmJmIjoxNzk3MTg5NDI0LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.-DpZLJ-GThpppXMccguK_WZ9rUkLJ5qJNwRmRJWJyrg&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.6.deb&response-content-type=application%2Foctet-stream",
+    "url.scheme": "https",
+    "user_agent.original": "wget",
+    "http.request.method": "GET",
+    "http.response.status_code": 200,
+    "http.response.header.content-type": [
+      "application/octet-stream"
+    ],
+    "http.response.body.size": 7184,
+    "http.response.header.content-length": [
+      "7184"
+    ]
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 9969,
+    "process.parent_pid": 4214,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "xargs wget",
+    "process.command": "xargs",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "8689d311f426cac7",
+  "parent_span_id": "04438d9f44991821",
+  "name": "GET",
+  "kind": "CLIENT",
+  "status": "UNSET",
+  "time_start": 1797189425244138240,
+  "time_end": 1797189426321768704,
+  "attributes": {
+    "network.protocol.name": "http",
+    "network.transport": "tcp",
+    "network.peer.address": "140.82.114.3",
+    "network.peer.port": 443,
+    "server.address": "github.com",
+    "server.port": 443,
+    "url.full": "https://github.com/plengauer/Thoth/releases/download/v1.13.5/opentelemetry-shell_1.13.5.deb",
+    "url.path": "/plengauer/Thoth/releases/download/v1.13.5/opentelemetry-shell_1.13.5.deb",
+    "url.scheme": "https",
+    "user_agent.original": "wget",
+    "http.request.method": "GET",
+    "http.response.status_code": 302
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 9969,
+    "process.parent_pid": 4214,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "xargs wget",
+    "process.command": "xargs",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "3cac7916d3c483a2",
+  "parent_span_id": "04438d9f44991821",
+  "name": "GET",
+  "kind": "CLIENT",
+  "status": "UNSET",
+  "time_start": 1797189425424033024,
+  "time_end": 1797189426368111104,
+  "attributes": {
+    "network.protocol.name": "http",
+    "network.transport": "tcp",
+    "network.peer.address": "185.199.109.133",
+    "network.peer.port": 443,
+    "server.address": "release-assets.githubusercontent.com",
+    "server.port": 443,
+    "url.full": "https://release-assets.githubusercontent.com/github-production-release-asset/692042935/25d95ab9-56aa-4a77-8e84-d4947ecef0fc?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-12-13T19%3A52%3A09Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.5.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-12-13T18%3A51%3A35Z&ske=2026-12-13T19%3A52%3A09Z&sks=b&skv=2018-11-09&sig=UjQzc8qNqUkSP12gxtJ9CNmmkDYcis43wxA21%2FQlXv4%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NzE4OTcyNSwibmJmIjoxNzk3MTg5NDI1LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.U7fSS7Fwoin7XL655pRAjKfu3UFgsUslM28f6LHXmZY&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.5.deb&response-content-type=application%2Foctet-stream",
+    "url.path": "/github-production-release-asset/692042935/25d95ab9-56aa-4a77-8e84-d4947ecef0fc",
+    "url.query": "sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-12-13T19%3A52%3A09Z&rscd=attachment%3B+filename%3Dopentelemetry-shell_1.13.5.deb&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-12-13T18%3A51%3A35Z&ske=2026-12-13T19%3A52%3A09Z&sks=b&skv=2018-11-09&sig=UjQzc8qNqUkSP12gxtJ9CNmmkDYcis43wxA21%2FQlXv4%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NzE4OTcyNSwibmJmIjoxNzk3MTg5NDI1LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.U7fSS7Fwoin7XL655pRAjKfu3UFgsUslM28f6LHXmZY&response-content-disposition=attachment%3B%20filename%3Dopentelemetry-shell_1.13.5.deb&response-content-type=application%2Foctet-stream",
+    "url.scheme": "https",
+    "user_agent.original": "wget",
+    "http.request.method": "GET",
+    "http.response.status_code": 200,
+    "http.response.header.content-type": [
+      "application/octet-stream"
+    ],
+    "http.response.body.size": 7176,
+    "http.response.header.content-length": [
+      "7176"
+    ]
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 9969,
+    "process.parent_pid": 4214,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "xargs wget",
+    "process.command": "xargs",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "7f2f1aeda78a1883",
+  "parent_span_id": "f9f4d5bb611765cb",
+  "name": "HEAD",
+  "kind": "CLIENT",
+  "status": "UNSET",
+  "time_start": 1797189415230028032,
+  "time_end": 1797189416306187008,
+  "attributes": {
+    "network.transport": "tcp",
+    "network.peer.port": 443,
+    "server.address": "api.github.com",
+    "server.port": 443,
+    "network.protocol.name": "http",
+    "network.protocol.version": "1.1",
+    "url.full": "http://api.github.com:443/repos/plengauer/Thoth/releases?per_page=100",
+    "url.path": "/repos/plengauer/Thoth/releases",
+    "url.query": "per_page=100",
+    "url.scheme": "http",
+    "http.request.method": "HEAD",
+    "http.request.body.size": 0,
+    "user_agent.original": "netcat",
+    "http.request.header.connection": [
+      "close"
+    ],
+    "http.request.header.user-agent": [
+      "ncat"
+    ],
+    "http.request.header.host": [
+      "api.github.com"
+    ],
+    "http.response.status_code": 200,
+    "http.response.header.date": [
+      "Sun, 13 Dec 2026 19:16:55 GMT"
+    ],
+    "http.response.header.content-type": [
+      "application/json; charset=utf-8"
+    ],
+    "http.response.header.cache-control": [
+      "public, max-age=60, s-maxage=60"
+    ],
+    "http.response.header.vary": [
+      "Accept,Accept-Encoding, Accept, X-Requested-With"
+    ],
+    "http.response.header.etag": [
+      "W/\"ea152bcd5e97f2eff9740c266d8ba6634d107035b6803bdeb01ecfe3f554e276\""
+    ],
+    "http.response.header.x-github-media-type": [
+      "github.v3; format=json"
+    ],
+    "http.response.header.link": [
+      "<https://api.github.com/repositories/692042935/releases?per_page=100&page=2>; rel=\"next\", <https://api.github.com/repositories/692042935/releases?per_page=100&page=4>; rel=\"last\""
+    ],
+    "http.response.header.x-github-api-version-selected": [
+      "2022-11-28"
+    ],
+    "http.response.header.access-control-expose-headers": [
+      "ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning"
+    ],
+    "http.response.header.access-control-allow-origin": [
+      "*"
+    ],
+    "http.response.header.strict-transport-security": [
+      "max-age=31536000; includeSubdomains; preload"
+    ],
+    "http.response.header.x-frame-options": [
+      "deny"
+    ],
+    "http.response.header.x-content-type-options": [
+      "nosniff"
+    ],
+    "http.response.header.x-xss-protection": [
+      "0"
+    ],
+    "http.response.header.referrer-policy": [
+      "origin-when-cross-origin, strict-origin-when-cross-origin"
+    ],
+    "http.response.header.content-security-policy": [
+      "default-src 'none'"
+    ],
+    "http.response.header.server": [
+      "github.com"
+    ],
+    "http.response.header.accept-ranges": [
+      "bytes"
+    ],
+    "http.response.header.x-ratelimit-limit": [
+      "60"
+    ],
+    "http.response.header.x-ratelimit-remaining": [
+      "56"
+    ],
+    "http.response.header.x-ratelimit-used": [
+      "4"
+    ],
+    "http.response.header.x-ratelimit-resource": [
+      "core"
+    ],
+    "http.response.header.x-ratelimit-reset": [
+      "1797190952"
+    ],
+    "http.response.header.x-github-request-id": [
+      "0C10:23A685:2AB2545:79B30D1:6B1EEF27"
     ],
     "http.response.header.x-github-edge-region": [
       "iad"
@@ -1106,22 +1107,21 @@ bash -e demo.sh
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1129,41 +1129,41 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "70889f5fcda3d813",
   "parent_span_id": null,
   "name": "bash -e demo.sh",
   "kind": "SERVER",
   "status": "UNSET",
-  "time_start": 1791638797614179072,
-  "time_end": 1791638810265864448,
+  "time_start": 1797189414697885696,
+  "time_end": 1797189426372791552,
   "attributes": {},
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1171,21 +1171,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "4e0a0c951e839ec3",
-  "parent_span_id": "13f4b1515443cbfa",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "1579f10124673251",
+  "parent_span_id": "e9db55ae2bbcc4d4",
   "name": "curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page=1",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638802827941632,
-  "time_end": 1791638804034964224,
+  "time_start": 1797189417827573248,
+  "time_end": 1797189419013450496,
   "attributes": {
     "shell.command_line": "curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page=1",
     "shell.command": "curl",
@@ -1195,27 +1196,26 @@ bash -e demo.sh
     "subprocess.executable.name": "curl",
     "shell.command.exit_code": 0,
     "code.filepath": "/usr/bin/otel.sh",
-    "code.lineno": 506,
+    "code.lineno": 533,
     "code.function": "_otel_inject"
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "00487f0a-fc84-417e-a4ed-db945037f959",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 5500,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 5788,
     "process.parent_pid": 4213,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
@@ -1224,21 +1224,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "b362a8fc072ec30c",
-  "parent_span_id": "13f4b1515443cbfa",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "1a09ee4cf665bce9",
+  "parent_span_id": "e9db55ae2bbcc4d4",
   "name": "curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page=2",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638804246959872,
-  "time_end": 1791638805196975360,
+  "time_start": 1797189419271587328,
+  "time_end": 1797189420399920896,
   "attributes": {
     "shell.command_line": "curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page=2",
     "shell.command": "curl",
@@ -1248,27 +1249,26 @@ bash -e demo.sh
     "subprocess.executable.name": "curl",
     "shell.command.exit_code": 0,
     "code.filepath": "/usr/bin/otel.sh",
-    "code.lineno": 506,
+    "code.lineno": 533,
     "code.function": "_otel_inject"
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "9ca6b066-7cb0-41b1-b46d-6d0e28443d5d",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 7043,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 7437,
     "process.parent_pid": 4213,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
@@ -1277,21 +1277,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "ff5ad47bc06b1854",
-  "parent_span_id": "13f4b1515443cbfa",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "5ecbb050be910b04",
+  "parent_span_id": "e9db55ae2bbcc4d4",
   "name": "curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page=3",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638805407039232,
-  "time_end": 1791638806366136832,
+  "time_start": 1797189420651247616,
+  "time_end": 1797189421799247104,
   "attributes": {
     "shell.command_line": "curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page=3",
     "shell.command": "curl",
@@ -1301,27 +1302,26 @@ bash -e demo.sh
     "subprocess.executable.name": "curl",
     "shell.command.exit_code": 0,
     "code.filepath": "/usr/bin/otel.sh",
-    "code.lineno": 506,
+    "code.lineno": 533,
     "code.function": "_otel_inject"
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "92ece56d-105c-4a9c-b389-d09e635f2440",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 8013,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 8427,
     "process.parent_pid": 4213,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
@@ -1330,21 +1330,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "80060ebd1599b4c4",
-  "parent_span_id": "13f4b1515443cbfa",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "f42e7b68d2183550",
+  "parent_span_id": "e9db55ae2bbcc4d4",
   "name": "curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page=4",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638806576405760,
-  "time_end": 1791638807504237568,
+  "time_start": 1797189422047965952,
+  "time_end": 1797189423188288256,
   "attributes": {
     "shell.command_line": "curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page=4",
     "shell.command": "curl",
@@ -1354,27 +1355,26 @@ bash -e demo.sh
     "subprocess.executable.name": "curl",
     "shell.command.exit_code": 0,
     "code.filepath": "/usr/bin/otel.sh",
-    "code.lineno": 506,
+    "code.lineno": 533,
     "code.function": "_otel_inject"
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "acf7571e-051c-450a-8652-22447cb78f4c",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 8983,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 9421,
     "process.parent_pid": 4213,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
@@ -1383,21 +1383,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "9b6d2c3dc31b70b7",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "22ad794dbeb22bd6",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "cut -d   -f 2-",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797634617344,
-  "time_end": 1791638801550266880,
+  "time_start": 1797189414729697280,
+  "time_end": 1797189416314156800,
   "attributes": {
     "shell.command_line": "cut -d   -f 2-",
     "shell.command": "cut",
@@ -1407,27 +1408,26 @@ bash -e demo.sh
     "subprocess.executable.name": "cut",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 8
+    "code.lineno": 9
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1435,21 +1435,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "e44e57a837768907",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "0f08a8444bf95e5a",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "cut -d ; -f1",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797638191616,
-  "time_end": 1791638801554595584,
+  "time_start": 1797189414740268800,
+  "time_end": 1797189416319603456,
   "attributes": {
     "shell.command_line": "cut -d ; -f1",
     "shell.command": "cut",
@@ -1459,27 +1460,26 @@ bash -e demo.sh
     "subprocess.executable.name": "cut",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 9
+    "code.lineno": 10
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1487,21 +1487,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "77d2e0f5889d7dae",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "0bd7b7c6a06a2728",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "cut -d = -f 2",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797651657216,
-  "time_end": 1791638801558485248,
+  "time_start": 1797189414729884672,
+  "time_end": 1797189416324705536,
   "attributes": {
     "shell.command_line": "cut -d = -f 2",
     "shell.command": "cut",
@@ -1511,27 +1512,26 @@ bash -e demo.sh
     "subprocess.executable.name": "cut",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 10
+    "code.lineno": 11
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1539,21 +1539,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "71ca83349e7cc6b4",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "ad1d04307311e5c8",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "cut -d ? -f 2-",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797642661888,
-  "time_end": 1791638801555589376,
+  "time_start": 1797189414739918336,
+  "time_end": 1797189416320910848,
   "attributes": {
     "shell.command_line": "cut -d ? -f 2-",
     "shell.command": "cut",
@@ -1563,27 +1564,26 @@ bash -e demo.sh
     "subprocess.executable.name": "cut",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 9
+    "code.lineno": 10
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1591,21 +1591,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "9a3b4ff79b096ba5",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "9686a965ffd8d826",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "grep .deb$",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797660429824,
-  "time_end": 1791638807510262528,
+  "time_start": 1797189414760875776,
+  "time_end": 1797189423193597696,
   "attributes": {
     "shell.command_line": "grep .deb$",
     "shell.command": "grep",
@@ -1615,27 +1616,26 @@ bash -e demo.sh
     "subprocess.executable.name": "grep",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 12
+    "code.lineno": 13
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1643,21 +1643,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "fe2baef3dac825ff",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "9c4fa4f417538e76",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "grep ^link:",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797631216640,
-  "time_end": 1791638801550219264,
+  "time_start": 1797189414726464000,
+  "time_end": 1797189416312696320,
   "attributes": {
     "shell.command_line": "grep ^link:",
     "shell.command": "grep",
@@ -1667,27 +1668,26 @@ bash -e demo.sh
     "subprocess.executable.name": "grep",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 8
+    "code.lineno": 9
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1695,23 +1695,128 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "bca46295ec4c8a7f",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "63f2e9d7e761b2d5",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "grep ^page=",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797651514112,
-  "time_end": 1791638801557525504,
+  "time_start": 1797189414740040960,
+  "time_end": 1797189416323336960,
   "attributes": {
     "shell.command_line": "grep ^page=",
+    "shell.command": "grep",
+    "shell.command.type": "file",
+    "shell.command.name": "grep",
+    "subprocess.executable.path": "/usr/bin/grep",
+    "subprocess.executable.name": "grep",
+    "shell.command.exit_code": 0,
+    "code.filepath": "demo.sh",
+    "code.lineno": 11
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "bash -e demo.sh",
+    "process.command": "bash",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "e126e9742b461f98",
+  "parent_span_id": "70889f5fcda3d813",
+  "name": "grep _1.",
+  "kind": "INTERNAL",
+  "status": "ERROR",
+  "time_start": 1797189414744597760,
+  "time_end": 1797189423196058624,
+  "attributes": {
+    "shell.command_line": "grep _1.",
+    "shell.command": "grep",
+    "shell.command.type": "file",
+    "shell.command.name": "grep",
+    "subprocess.executable.path": "/usr/bin/grep",
+    "subprocess.executable.name": "grep",
+    "shell.command.exit_code": 2,
+    "code.filepath": "demo.sh",
+    "code.lineno": 13
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "bash -e demo.sh",
+    "process.command": "bash",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "d523f77e0a4c6170",
+  "parent_span_id": "70889f5fcda3d813",
+  "name": "grep rel=\"last\"",
+  "kind": "INTERNAL",
+  "status": "UNSET",
+  "time_start": 1797189414731857920,
+  "time_end": 1797189416318134528,
+  "attributes": {
+    "shell.command_line": "grep rel=\"last\"",
     "shell.command": "grep",
     "shell.command.type": "file",
     "shell.command.name": "grep",
@@ -1724,22 +1829,21 @@ bash -e demo.sh
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1747,125 +1851,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "bfc2555595d7db3b",
-  "parent_span_id": "a4e373ee094e0b48",
-  "name": "grep _1.",
-  "kind": "INTERNAL",
-  "status": "ERROR",
-  "time_start": 1791638797652638208,
-  "time_end": 1791638807511323648,
-  "attributes": {
-    "shell.command_line": "grep _1.",
-    "shell.command": "grep",
-    "shell.command.type": "file",
-    "shell.command.name": "grep",
-    "subprocess.executable.path": "/usr/bin/grep",
-    "subprocess.executable.name": "grep",
-    "shell.command.exit_code": 2,
-    "code.filepath": "demo.sh",
-    "code.lineno": 12
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "bash -e demo.sh",
-    "process.command": "bash",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "cf5a9a8691b57031",
-  "parent_span_id": "a4e373ee094e0b48",
-  "name": "grep rel=\"last\"",
-  "kind": "INTERNAL",
-  "status": "UNSET",
-  "time_start": 1791638797651780864,
-  "time_end": 1791638801553532928,
-  "attributes": {
-    "shell.command_line": "grep rel=\"last\"",
-    "shell.command": "grep",
-    "shell.command.type": "file",
-    "shell.command.name": "grep",
-    "subprocess.executable.path": "/usr/bin/grep",
-    "subprocess.executable.name": "grep",
-    "shell.command.exit_code": 0,
-    "code.filepath": "demo.sh",
-    "code.lineno": 9
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "bash -e demo.sh",
-    "process.command": "bash",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "1104c70825bf493f",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "f00f92d58dca721e",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "head --lines=3",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797651334400,
-  "time_end": 1791638807366521600,
+  "time_start": 1797189414760606720,
+  "time_end": 1797189422678630656,
   "attributes": {
     "shell.command_line": "head --lines=3",
     "shell.command": "head",
@@ -1875,27 +1876,26 @@ bash -e demo.sh
     "subprocess.executable.name": "head",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 12
+    "code.lineno": 13
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1903,21 +1903,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "97db51e1340f808e",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "1f2aba292e75a3b7",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "jq .[].assets[].browser_download_url -r",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797653190144,
-  "time_end": 1791638807508528640,
+  "time_start": 1797189414740493824,
+  "time_end": 1797189423192475136,
   "attributes": {
     "shell.command_line": "jq .[].assets[].browser_download_url -r",
     "shell.command": "jq",
@@ -1927,27 +1928,26 @@ bash -e demo.sh
     "subprocess.executable.name": "jq",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 12
+    "code.lineno": 13
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -1955,21 +1955,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "cf4c9248572e16d9",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "d348960568b529ea",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "ncat --ssl -i 3 --no-shutdown api.github.com 443",
   "kind": "INTERNAL",
-  "status": "ERROR",
-  "time_start": 1791638797630636800,
-  "time_end": 1791638801550134528,
+  "status": "UNSET",
+  "time_start": 1797189414726140928,
+  "time_end": 1797189416310234368,
   "attributes": {
     "shell.command_line": "ncat --ssl -i 3 --no-shutdown api.github.com 443",
     "shell.command": "ncat",
@@ -1977,29 +1978,28 @@ bash -e demo.sh
     "shell.command.name": "ncat",
     "subprocess.executable.path": "/usr/bin/ncat",
     "subprocess.executable.name": "ncat",
-    "shell.command.exit_code": 1,
+    "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 7
+    "code.lineno": 8
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -2007,21 +2007,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "5ff05cde36574086",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "f7766c4af4fefe0b",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "printf HEAD /repos/plengauer/Thoth/releases?per_page=100 HTTP/1.1\\r\\nConnection: close\\r\\nUser-Agent: ncat\\r\\nHost: api.github.com\\r\\n\\r\\n",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797638652160,
-  "time_end": 1791638797664576768,
+  "time_start": 1797189414726609408,
+  "time_end": 1797189414786805760,
   "attributes": {
     "shell.command_line": "printf HEAD /repos/plengauer/Thoth/releases?per_page=100 HTTP/1.1\\r\\nConnection: close\\r\\nUser-Agent: ncat\\r\\nHost: api.github.com\\r\\n\\r\\n",
     "shell.command": "printf",
@@ -2029,27 +2030,26 @@ bash -e demo.sh
     "shell.command.name": "printf",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 7
+    "code.lineno": 8
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -2057,21 +2057,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "ca713afb6488839f",
-  "parent_span_id": "cf4c9248572e16d9",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "f9f4d5bb611765cb",
+  "parent_span_id": "d348960568b529ea",
   "name": "send/receive",
   "kind": "PRODUCER",
   "status": "UNSET",
-  "time_start": 1791638797693198336,
-  "time_end": 1791638801550059264,
+  "time_start": 1797189414830053632,
+  "time_end": 1797189416306745600,
   "attributes": {
     "network.transport": "tcp",
     "network.peer.port": 443,
@@ -2081,22 +2082,21 @@ bash -e demo.sh
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -2104,21 +2104,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "95f359e7ead005e1",
-  "parent_span_id": "b8aecc8972871ddd",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "eda93796382b18c6",
+  "parent_span_id": "cc248768163ea351",
   "name": "seq 1 4",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638802183906304,
-  "time_end": 1791638802193054464,
+  "time_start": 1797189417062225664,
+  "time_end": 1797189417076557312,
   "attributes": {
     "shell.command_line": "seq 1 4",
     "shell.command": "seq",
@@ -2128,28 +2129,27 @@ bash -e demo.sh
     "subprocess.executable.name": "seq",
     "shell.command.exit_code": 0,
     "code.filepath": "/usr/bin/otel.sh",
-    "code.lineno": 506,
+    "code.lineno": 533,
     "code.function": "_otel_inject"
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ec01b315-5458-4d19-b0d3-b4bcab06bbb9",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 4902,
-    "process.parent_pid": 4189,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 5071,
+    "process.parent_pid": 4195,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "xargs seq 1",
@@ -2157,23 +2157,76 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "a8ba26b8edef4c08",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "11d6197e4d0a4f35",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "tr & \\n",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797644521216,
-  "time_end": 1791638801556539904,
+  "time_start": 1797189414732591360,
+  "time_end": 1797189416322233088,
   "attributes": {
     "shell.command_line": "tr & \\n",
+    "shell.command": "tr",
+    "shell.command.type": "file",
+    "shell.command.name": "tr",
+    "subprocess.executable.path": "/usr/bin/tr",
+    "subprocess.executable.name": "tr",
+    "shell.command.exit_code": 0,
+    "code.filepath": "demo.sh",
+    "code.lineno": 10
+  },
+  "resource_attributes": {
+    "telemetry.sdk.language": "shell",
+    "telemetry.sdk.name": "opentelemetry",
+    "telemetry.sdk.version": "5.69.0",
+    "azure.vm.scaleset.name": "",
+    "azure.vm.sku": "",
+    "cloud.platform": "azure_vm",
+    "cloud.provider": "azure",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
+    "host.type": "Standard_D4ds_v5",
+    "os.type": "linux",
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
+    "process.executable.name": "bash",
+    "process.executable.path": "/usr/bin/bash",
+    "process.command_line": "bash -e demo.sh",
+    "process.command": "bash",
+    "process.owner": "runner",
+    "process.runtime.name": "bash",
+    "process.runtime.description": "Bourne Again Shell",
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
+  },
+  "links": [],
+  "events": []
+}
+{
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "5a46830d97372689",
+  "parent_span_id": "70889f5fcda3d813",
+  "name": "tr , \\n",
+  "kind": "INTERNAL",
+  "status": "UNSET",
+  "time_start": 1797189414740369664,
+  "time_end": 1797189416316914432,
+  "attributes": {
+    "shell.command_line": "tr , \\n",
     "shell.command": "tr",
     "shell.command.type": "file",
     "shell.command.name": "tr",
@@ -2186,22 +2239,21 @@ bash -e demo.sh
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -2209,73 +2261,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "5eec1583cf39b0b9",
-  "parent_span_id": "a4e373ee094e0b48",
-  "name": "tr , \\n",
-  "kind": "INTERNAL",
-  "status": "UNSET",
-  "time_start": 1791638797630359552,
-  "time_end": 1791638801552538112,
-  "attributes": {
-    "shell.command_line": "tr , \\n",
-    "shell.command": "tr",
-    "shell.command.type": "file",
-    "shell.command.name": "tr",
-    "subprocess.executable.path": "/usr/bin/tr",
-    "subprocess.executable.name": "tr",
-    "shell.command.exit_code": 0,
-    "code.filepath": "demo.sh",
-    "code.lineno": 8
-  },
-  "resource_attributes": {
-    "telemetry.sdk.language": "shell",
-    "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
-    "azure.vm.scaleset.name": "",
-    "azure.vm.sku": "",
-    "cloud.platform": "azure_vm",
-    "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
-    "host.type": "Standard_D4ds_v5",
-    "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
-    "process.executable.name": "bash",
-    "process.executable.path": "/usr/bin/bash",
-    "process.command_line": "bash -e demo.sh",
-    "process.command": "bash",
-    "process.owner": "runner",
-    "process.runtime.name": "bash",
-    "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
-  },
-  "links": [],
-  "events": []
-}
-{
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "2b701f766919c43b",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "2a8ce21cd0857f61",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "tr -d  <>",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797644352256,
-  "time_end": 1791638801551392512,
+  "time_start": 1797189414740168704,
+  "time_end": 1797189416315626240,
   "attributes": {
     "shell.command_line": "tr -d  <>",
     "shell.command": "tr",
@@ -2285,27 +2286,26 @@ bash -e demo.sh
     "subprocess.executable.name": "tr",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 8
+    "code.lineno": 9
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -2313,21 +2313,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "65eec64d60a0c2c3",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "61047ad1ab863ee3",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "tr [:upper:] [:lower:]",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797646554368,
-  "time_end": 1791638801550174464,
+  "time_start": 1797189414730010624,
+  "time_end": 1797189416311522304,
   "attributes": {
     "shell.command_line": "tr [:upper:] [:lower:]",
     "shell.command": "tr",
@@ -2337,27 +2338,26 @@ bash -e demo.sh
     "subprocess.executable.name": "tr",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 7
+    "code.lineno": 8
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -2365,21 +2365,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "c0a4154990417e6d",
-  "parent_span_id": "7f9d5a8661b0cd97",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "04438d9f44991821",
+  "parent_span_id": "19ef33728e44ca4b",
   "name": "wget https://github.com/plengauer/Thoth/releases/download/v1.13.7/opentelemetry-shell_1.13.7.deb https://github.com/plengauer/Thoth/releases/download/v1.13.6/opentelemetry-shell_1.13.6.deb https://github.com/plengauer/Thoth/releases/download/v1.13.5/opentelemetry-shell_1.13.5.deb",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638808008504832,
-  "time_end": 1791638810263003904,
+  "time_start": 1797189423492858112,
+  "time_end": 1797189426369569280,
   "attributes": {
     "shell.command_line": "wget https://github.com/plengauer/Thoth/releases/download/v1.13.7/opentelemetry-shell_1.13.7.deb https://github.com/plengauer/Thoth/releases/download/v1.13.6/opentelemetry-shell_1.13.6.deb https://github.com/plengauer/Thoth/releases/download/v1.13.5/opentelemetry-shell_1.13.5.deb",
     "shell.command": "wget",
@@ -2389,28 +2390,27 @@ bash -e demo.sh
     "subprocess.executable.name": "wget",
     "shell.command.exit_code": 0,
     "code.filepath": "/usr/bin/otel.sh",
-    "code.lineno": 506,
+    "code.lineno": 533,
     "code.function": "_otel_inject"
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "aef3ec16-a846-409d-a303-b0d7efe25bb5",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 9818,
-    "process.parent_pid": 4205,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 9969,
+    "process.parent_pid": 4214,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "xargs wget",
@@ -2418,21 +2418,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "hBc"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "hBc",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "13f4b1515443cbfa",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "e9db55ae2bbcc4d4",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "xargs -I {} curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page={}",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797636574720,
-  "time_end": 1791638807506004992,
+  "time_start": 1797189414739666432,
+  "time_end": 1797189423190701824,
   "attributes": {
     "shell.command_line": "xargs -I {} curl --no-progress-meter --fail --retry 16 --retry-all-errors https://api.github.com/repos/plengauer/Thoth/releases?per_page=100&page={}",
     "shell.command": "xargs",
@@ -2442,27 +2443,26 @@ bash -e demo.sh
     "subprocess.executable.name": "xargs",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 11
+    "code.lineno": 12
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -2470,21 +2470,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "b8aecc8972871ddd",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "cc248768163ea351",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "xargs seq 1",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797645882880,
-  "time_end": 1791638802194939904,
+  "time_start": 1797189414741865984,
+  "time_end": 1797189417078525696,
   "attributes": {
     "shell.command_line": "xargs seq 1",
     "shell.command": "xargs",
@@ -2494,27 +2495,26 @@ bash -e demo.sh
     "subprocess.executable.name": "xargs",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 11
+    "code.lineno": 12
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -2522,21 +2522,22 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []
 }
 {
-  "trace_id": "b45e43a33b44d17fac43463d11aee488",
-  "span_id": "7f9d5a8661b0cd97",
-  "parent_span_id": "a4e373ee094e0b48",
+  "trace_id": "9827ac7b663bf4e02261fb22111aaebc",
+  "span_id": "19ef33728e44ca4b",
+  "parent_span_id": "70889f5fcda3d813",
   "name": "xargs wget",
   "kind": "INTERNAL",
   "status": "UNSET",
-  "time_start": 1791638797664926976,
-  "time_end": 1791638810265442304,
+  "time_start": 1797189414761014272,
+  "time_end": 1797189426371580160,
   "attributes": {
     "shell.command_line": "xargs wget",
     "shell.command": "xargs",
@@ -2546,27 +2547,26 @@ bash -e demo.sh
     "subprocess.executable.name": "xargs",
     "shell.command.exit_code": 0,
     "code.filepath": "demo.sh",
-    "code.lineno": 13
+    "code.lineno": 14
   },
   "resource_attributes": {
     "telemetry.sdk.language": "shell",
     "telemetry.sdk.name": "opentelemetry",
-    "telemetry.sdk.version": "5.63.0",
-    "service.instance.id": "ab20a105-eac0-4324-893c-71e24fc25089",
-    "service.name": "unknown_service",
+    "telemetry.sdk.version": "5.69.0",
     "azure.vm.scaleset.name": "",
     "azure.vm.sku": "",
     "cloud.platform": "azure_vm",
     "cloud.provider": "azure",
-    "cloud.region": "WestUS3",
-    "cloud.resource_id": "/subscriptions/28721fe6-9fb4-4bb4-9746-0a4e2042d79d/resourceGroups/azure-westus3-general-28721fe6-9fb4-4bb4-9746-0a4e2042d79d/providers/Microsoft.Compute/virtualMachines/zg1hnBkJBbv2H6",
-    "host.id": "abac1f8b-b386-469d-9b5c-3604f81a71b6",
-    "host.name": "zg1hnBkJBbv2H6",
+    "cloud.region": "southcentralus",
+    "cloud.resource_id": "/subscriptions/14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/resourceGroups/azure-southcentralus-general-14fc494c-aa3d-4a84-8a02-5f2bf41fbb3f/providers/Microsoft.Compute/virtualMachines/FqWVxJzyE7mRQi",
+    "host.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "host.name": "FqWVxJzyE7mRQi",
     "host.type": "Standard_D4ds_v5",
     "os.type": "linux",
-    "os.version": "6.17.0-1022-azure",
-    "process.pid": 3057,
-    "process.parent_pid": 2852,
+    "os.version": "7.0.0-1020-azure",
+    "service.instance.id": "45d4485f-bea3-4cce-9e7b-92b1c3bfabfa",
+    "process.pid": 2940,
+    "process.parent_pid": 2739,
     "process.executable.name": "bash",
     "process.executable.path": "/usr/bin/bash",
     "process.command_line": "bash -e demo.sh",
@@ -2574,8 +2574,9 @@ bash -e demo.sh
     "process.owner": "runner",
     "process.runtime.name": "bash",
     "process.runtime.description": "Bourne Again Shell",
-    "process.runtime.version": "5.2.21-2ubuntu4",
-    "process.runtime.options": "ehB"
+    "process.runtime.version": "5.3-2ubuntu1",
+    "process.runtime.options": "ehB",
+    "service.name": "unknown_service"
   },
   "links": [],
   "events": []

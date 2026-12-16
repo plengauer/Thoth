@@ -7,18 +7,20 @@ FAST_DEB_INSTALL="${FAST_DEB_INSTALL:-TRUE}"
 ASYNC_INIT="${ASYNC_INIT:-TRUE}"
 [ -z "$INPUT_DEBUG" ] || ASYNC_INIT=FALSE
 
-if [ "${INPUT_ONLY_JOB:-false}" = true ]; then # the workflow-level instrumentation runs at the end of this job (see shutdown.sh) and needs the original environment, so lets fork it now before anything is changed below
-  only_job_run() {
+if [ "${INPUT_IS_FINALLY_JOB:-${INPUT_ONLY_JOB:-false}}" = true ]; then # the workflow-level instrumentation runs at the end of this job (see shutdown.sh) and needs the original environment, so lets fork it now before anything is changed below
+  finally_job_run() {
     cd ../workflow
     . ../shared/github.sh
-    export INPUT_REPOSITORY="$GITHUB_REPOSITORY" INPUT_WORKFLOW_RUN_ID="$GITHUB_RUN_ID" INPUT_WORKFLOW_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" INPUT___ONLY_JOB_STATUS="$(cat /tmp/opentelemetry_shell.github.only_job.status)"
+    export INPUT_REPOSITORY="$GITHUB_REPOSITORY" INPUT_WORKFLOW_RUN_ID="$GITHUB_RUN_ID" INPUT_WORKFLOW_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" INPUT___FINALLY_JOB_STATUS="$(cat /tmp/opentelemetry_shell.github.finally_job.status)"
     export GITHUB_EVENT_PATH="$(mktemp)"
-    gh_workflow_run "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" | jq --arg conclusion "$INPUT___ONLY_JOB_STATUS" '{ workflow_run: (.status = "completed" | .conclusion = (.conclusion // $conclusion)) }' >"$GITHUB_EVENT_PATH"
+    # the run is still in progress (this job is part of it), so derive its conclusion from this job and all other jobs, which are all completed already
+    conclusion="$({ gh_jobs "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" || true; } | jq -s -r --arg own "$INPUT___FINALLY_JOB_STATUS" '[.[].jobs[]?.conclusion] + [$own] | if any(.[]; . == "failure" or . == "timed_out" or . == "startup_failure") then "failure" elif any(.[]; . == "cancelled") then "cancelled" else "success" end')"
+    gh_workflow_run "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" | jq --arg conclusion "${conclusion:-$INPUT___FINALLY_JOB_STATUS}" '{ workflow_run: (.status = "completed" | .conclusion = (.conclusion // $conclusion)) }' >"$GITHUB_EVENT_PATH"
     bash -e ./main.sh
   }
-  export -f only_job_run
+  export -f finally_job_run
   # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
-  ( nohup setsid bash -c 'echo "only_job_pid=$$" >>"$GITHUB_STATE"; trap "only_job_run &>/tmp/opentelemetry_shell.github.only_job.log; echo \$? >/tmp/opentelemetry_shell.github.only_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null & )
+  (nohup setsid bash -c 'echo "finally_job_pid=$$" >>"$GITHUB_STATE"; trap "finally_job_run &>/tmp/opentelemetry_shell.github.finally_job.log; echo \$? >/tmp/opentelemetry_shell.github.finally_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null &)
 fi
 
 if [ "${ASYNC_INIT:-FALSE}" = TRUE ]; then
@@ -193,8 +195,10 @@ if [ "$INPUT_CACHE" = "true" ]; then
   if [ "$GITHUB_ACTION_REPOSITORY" = "$GITHUB_REPOSITORY" ] && [ -f "$GITHUB_WORKSPACE"/package.deb ]; then cache_key="$cache_key local"; fi
   if cache_restore "$cache_key"; then
     echo "cache_restored=true" >>"$GITHUB_OUTPUT"
+    echo "cache_restored=true" >>"$GITHUB_STATE" # outputs of the pre step are not readable by later steps, nop.js emits the state again from the main step
   else
     echo "cache_restored=false" >>"$GITHUB_OUTPUT"
+    echo "cache_restored=false" >>"$GITHUB_STATE"
   fi
   [ "$(find /var/cache/apt/archives/ -name '*.deb' | wc -l)" -gt 0 ] || write_back_cache=TRUE
   # hand the restored wheelhouse to the debian postinst so its pip installs can resolve fully offline (it falls back to the network on its own if the wheelhouse is incomplete)
@@ -454,9 +458,15 @@ echo "::endgroup::"
 echo "::group::Resolve Trace Context"
 export OTEL_SHELL_GITHUB_FUNCTIONS="$(readlink -f ../shared/github.sh)"
 opentelemetry_root_dir="$(mktemp -d)"
+context_cache_key() {
+  local key="opentelemetry context $1 $2" id
+  shift 2
+  for id in "$@"; do key="$key $(printf '%s' "$id" | tr '[:upper:]' '[:lower:]' | tr -s '[:space:]' _ | sed -e 's/^@//' -e 's/\[bot\]$//' -e 's/^copilot-swe-agent$/copilot/')"; done
+  printf '%s\n' "$key"
+}
 resolve_caller_context() {
   unset caller_traceparent caller_tracestate caller_b3 caller_baggage
-  local body_path='' actions='' context_comment='' triggering_run_dir='' pushed_commit='' pushed_commit_dir=''
+  local body_path='' actions='' context_comment='' triggering_run_dir='' cache_keys='' cache_key='' cache_dir='' event_action='' event_number='' event_thing='' event_id=''
   case "$GITHUB_EVENT_NAME" in
     workflow_run)
       # the context in the artifact of the triggering run is the one of its workflow span (see the workflow-level instrumentation), which becomes the parent
@@ -471,11 +481,11 @@ resolve_caller_context() {
       ;;
     push)
       # an instrumented git push in github actions saves its context under the pushed commit, see the git instrumentation
-      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then pushed_commit="$GITHUB_SHA"; fi
+      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then cache_keys="$(context_cache_key content push "$GITHUB_SHA")"; fi
       ;;
     check_suite)
       # actions only runs workflows when a check suite of another app completes, which ran for a pushed commit
-      pushed_commit="$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      cache_keys="$(context_cache_key content push "$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"
       ;;
     repository_dispatch | workflow_dispatch)
       caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
@@ -483,32 +493,49 @@ resolve_caller_context() {
       caller_b3="$(jq -r '(.client_payload // .inputs).b3 // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
       caller_baggage="$(jq -r '(.client_payload // .inputs).baggage // empty' "$GITHUB_EVENT_PATH" 2>/dev/null | tr -d '\r\n' || true)"
       ;;
-    issues) body_path=.issue.body actions='opened edited' ;;
+    issues)
+      body_path=.issue.body actions='opened edited' event_thing=issue
+      event_number="$(jq -r '.issue.number // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      ;;
     issue_comment | pull_request_review_comment | commit_comment | discussion_comment) body_path=.comment.body actions='created edited' ;;
     pull_request | pull_request_target)
-      body_path=.pull_request.body actions='opened edited'
+      body_path=.pull_request.body actions='opened edited' event_thing=pr
+      event_number="$(jq -r '.pull_request.number // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
       # a synchronize is caused by a push to the head branch, so its context is the one of the pushed head commit (GITHUB_SHA is the merge commit)
-      if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then pushed_commit="$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"; fi
+      if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then cache_keys="$(context_cache_key content push "$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"; fi
       ;;
     pull_request_review) body_path=.review.body actions='submitted edited' ;;
     release) body_path=.release.body actions='published created released prereleased edited' ;;
     discussion) body_path=.discussion.body actions='created edited' ;;
   esac
-  if [[ "$pushed_commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
-    push_propagation_dir=/tmp/opentelemetry_shell.github.push_propagation
-    pushed_commit_dir="$push_propagation_dir/$pushed_commit"
-    sudo rm -rf "$pushed_commit_dir" 2>/dev/null || true
-    # the cache is restored as root, with the owner and mode the files had where they were saved, so they are read as root too
-    if cache_restore "opentelemetry propagation $pushed_commit" 2>/dev/null; then
-      caller_traceparent="$(sudo cat "$pushed_commit_dir"/traceparent 2>/dev/null || true)"
-      caller_tracestate="$(sudo cat "$pushed_commit_dir"/tracestate 2>/dev/null || true)"
-      caller_b3="$(sudo cat "$pushed_commit_dir"/b3 2>/dev/null || true)"
-      caller_baggage="$(sudo cat "$pushed_commit_dir"/baggage 2>/dev/null || true)"
+  if [ -n "$event_thing" ] && [[ "$event_number" =~ ^[0-9]+$ ]]; then
+    event_action="$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+    case "$event_action" in
+      assigned | unassigned) event_id="$(jq -r '.assignee.login // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" ;;
+      labeled | unlabeled) event_id="$(jq -r '.label.name // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" ;;
+      review_requested | review_request_removed) event_id="$(jq -r '.requested_reviewer.login // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" ;;
+      closed | reopened | ready_for_review | converted_to_draft) event_id=- ;;
+    esac
+    if [ -n "$event_id" ] && [ "$event_id" = - ]; then
+      cache_keys="${cache_keys:+$cache_keys$'\n'}$(context_cache_key "$event_thing" "$event_action" "$event_number")"
+    elif [ -n "$event_id" ]; then
+      cache_keys="${cache_keys:+$cache_keys$'\n'}$(context_cache_key "$event_thing" "$event_action" "$event_number" "$event_id")"
     fi
-    sudo rm -rf "$pushed_commit_dir" 2>/dev/null || true
-    # restoring creates the directory as root if it did not exist, which would keep later pushes in this job from saving their context there (see the git instrumentation)
-    sudo rmdir "$push_propagation_dir" 2>/dev/null || true
   fi
+  while IFS= read -r cache_key; do
+    [[ "$cache_key" == 'opentelemetry context '*[^\ ] ]] || continue
+    cache_dir=/tmp/opentelemetry_shell.github.context/"$(printf '%s' "$cache_key" | sha256sum | cut -d ' ' -f 1)"
+    sudo rm -rf "$cache_dir" 2>/dev/null || true
+    if cache_restore "$cache_key" </dev/null 2>/dev/null; then
+      caller_traceparent="$(sudo cat "$cache_dir"/traceparent 2>/dev/null || true)"
+      caller_tracestate="$(sudo cat "$cache_dir"/tracestate 2>/dev/null || true)"
+      caller_b3="$(sudo cat "$cache_dir"/b3 2>/dev/null || true)"
+      caller_baggage="$(sudo cat "$cache_dir"/baggage 2>/dev/null || true)"
+    fi
+    sudo rm -rf "$cache_dir" 2>/dev/null || true
+    sudo rmdir /tmp/opentelemetry_shell.github.context 2>/dev/null || true
+    [ -z "${caller_traceparent:-}${caller_b3:-}" ] || break
+  done <<<"$cache_keys"
   if [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
     # context comments are only ever appended, so the last one in the body is the most recent one, see the gh and node.js instrumentations
     # this is the last comment rather than the last line, because generated release notes are put after a given body, so there it comes first

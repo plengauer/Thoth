@@ -1,0 +1,19 @@
+name: Relay push to repository dispatch
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/start.txt
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo prepare
+  dispatch-repository:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=test

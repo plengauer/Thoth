@@ -6,7 +6,7 @@
           {
             "key": "process.pid",
             "value": {
-              "intValue": "8301"
+              "intValue": "7668"
             }
           },
           {
@@ -33,13 +33,13 @@
                     "stringValue": "--require"
                   },
                   {
-                    "stringValue": "/usr/share/opentelemetry_shell/agent.instrumentation.node/22/deep.inject.js"
+                    "stringValue": "/usr/share/opentelemetry_shell/agent.instrumentation.node/24/deep.inject.js"
                   },
                   {
                     "stringValue": "--require"
                   },
                   {
-                    "stringValue": "/usr/share/opentelemetry_shell/agent.instrumentation.node/22/deep.instrument.js"
+                    "stringValue": "/usr/share/opentelemetry_shell/agent.instrumentation.node/24/deep.instrument.js"
                   },
                   {
                     "stringValue": "/home/runner/work/Thoth/Thoth/demos/injection_deep_node/index.js"
@@ -51,7 +51,7 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "22.23.3"
+              "stringValue": "24.22.3"
             }
           },
           {
@@ -111,31 +111,31 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/578bfb9a-d217-425a-bd22-0d0a83261d0e/resourceGroups/azure-centralus-general-578bfb9a-d217-425a-bd22-0d0a83261d0e/providers/Microsoft.Compute/virtualMachines/RV6PHfDpEB5yh9"
+              "stringValue": "/subscriptions/554e1dcd-e08a-483e-b6d0-af79b7321f7c/resourceGroups/azure-centralus-general-554e1dcd-e08a-483e-b6d0-af79b7321f7c/providers/Microsoft.Compute/virtualMachines/lYhuRMin6xEjaa"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "ce002be7-3741-47e8-a767-de935cd2660b"
+              "stringValue": "94cac5cf-5b1a-498a-b304-f4e9576f9772"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "RV6PHfDpEB5yh9"
+              "stringValue": "lYhuRMin6xEjaa"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ads_v5"
+              "stringValue": "Standard_D4ds_v6"
             }
           },
           {
             "key": "os.version",
             "value": {
-              "stringValue": "20261004.327.1"
+              "stringValue": "20261129.15.1"
             }
           },
           {
@@ -159,443 +159,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "2.11.0"
-            }
-          }
-        ]
-      },
-      "scopeSpans": [
-        {
-          "scope": {
-            "name": "@opentelemetry/instrumentation-dns",
-            "version": "0.65.0"
-          },
-          "spans": [
-            {
-              "traceId": "d9e1fb3da8cf6a293b1492b8b45a979f",
-              "spanId": "188669d41590f0cd",
-              "parentSpanId": "fdabf76ac3a00c26",
-              "flags": 257,
-              "name": "dns.lookup",
-              "kind": 3,
-              "startTimeUnixNano": "1791638640139000000",
-              "endTimeUnixNano": "1791638640248665161",
-              "attributes": [
-                {
-                  "key": "peer.ipv4",
-                  "value": {
-                    "stringValue": "104.20.23.154"
-                  }
-                },
-                {
-                  "key": "peer[1].ipv4",
-                  "value": {
-                    "stringValue": "172.66.147.243"
-                  }
-                },
-                {
-                  "key": "peer[2].ipv6",
-                  "value": {
-                    "stringValue": "2606:4700:10::ac42:93f3"
-                  }
-                },
-                {
-                  "key": "peer[3].ipv6",
-                  "value": {
-                    "stringValue": "2606:4700:10::6814:179a"
-                  }
-                }
-              ],
-              "status": {}
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "resource": {
-        "attributes": [
-          {
-            "key": "process.pid",
-            "value": {
-              "intValue": "8301"
-            }
-          },
-          {
-            "key": "process.executable.name",
-            "value": {
-              "stringValue": "node"
-            }
-          },
-          {
-            "key": "process.executable.path",
-            "value": {
-              "stringValue": "/usr/local/bin/node"
-            }
-          },
-          {
-            "key": "process.command_args",
-            "value": {
-              "arrayValue": {
-                "values": [
-                  {
-                    "stringValue": "/usr/local/bin/node"
-                  },
-                  {
-                    "stringValue": "--require"
-                  },
-                  {
-                    "stringValue": "/usr/share/opentelemetry_shell/agent.instrumentation.node/22/deep.inject.js"
-                  },
-                  {
-                    "stringValue": "--require"
-                  },
-                  {
-                    "stringValue": "/usr/share/opentelemetry_shell/agent.instrumentation.node/22/deep.instrument.js"
-                  },
-                  {
-                    "stringValue": "/home/runner/work/Thoth/Thoth/demos/injection_deep_node/index.js"
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "key": "process.runtime.version",
-            "value": {
-              "stringValue": "22.23.3"
-            }
-          },
-          {
-            "key": "process.runtime.name",
-            "value": {
-              "stringValue": "nodejs"
-            }
-          },
-          {
-            "key": "process.runtime.description",
-            "value": {
-              "stringValue": "Node.js"
-            }
-          },
-          {
-            "key": "process.command",
-            "value": {
-              "stringValue": "/home/runner/work/Thoth/Thoth/demos/injection_deep_node/index.js"
-            }
-          },
-          {
-            "key": "process.owner",
-            "value": {
-              "stringValue": "runner"
-            }
-          },
-          {
-            "key": "azure.vm.scaleset.name",
-            "value": {
-              "stringValue": ""
-            }
-          },
-          {
-            "key": "azure.vm.sku",
-            "value": {
-              "stringValue": ""
-            }
-          },
-          {
-            "key": "cloud.platform",
-            "value": {
-              "stringValue": "azure.vm"
-            }
-          },
-          {
-            "key": "cloud.provider",
-            "value": {
-              "stringValue": "azure"
-            }
-          },
-          {
-            "key": "cloud.region",
-            "value": {
-              "stringValue": "centralus"
-            }
-          },
-          {
-            "key": "cloud.resource_id",
-            "value": {
-              "stringValue": "/subscriptions/578bfb9a-d217-425a-bd22-0d0a83261d0e/resourceGroups/azure-centralus-general-578bfb9a-d217-425a-bd22-0d0a83261d0e/providers/Microsoft.Compute/virtualMachines/RV6PHfDpEB5yh9"
-            }
-          },
-          {
-            "key": "host.id",
-            "value": {
-              "stringValue": "ce002be7-3741-47e8-a767-de935cd2660b"
-            }
-          },
-          {
-            "key": "host.name",
-            "value": {
-              "stringValue": "RV6PHfDpEB5yh9"
-            }
-          },
-          {
-            "key": "host.type",
-            "value": {
-              "stringValue": "Standard_D4ads_v5"
-            }
-          },
-          {
-            "key": "os.version",
-            "value": {
-              "stringValue": "20261004.327.1"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service:node"
-            }
-          },
-          {
-            "key": "telemetry.sdk.language",
-            "value": {
-              "stringValue": "nodejs"
-            }
-          },
-          {
-            "key": "telemetry.sdk.name",
-            "value": {
-              "stringValue": "opentelemetry"
-            }
-          },
-          {
-            "key": "telemetry.sdk.version",
-            "value": {
-              "stringValue": "2.11.0"
-            }
-          }
-        ]
-      },
-      "scopeSpans": [
-        {
-          "scope": {
-            "name": "@opentelemetry/instrumentation-net",
-            "version": "0.66.0"
-          },
-          "spans": [
-            {
-              "traceId": "d9e1fb3da8cf6a293b1492b8b45a979f",
-              "spanId": "9944434e6bc65862",
-              "parentSpanId": "fdabf76ac3a00c26",
-              "flags": 257,
-              "name": "tcp.connect",
-              "kind": 1,
-              "startTimeUnixNano": "1791638640138000000",
-              "endTimeUnixNano": "1791638640260948988",
-              "attributes": [
-                {
-                  "key": "network.transport",
-                  "value": {
-                    "stringValue": "tcp"
-                  }
-                },
-                {
-                  "key": "server.address",
-                  "value": {
-                    "stringValue": "example.com"
-                  }
-                },
-                {
-                  "key": "server.port",
-                  "value": {
-                    "intValue": "80"
-                  }
-                },
-                {
-                  "key": "network.peer.address",
-                  "value": {
-                    "stringValue": "104.20.23.154"
-                  }
-                },
-                {
-                  "key": "network.local.address",
-                  "value": {
-                    "stringValue": "10.1.0.141"
-                  }
-                },
-                {
-                  "key": "network.local.port",
-                  "value": {
-                    "intValue": "35724"
-                  }
-                }
-              ],
-              "status": {}
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "resource": {
-        "attributes": [
-          {
-            "key": "process.pid",
-            "value": {
-              "intValue": "8301"
-            }
-          },
-          {
-            "key": "process.executable.name",
-            "value": {
-              "stringValue": "node"
-            }
-          },
-          {
-            "key": "process.executable.path",
-            "value": {
-              "stringValue": "/usr/local/bin/node"
-            }
-          },
-          {
-            "key": "process.command_args",
-            "value": {
-              "arrayValue": {
-                "values": [
-                  {
-                    "stringValue": "/usr/local/bin/node"
-                  },
-                  {
-                    "stringValue": "--require"
-                  },
-                  {
-                    "stringValue": "/usr/share/opentelemetry_shell/agent.instrumentation.node/22/deep.inject.js"
-                  },
-                  {
-                    "stringValue": "--require"
-                  },
-                  {
-                    "stringValue": "/usr/share/opentelemetry_shell/agent.instrumentation.node/22/deep.instrument.js"
-                  },
-                  {
-                    "stringValue": "/home/runner/work/Thoth/Thoth/demos/injection_deep_node/index.js"
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "key": "process.runtime.version",
-            "value": {
-              "stringValue": "22.23.3"
-            }
-          },
-          {
-            "key": "process.runtime.name",
-            "value": {
-              "stringValue": "nodejs"
-            }
-          },
-          {
-            "key": "process.runtime.description",
-            "value": {
-              "stringValue": "Node.js"
-            }
-          },
-          {
-            "key": "process.command",
-            "value": {
-              "stringValue": "/home/runner/work/Thoth/Thoth/demos/injection_deep_node/index.js"
-            }
-          },
-          {
-            "key": "process.owner",
-            "value": {
-              "stringValue": "runner"
-            }
-          },
-          {
-            "key": "azure.vm.scaleset.name",
-            "value": {
-              "stringValue": ""
-            }
-          },
-          {
-            "key": "azure.vm.sku",
-            "value": {
-              "stringValue": ""
-            }
-          },
-          {
-            "key": "cloud.platform",
-            "value": {
-              "stringValue": "azure.vm"
-            }
-          },
-          {
-            "key": "cloud.provider",
-            "value": {
-              "stringValue": "azure"
-            }
-          },
-          {
-            "key": "cloud.region",
-            "value": {
-              "stringValue": "centralus"
-            }
-          },
-          {
-            "key": "cloud.resource_id",
-            "value": {
-              "stringValue": "/subscriptions/578bfb9a-d217-425a-bd22-0d0a83261d0e/resourceGroups/azure-centralus-general-578bfb9a-d217-425a-bd22-0d0a83261d0e/providers/Microsoft.Compute/virtualMachines/RV6PHfDpEB5yh9"
-            }
-          },
-          {
-            "key": "host.id",
-            "value": {
-              "stringValue": "ce002be7-3741-47e8-a767-de935cd2660b"
-            }
-          },
-          {
-            "key": "host.name",
-            "value": {
-              "stringValue": "RV6PHfDpEB5yh9"
-            }
-          },
-          {
-            "key": "host.type",
-            "value": {
-              "stringValue": "Standard_D4ads_v5"
-            }
-          },
-          {
-            "key": "os.version",
-            "value": {
-              "stringValue": "20261004.327.1"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service:node"
-            }
-          },
-          {
-            "key": "telemetry.sdk.language",
-            "value": {
-              "stringValue": "nodejs"
-            }
-          },
-          {
-            "key": "telemetry.sdk.name",
-            "value": {
-              "stringValue": "opentelemetry"
-            }
-          },
-          {
-            "key": "telemetry.sdk.version",
-            "value": {
-              "stringValue": "2.11.0"
+              "stringValue": "3.1.1"
             }
           }
         ]
@@ -604,18 +168,18 @@
         {
           "scope": {
             "name": "@opentelemetry/instrumentation-http",
-            "version": "0.222.0"
+            "version": "0.301.2"
           },
           "spans": [
             {
-              "traceId": "d9e1fb3da8cf6a293b1492b8b45a979f",
-              "spanId": "fdabf76ac3a00c26",
-              "parentSpanId": "eebb87a025d532c2",
+              "traceId": "398895d7bdaee0a11e267065d19a8dd4",
+              "spanId": "e047c253c31bfb80",
+              "parentSpanId": "ee6e2e6f0306e2b6",
               "flags": 769,
               "name": "GET",
               "kind": 3,
-              "startTimeUnixNano": "1791638640134000000",
-              "endTimeUnixNano": "1791638640330158706",
+              "startTimeUnixNano": "1797191637443000000",
+              "endTimeUnixNano": "1797191637485075772",
               "attributes": [
                 {
                   "key": "http.request.method",
@@ -690,19 +254,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.63.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "c16861c4-15e0-44ff-b017-021990f9baea"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -738,25 +290,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/578bfb9a-d217-425a-bd22-0d0a83261d0e/resourceGroups/azure-centralus-general-578bfb9a-d217-425a-bd22-0d0a83261d0e/providers/Microsoft.Compute/virtualMachines/RV6PHfDpEB5yh9"
+              "stringValue": "/subscriptions/554e1dcd-e08a-483e-b6d0-af79b7321f7c/resourceGroups/azure-centralus-general-554e1dcd-e08a-483e-b6d0-af79b7321f7c/providers/Microsoft.Compute/virtualMachines/lYhuRMin6xEjaa"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "ce002be7-3741-47e8-a767-de935cd2660b"
+              "stringValue": "94cac5cf-5b1a-498a-b304-f4e9576f9772"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "RV6PHfDpEB5yh9"
+              "stringValue": "lYhuRMin6xEjaa"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ads_v5"
+              "stringValue": "Standard_D4ds_v6"
             }
           },
           {
@@ -768,19 +320,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "94cac5cf-5b1a-498a-b304-f4e9576f9772"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "7584"
+              "intValue": "6832"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "2884"
+              "intValue": "2570"
             }
           },
           {
@@ -828,13 +386,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "ehB"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -843,18 +407,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.63.0"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "d9e1fb3da8cf6a293b1492b8b45a979f",
-              "spanId": "eebb87a025d532c2",
-              "parentSpanId": "f19ba1bafb593d78",
+              "traceId": "398895d7bdaee0a11e267065d19a8dd4",
+              "spanId": "ee6e2e6f0306e2b6",
+              "parentSpanId": "8171d8f928917310",
               "flags": 768,
               "name": "node index.js",
               "kind": 1,
-              "startTimeUnixNano": "1791638638844648704",
-              "endTimeUnixNano": "1791638640379110656",
+              "startTimeUnixNano": "1797191636566010624",
+              "endTimeUnixNano": "1797191637523399168",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -914,13 +478,13 @@
               "status": {}
             },
             {
-              "traceId": "d9e1fb3da8cf6a293b1492b8b45a979f",
-              "spanId": "f19ba1bafb593d78",
+              "traceId": "398895d7bdaee0a11e267065d19a8dd4",
+              "spanId": "8171d8f928917310",
               "flags": 256,
               "name": "bash -e demo.sh",
               "kind": 2,
-              "startTimeUnixNano": "1791638638837316864",
-              "endTimeUnixNano": "1791638640379849984",
+              "startTimeUnixNano": "1797191636558914304",
+              "endTimeUnixNano": "1797191637523596544",
               "status": {}
             }
           ]

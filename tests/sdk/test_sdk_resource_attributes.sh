@@ -3,6 +3,7 @@
 . /usr/bin/opentelemetry_shell_api.sh
 
 export OTEL_SERVICE_NAME=TEST
+export OTEL_DISABLE_RESOURCE_DETECTION=FALSE
 
 otel_init
 span_id=$(otel_span_start INTERNAL myspan)
@@ -40,5 +41,5 @@ else
   exit 1
 fi
 # assert_not_equals "null" $(echo "$span" | jq -r '.resource.attributes."process.runtime.version"')
-# assert_not_equals "null" $(echo "$span" | jq -r '.resource.attributes."host.name"')
+assert_not_equals "null" "$(echo "$span" | jq -r '.resource.attributes."host.name"')"
 assert_equals "$OTEL_SERVICE_NAME" "$(echo "$span" | jq -r '.resource.attributes."service.name"')"

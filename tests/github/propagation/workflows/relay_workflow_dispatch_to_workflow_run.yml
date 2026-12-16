@@ -1,0 +1,8 @@
+name: Relay workflow dispatch to workflow run
+on:
+  workflow_dispatch:
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo workflow_dispatch
