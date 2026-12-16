@@ -1666,7 +1666,7 @@ jobs:
           }
           idle() { [ "$(gh run list --repo "$STEPS_RESOLVE_CONFIG_OUTPUTS_USER/$STEPS_RESOLVE_CONFIG_OUTPUTS_REPOSITORY" --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')" = 0 ]; }
           stable=0
-          for _ in $(seq 90); do
+          for _ in $(seq 180); do
             git pull --quiet
             if deployed && idle; then stable=$((stable + 1)); else stable=0; fi
             [ "$stable" -lt 3 ] || break
