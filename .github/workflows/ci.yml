@@ -1,11 +1,14 @@
 name: CI
+
 on:
   workflow_call:
     inputs:
       ref:
         type: string
         required: true
+
 jobs:
+
   calculate-scope:
     runs-on: ubuntu-slim
     outputs:
@@ -54,7 +57,7 @@ jobs:
           for job in build shell github; do
             case " $selected " in *" $job "*) echo "$job=true" ;; *) echo "$job=false" ;; esac
           done | tee -a "$GITHUB_OUTPUT"
-  reuse-main-packages: # tests need packages, if nothing relevant changed take the ones already built on main, or published in the release, instead of building
+  reuse-main-packages:
     needs: calculate-scope
     if: ${{ needs.calculate-scope.outputs.build != 'true' && (needs.calculate-scope.outputs.shell == 'true' || needs.calculate-scope.outputs.github == 'true') }}
     runs-on: ubuntu-slim
@@ -134,6 +137,7 @@ jobs:
           name: packages.apk.${{ inputs.ref }}
           path: packages/apk/*
           if-no-files-found: error
+
   build:
     needs: [calculate-scope, reuse-main-packages]
     if: ${{ !cancelled() && needs.calculate-scope.result == 'success' && (needs.calculate-scope.outputs.build == 'true' || needs.reuse-main-packages.outputs.miss == 'true') }}
@@ -147,6 +151,7 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
     secrets: inherit
+
   shell:
     needs: [calculate-scope, reuse-main-packages, build]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.calculate-scope.outputs.shell == 'true' }}
@@ -160,6 +165,7 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
     secrets: inherit
+
   github:
     needs: [calculate-scope, reuse-main-packages, build]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.calculate-scope.outputs.github == 'true' }}
@@ -185,7 +191,8 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
     secrets: inherit
-  reset-results: # resets the commit statuses reported by "report-results" to pending, so results of an earlier run on the same commit do not linger while this one is running, nothing depends on it except "report-results", so it never delays the build and cannot overlap with the report
+
+  reset-results:
     runs-on: ubuntu-slim
     permissions:
       contents: none
@@ -210,7 +217,7 @@ jobs:
               -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null \
               || echo "::warning::Could not reset the status $context"
           done
-  report-results: # reports the results as commit statuses, so that the branch protection can require them instead of "all" (then "all" can be deleted)
+  report-results:
     if: ${{ always() }}
     needs: [reset-results, calculate-scope, reuse-main-packages, build, shell, github]
     runs-on: ubuntu-slim
