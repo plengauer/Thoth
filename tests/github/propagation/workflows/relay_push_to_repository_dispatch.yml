@@ -1,6 +1,8 @@
-name: Test push
+name: Relay push to repository dispatch
 on:
   push:
+    branches:
+      - main
     paths:
       - trigger/start.txt
 jobs:
