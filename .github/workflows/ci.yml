@@ -205,9 +205,34 @@ jobs:
           FAILED: ${{ contains(needs.*.result, 'failure') }}
           CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
         run: '[ "$FAILED" = false ] && [ "$CANCELLED" = false ]'
+  reset-results: # resets the commit statuses reported by "report-results" to pending, so results of an earlier run on the same commit do not linger while this one is running, nothing depends on it except "report-results", so it never delays the build and cannot overlap with the report
+    runs-on: ubuntu-slim
+    permissions:
+      contents: none
+      actions: read
+      statuses: write
+    env:
+      OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
+    steps:
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+        with:
+          secrets_to_redact: '["${{ github.token }}"]'
+      - env:
+          STATUS_SHA: ${{ github.event.pull_request.head.sha || inputs.ref }} # statuses of a PR belong to its head, not to the merge commit
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for context in ci build 'test / shell' 'test / github' test; do
+            # best effort, the token is read-only for forks and bots
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$STATUS_SHA" -f state=pending -f context="$context" -f description='running' \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null \
+              || echo "::warning::Could not reset the status $context"
+          done
   report-results: # reports the results as commit statuses, so that the branch protection can require them instead of "all" (then "all" can be deleted)
     if: ${{ always() }}
-    needs: [calculate-scope, reuse-main-packages, build, shell, github]
+    needs: [reset-results, calculate-scope, reuse-main-packages, build, shell, github]
     runs-on: ubuntu-slim
     permissions:
       contents: none
