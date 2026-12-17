@@ -1491,7 +1491,6 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
-        run: |
       - id: resolve-config
         name: resolve-config
         env:
