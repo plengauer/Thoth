@@ -1462,7 +1462,7 @@ jobs:
       matrix:
         trace_detail_level: [low, medium, high, max]
         propagators: ['tracecontext', 'b3', 'tracecontext,b3,baggage']
-      max-parallel: 1
+      max-parallel: 3
       fail-fast: true
     permissions:
       contents: read
@@ -1762,16 +1762,6 @@ jobs:
           for workflow in relay_issue_comment_to_issue_close relay_pr_close_to_end; do gh run list --repo "$repository" --workflow "$workflow".yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
             gh run view "$run_id" --repo "$repository" --log 2>&1 | grep -vE 'Z   [A-Za-z_]+: ' | tail -n 200 || true
           done; done
-      - id: configure-dtctl
-        name: configure-dtctl
-        env:
-          DT_API_TOKEN: ${{ secrets.DYNATRACE_MCP_TOKEN }}
-          STEPS_RESOLVE_CONFIG_OUTPUTS_DYNATRACE_ENVIRONMENT: ${{ steps.resolve-config.outputs.dynatrace_environment }}
-        run: |
-          # the credential is a reference to the environment variable, the token itself is not written to disk
-          dtctl config set-context ci --environment "$STEPS_RESOLVE_CONFIG_OUTPUTS_DYNATRACE_ENVIRONMENT" --token-ref ci --safety-level readonly
-          # shellcheck disable=SC2016
-          dtctl config set-credentials ci --token '${DT_API_TOKEN}'
       - id: wait-for-spans
         name: wait-for-spans
         run: sleep 60
@@ -1779,8 +1769,14 @@ jobs:
         name: download-spans
         env:
           DT_API_TOKEN: ${{ secrets.DYNATRACE_MCP_TOKEN }}
+          STEPS_RESOLVE_CONFIG_OUTPUTS_DYNATRACE_ENVIRONMENT: ${{ steps.resolve-config.outputs.dynatrace_environment }}
           STEPS_RESOLVE_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.resolve-config.outputs.repository }}
         run: |
+          curl -fsSL https://raw.githubusercontent.com/Dynatrace/dtctl/main/install.sh | sh
+          hash -r
+          dtctl config set-context ci --environment "$STEPS_RESOLVE_CONFIG_OUTPUTS_DYNATRACE_ENVIRONMENT" --token-ref ci --safety-level readonly
+          # shellcheck disable=SC2016
+          dtctl config set-credentials ci --token '${DT_API_TOKEN}'
           dtctl query --context ci "fetch spans, from:now()-6h | filter github.repository.name == \"$STEPS_RESOLVE_CONFIG_OUTPUTS_REPOSITORY\" | limit 50000" --max-result-records 50000 -o json > "$RUNNER_TEMP/spans.json"
           jq -e . "$RUNNER_TEMP/spans.json" > /dev/null
           echo "$(jq 'if type == "array" then length else (.records // [] | length) end' "$RUNNER_TEMP/spans.json") spans"
