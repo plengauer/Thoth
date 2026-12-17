@@ -1491,15 +1491,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
-      - id: install-dtctl
-        name: install-dtctl
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p "$RUNNER_TEMP/dtctl" "$HOME/.local/bin"
-          gh release download --repo Dynatrace/dtctl --pattern '*_linux_amd64.tar.gz' --dir "$RUNNER_TEMP/dtctl"
-          tar -xzf "$RUNNER_TEMP"/dtctl/*_linux_amd64.tar.gz -C "$HOME/.local/bin" dtctl
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - id: resolve-config
         name: resolve-config
         env:
@@ -1768,12 +1760,15 @@ jobs:
       - id: download-spans
         name: download-spans
         env:
+          GH_TOKEN: ${{ github.token }}
           DT_API_TOKEN: ${{ secrets.DYNATRACE_MCP_TOKEN }}
           STEPS_RESOLVE_CONFIG_OUTPUTS_DYNATRACE_ENVIRONMENT: ${{ steps.resolve-config.outputs.dynatrace_environment }}
           STEPS_RESOLVE_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.resolve-config.outputs.repository }}
         run: |
-          curl -fsSL https://raw.githubusercontent.com/Dynatrace/dtctl/main/install.sh | sh
-          hash -r
+          mkdir -p "$RUNNER_TEMP/dtctl" "$HOME/.local/bin"
+          gh release download --repo Dynatrace/dtctl --pattern '*_linux_amd64.tar.gz' --dir "$RUNNER_TEMP/dtctl"
+          tar -xzf "$RUNNER_TEMP"/dtctl/*_linux_amd64.tar.gz -C "$HOME/.local/bin" dtctl
+          export PATH="$PATH":"$HOME/.local/bin"
           dtctl config set-context ci --environment "$STEPS_RESOLVE_CONFIG_OUTPUTS_DYNATRACE_ENVIRONMENT" --token-ref ci --safety-level readonly
           # shellcheck disable=SC2016
           dtctl config set-credentials ci --token '${DT_API_TOKEN}'
