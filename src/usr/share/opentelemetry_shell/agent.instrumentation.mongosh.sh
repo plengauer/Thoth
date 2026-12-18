@@ -202,8 +202,8 @@ _otel_mongosh_start_spans() {
 # use other => =other||
 
 _otel_mongosh_operations() {
-  \grep -oE "^[[:space:]]*use[[:space:]]+[A-Za-z0-9_-]+|db\.getSiblingDB\([^)]*\)\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+\(|db\.getCollection\([^)]*\)\.[A-Za-z0-9_]+\(|db\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+\(|db\.(runCommand|adminCommand)\([[:space:]]*\{[[:space:]]*[\"']?[A-Za-z0-9_]+[\"']?[[:space:]]*:([[:space:]]*[\"'][^\"']*[\"'])?" \
-    | \sed -n -E \
+  \grep -oE "^[[:space:]]*use[[:space:]]+[A-Za-z0-9_-]+|db\.getSiblingDB\([^)]*\)\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+\(|db\.getCollection\([^)]*\)\.[A-Za-z0-9_]+\(|db\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+\(|db\.(runCommand|adminCommand)\([[:space:]]*\{[[:space:]]*[\"']?[A-Za-z0-9_]+[\"']?[[:space:]]*:([[:space:]]*[\"'][^\"']*[\"'])?" |
+    \sed -n -E \
       -e "s/^[[:space:]]*use[[:space:]]+(.*)/=\\1||/p" \
       -e "s/^db\\.getSiblingDB\\([\"']?([^\"')]*)[\"']?\\)\\.([A-Za-z0-9_]+)\\.([A-Za-z0-9_]+)\\(/\\1|\\2|\\3/p" \
       -e "s/^db\\.getCollection\\([\"']?([^\"')]*)[\"']?\\)\\.([A-Za-z0-9_]+)\\(/|\\1|\\2/p" \
