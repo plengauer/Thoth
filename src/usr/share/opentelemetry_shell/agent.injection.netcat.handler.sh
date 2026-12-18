@@ -32,7 +32,8 @@ if \[ "${OTEL_SHELL_CONFIG_NETCAT_ASSUME_REQUEST_RESPONSE:-FALSE}" = TRUE ]; the
     \eval "$handler_command_string" || \echo "$?" >"$exit_code_file"
   } | _otel_netcat_parse_response 1 "$span_handle_file_2"
   exit_code="$(\cat "$exit_code_file")"
-  \rm -f "$span_handle_file_0".baggage; \rm "$span_handle_file_0" "$span_handle_file_1" "$span_handle_file_2" "$exit_code_file" 2>/dev/null
+  \rm -f "$span_handle_file_0".baggage
+  \rm "$span_handle_file_0" "$span_handle_file_1" "$span_handle_file_2" "$exit_code_file" 2>/dev/null
 else
   exit_code=0
   \eval "$handler_command_string" || exit_code=$?
