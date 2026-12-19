@@ -7,7 +7,23 @@ initialized_traces = False
 initialized_metrics = False
 initialized_logs = False
 
-resource = {}
+def otlp_protocol(signal):
+    return os.environ.get('OTEL_EXPORTER_OTLP_' + signal + '_PROTOCOL') or os.environ.get('OTEL_EXPORTER_OTLP_PROTOCOL') or 'http/protobuf'
+
+# imported lazily, so that a protocol is only required to be available when the otlp exporter is actually selected
+def otlp_exporter(signal):
+    import importlib
+    protocol = otlp_protocol(signal)
+    package = {'http/json': 'opentelemetry.exporter.otlp.json.http', 'http/protobuf': 'opentelemetry.exporter.otlp.proto.http', 'grpc': 'opentelemetry.exporter.otlp.proto.grpc'}.get(protocol, 'opentelemetry.exporter.otlp.proto.http')
+    module, name = {'TRACES': ('trace_exporter', 'OTLPSpanExporter'), 'METRICS': ('metric_exporter', 'OTLPMetricExporter'), 'LOGS': ('_log_exporter', 'OTLPLogExporter')}[signal]
+    try:
+        return getattr(importlib.import_module(package + '.' + module), name)
+    except ImportError as e:
+        if protocol == 'grpc':
+            raise Exception('The grpc protocol is not available on this platform, use http/protobuf or http/json instead: ' + str(e)) from e
+        raise
+
+resource: dict = {}
 final_resources = None
 detected_resources = None
 default_resources = None
@@ -140,9 +156,9 @@ def guess_cloud_resource_detectors():
             AwsEc2ResourceDetector(),
         ]
 
-def detect_resources():
+def detect_resources(scope, version):
+    from importlib.metadata import entry_points
     from opentelemetry.sdk.resources import Resource, OTELResourceDetector, OsResourceDetector, get_aggregated_resources
-    from opentelemetry.sdk.version import __version__
     from opentelemetry_resourcedetector_docker import DockerResourceDetector
     from opentelemetry_resourcedetector_kubernetes import KubernetesResourceDetector
     detectors = []
@@ -151,20 +167,21 @@ def detect_resources():
             KubernetesResourceDetector(),
             DockerResourceDetector(),
             OsResourceDetector(),
+            next(iter(entry_points(group='opentelemetry_resource_detector', name='host'))).load()()
         ]
     detectors.append(OTELResourceDetector())
     return get_aggregated_resources(
         detectors,
         Resource({
-            'telemetry.sdk.language': 'python',
+            'telemetry.sdk.language': scope,
             'telemetry.sdk.name': 'opentelemetry',
-            'telemetry.sdk.version': __version__,
+            'telemetry.sdk.version': version,
         }),
     )
 
-def get_resource_attributes():
+def get_resource_attributes(scope, version):
     from opentelemetry.sdk.resources import Resource
-    final_resources = detect_resources().merge(Resource(resource))
+    final_resources = detect_resources(scope, version).merge(Resource(resource))
     if not final_resources.attributes.get('service.name'):
         default_service_name = 'unknown_service'
         if sys.executable:
@@ -179,6 +196,26 @@ def dump_resource_attributes(path):
     with open(path, 'w') as output:
         output.write(attributes)
 
+
+def get_propagators():
+    names = (os.environ.get('OTEL_PROPAGATORS') or 'tracecontext,baggage').split(',')
+    return list({name: None for name in names if name})
+
+
+def extract_context(traceparent, tracestate, b3):
+    from opentelemetry.trace.propagation import tracecontext
+    from opentelemetry.propagators.b3 import B3SingleFormat
+    context = None
+    for propagator in get_propagators():
+        if propagator == 'tracecontext':
+            carrier = {'traceparent': traceparent, 'tracestate': tracestate}
+            propagator = tracecontext.TraceContextTextMapPropagator()
+            context = propagator.extract(carrier, context)
+        elif propagator == 'b3':
+            context = B3SingleFormat().extract({'b3': b3}, context)
+    return context
+
+
 def handle(scope, version, command, arguments):
     global initialized_traces, initialized_metrics, initialized_logs, final_resources
 
@@ -189,19 +226,12 @@ def handle(scope, version, command, arguments):
         from opentelemetry.sdk.trace.sampling import DEFAULT_ON, DEFAULT_OFF, TraceIdRatioBased, ParentBased
         from opentelemetry.sdk.trace.id_generator import RandomIdGenerator
         from opentelemetry.sdk.trace.export import SimpleSpanProcessor, BatchSpanProcessor, ConsoleSpanExporter
-        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         traces_exporters = os.environ.get('OTEL_TRACES_EXPORTER', 'otlp')
-        propagators = os.environ.get('OTEL_PROPAGATORS', 'tracecontext')
         sampling_strategy = os.environ.get('OTEL_TRACES_SAMPLER', 'parentbased_always_on')
         sampling_strategy_arg = os.environ.get('OTEL_TRACES_SAMPLER_ARG', '1.0')
-        # careful: actions/instrument/job/inject_and_init.sh greps this file for module-loading keywords to pre-warm its SDK factory, so those substrings must not appear in ordinary statements
-        seen_propagators = []
-        for propagator in propagators.split(','):
-            propagator = propagator.strip().lower()
-            if not propagator or propagator in seen_propagators:
-                continue
-            seen_propagators.append(propagator)
-            if propagator not in ('tracecontext', 'none'):
+        # careful: actions/instrument/job/inject_and_init.sh hoists every line starting with an import or from statement to the top level of its SDK factory to pre-warm it, so such lines must be valid on their own and must not fail on any platform
+        for propagator in get_propagators():
+            if propagator not in ('tracecontext', 'b3', 'baggage', 'none'):
                 print('Unsupported propagator, ignoring: ' + propagator, file=sys.stderr)
         if traces_exporters:
             sampler = None
@@ -251,7 +281,7 @@ def handle(scope, version, command, arguments):
                 elif traces_exporter == 'console':
                     tracer_provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
                 elif traces_exporter == 'otlp':
-                    tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+                    tracer_provider.add_span_processor(BatchSpanProcessor(otlp_exporter('TRACES')()))
                 else:
                     raise Exception('Unknown exporter: ' + traces_exporter)
             set_tracer_provider(tracer_provider)
@@ -261,7 +291,6 @@ def handle(scope, version, command, arguments):
         from opentelemetry.metrics import set_meter_provider
         from opentelemetry.sdk.metrics import MeterProvider
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader, ConsoleMetricExporter
-        from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
         metrics_exporters = os.environ.get('OTEL_METRICS_EXPORTER', 'otlp')
         if metrics_exporters:
             metric_readers = []
@@ -273,7 +302,7 @@ def handle(scope, version, command, arguments):
                 elif metrics_exporter == 'console':
                     metric_readers.append(PeriodicExportingMetricReader(ConsoleMetricExporter()))
                 elif metrics_exporter == 'otlp':
-                    metric_readers.append(PeriodicExportingMetricReader(OTLPMetricExporter()))
+                    metric_readers.append(PeriodicExportingMetricReader(otlp_exporter('METRICS')()))
                 else:
                     raise Exception('Unknown exporter: ' + metrics_exporter)
             set_meter_provider(MeterProvider(metric_readers = metric_readers, resource=final_resources))
@@ -283,7 +312,6 @@ def handle(scope, version, command, arguments):
         from opentelemetry._logs import set_logger_provider
         from opentelemetry.sdk._logs import LoggerProvider
         from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, ConsoleLogRecordExporter
-        from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
         logs_exporters = os.environ.get('OTEL_LOGS_EXPORTER', 'otlp')
         if logs_exporters:
             logger_provider = LoggerProvider(resource=final_resources)
@@ -295,7 +323,7 @@ def handle(scope, version, command, arguments):
                 elif logger_exporter == 'console':
                     logger_provider.add_log_record_processor(BatchLogRecordProcessor(ConsoleLogRecordExporter()))
                 elif logger_exporter == 'otlp':
-                    logger_provider.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+                    logger_provider.add_log_record_processor(BatchLogRecordProcessor(otlp_exporter('LOGS')()))
                 else:
                     raise Exception('Unknown exporter: ' + logger_exporter)
             set_logger_provider(logger_provider)
@@ -311,7 +339,7 @@ def handle(scope, version, command, arguments):
         value = tokens[1]
         resource[key] = convert_type(type, value)
     elif command == 'INIT':
-        final_resources = get_resource_attributes()
+        final_resources = get_resource_attributes(scope, version)
     elif command == 'DUMP_RESOURCE_ATTRIBUTES':
         dump_resource_attributes(arguments)
     elif command == 'SHUTDOWN':
@@ -329,18 +357,24 @@ def handle(scope, version, command, arguments):
         raise EOFError
     elif command == 'SPAN_START':
         from opentelemetry.trace import get_tracer, SpanKind
-        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
         global next_span_id
-        tokens = arguments.split(' ', 5)
+        tokens = arguments.split(' ', 6)
         response_path = tokens[0]
         traceparent = tokens[1]
         tracestate = tokens[2]
-        start_time = tokens[3]
-        kind = tokens[4]
-        name = tokens[5]
+        b3 = tokens[3]
+        start_time = tokens[4]
+        kind = tokens[5]
+        name = tokens[6]
         span_id = next_span_id
         next_span_id = next_span_id + 1
-        span = get_tracer(scope, version).start_span(name, kind=SpanKind[kind.upper()], context=TraceContextTextMapPropagator().extract({'traceparent': traceparent, 'tracestate': tracestate}), start_time=parse_time(start_time))
+        context = extract_context(traceparent, tracestate, b3)
+        span = get_tracer(scope, version).start_span(
+            name,
+            kind=SpanKind[kind.upper()],
+            context=context,
+            start_time=parse_time(start_time),
+        )
         spans[str(span_id)] = span
         with open(response_path, 'w') as response:
             response.write(str(span_id))
@@ -354,18 +388,23 @@ def handle(scope, version, command, arguments):
         span.end(end_time=parse_time(end_time))
         del spans[span_id]
     elif command == 'SPAN_HANDLE':
-        from opentelemetry.trace import get_current_span
+        # F811: the import in the initialization block above only runs for the first command of a kind, so this branch has to import the name itself.
+        from opentelemetry.trace import get_current_span  # noqa: F811
         from opentelemetry.sdk.trace import Span
-        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
-        tokens = arguments.split(' ', 1)
+        tokens = arguments.split(' ', 3)
         response_path = tokens[0]
         traceparent = tokens[1]
-        context = get_current_span(TraceContextTextMapPropagator().extract({'traceparent': traceparent})).get_span_context()
+        b3 = tokens[2]
+        # third is dummy to not be stripped away
+        context = extract_context(traceparent, '', b3)
+        context = get_current_span(context).get_span_context()
         for span_id, span in spans.items():
             if span.context.span_id == context.span_id:
                 with open(response_path, 'w') as response:
                     response.write(str(span_id))
                     return
+        with open(response_path, 'w') as response:
+            response.write('')
     elif command == 'SPAN_AUTO_END':
         auto_end = True
     elif command == 'SPAN_NAME':
@@ -375,8 +414,18 @@ def handle(scope, version, command, arguments):
         name = tokens[1]
         span : Span = spans[span_id]
         span.update_name(name)
+    elif command == 'SPAN_RESTART':
+        tokens = arguments.split(' ', 1)
+        span_id = tokens[0]
+        start_time = tokens[1]
+        # No public way to move the start of a running span, and exporters read this field.
+        spans[span_id]._start_time = parse_time(start_time)  # pylint: disable=protected-access
+    elif command == 'SPAN_CANCEL':
+        # A span that is never ended is never exported, so dropping the reference is enough.
+        del spans[arguments]
     elif command == 'SPAN_ERROR':
-        from opentelemetry.sdk.trace import Span, StatusCode
+        from opentelemetry.sdk.trace import Span
+        from opentelemetry.trace import StatusCode
         span : Span = spans[arguments]
         span.set_status(StatusCode.ERROR)
     elif command == 'SPAN_ATTRIBUTE':
@@ -392,10 +441,12 @@ def handle(scope, version, command, arguments):
             return
         span : Span = spans[span_id]
         span.set_attribute(key, convert_type(type, value, span.attributes.get(key)))
-    elif command == 'SPAN_TRACEPARENT':
+    elif command == 'SPAN_TRACEPARENT' or command == 'SPAN_B3':
         from opentelemetry.sdk.trace import Span
         from opentelemetry.trace import set_span_in_context
-        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+        # F811: the import in the initialization block above only runs for the first command of a kind, so this branch has to import the name itself.
+        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator  # noqa: F811
+        from opentelemetry.propagators.b3 import B3SingleFormat
         tokens = arguments.split(' ', 1)
         response_path = tokens[0]
         if len(tokens) == 1:
@@ -409,9 +460,13 @@ def handle(scope, version, command, arguments):
                 return
         span : Span = spans[span_id]
         carrier = {}
-        TraceContextTextMapPropagator().inject(carrier, set_span_in_context(span, None))
+        if command == 'SPAN_B3':
+            propagator, key = B3SingleFormat(), 'b3'
+        else:
+            propagator, key = TraceContextTextMapPropagator(), 'traceparent'
+        propagator.inject(carrier, set_span_in_context(span, None))
         with open(response_path, 'w') as response:
-            response.write(carrier.get('traceparent', ''))
+            response.write(carrier.get(key, ''))
     elif command == 'EVENT_CREATE':
         global next_event_id
         tokens = arguments.split(' ', 1)
@@ -444,14 +499,15 @@ def handle(scope, version, command, arguments):
     elif command == 'LINK_CREATE':
         from opentelemetry.sdk.trace import Span
         from opentelemetry.trace import get_current_span
-        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
         global next_link_id
-        tokens = arguments.split(' ', 3)
+        tokens = arguments.split(' ', 4)
         response_path = tokens[0]
         traceparent = tokens[1]
         tracestate = tokens[2]
-        # third is dummy to not be stripped away
-        link_context = get_current_span(TraceContextTextMapPropagator().extract({'traceparent': traceparent, 'tracestate': tracestate})).get_span_context()
+        b3 = tokens[3]
+        # fourth is dummy to not be stripped away
+        link_context = extract_context(traceparent, tracestate, b3)
+        link_context = get_current_span(link_context).get_span_context()
         link_id = str(next_link_id)
         next_link_id = next_link_id + 1
         links[link_id] = { 'context': link_context, 'attributes': {} }
@@ -558,16 +614,16 @@ def handle(scope, version, command, arguments):
         observations[str(observation_id)]['attributes'][key] = convert_type(type, value)
     elif command == 'LOG_RECORD':
         from opentelemetry._logs import get_logger
-        from opentelemetry.sdk._logs._internal import SeverityNumber
-        from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
-        tokens = arguments.split(' ', 3)
+        from opentelemetry._logs import SeverityNumber
+        tokens = arguments.split(' ', 4)
         traceparent = tokens[0]
-        log_time = tokens[1]
-        log_severity = tokens[2]
-        line = tokens[3] if len(tokens) > 3 else ""
+        b3 = tokens[1]
+        log_time = tokens[2]
+        log_severity = tokens[3]
+        line = tokens[4] if len(tokens) > 4 else ""
         if len(line) == 0:
             return
-        context = TraceContextTextMapPropagator().extract({'traceparent': traceparent})
+        context = extract_context(traceparent, '', b3)
         logger = get_logger(scope, version)
         logger.emit(
             timestamp=parse_time(log_time),

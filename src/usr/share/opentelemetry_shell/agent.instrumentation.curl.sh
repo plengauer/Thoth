@@ -34,7 +34,10 @@ _otel_propagate_curl() {
   \mkfifo "$stderr_pipe"
   _otel_pipe_curl_stderr "$is_verbose" "${OTEL_SHELL_INJECT_HTTP_HANDLE_FILE:-}" "${span_handle_forward:-/dev/null}" <"$stderr_pipe" >&2 &
   local stderr_pid="$!"
-  \set -- "$@" -H "traceparent: $TRACEPARENT" -H "tracestate: $TRACESTATE" -v --no-progress-meter
+  if \[ -n "${TRACEPARENT:-}" ]; then \set -- "$@" -H "traceparent: $TRACEPARENT" -H "tracestate: ${TRACESTATE:-}"; fi
+  if \[ -n "${B3:-}" ]; then \set -- "$@" -H "b3: $B3"; fi
+  if \[ -n "${BAGGAGE:-}" ]; then \set -- "$@" -H "baggage: $BAGGAGE"; fi
+  \set -- "$@" -v --no-progress-meter
   local exit_code=0
   if \[ -n "$api" ]; then _otel_call_curl_api "$span_handle_forward" "$api" "$@"; else _otel_call "$@"; fi 2>"$stderr_pipe" || exit_code="$?"
   if \[ -f "$file" ]; then
@@ -105,7 +108,7 @@ _otel_pipe_curl_stderr() {
       local ip="$(\printf '%s' "$line" | \cut -d ' ' -f 6 | \tr -d '()')"
       local port="$(\printf '%s' "$line" | \cut -d ' ' -f 8 | \tr -d '()')"
     fi
-    if \[ -n "$span_handle" ] && (_otel_string_starts_with "$line" "* shutting down connection " || _otel_string_starts_with "$line" "* closing connection " || (_otel_string_starts_with "$line" "* Connection " && _otel_string_ends_with "$line" " left intact") || _otel_string_starts_with "$line" "* Connected to " || _otel_string_starts_with "$line" "* processing: " || (\[ "$is_receiving" = 1 ] && _otel_string_starts_with "$line" "> ")); then
+    if \[ -n "$span_handle" ] && (_otel_string_starts_with "$line" "* shutting down connection " || _otel_string_starts_with "$line" "* closing connection " || (_otel_string_starts_with "$line" "* Connection " && _otel_string_ends_with "$line" " left intact") || _otel_string_starts_with "$line" "* Connected to " || _otel_string_starts_with "$line" "* processing: " || (\[ "$is_receiving" = 1 ] && _otel_string_starts_with "$line" "> ") ); then
       local time_end="$(\date +%s.%N)"
       if \[ -n "$response_code" ]; then
         \echo "END" >"$span_handle_file_forward"
@@ -196,6 +199,9 @@ _otel_pipe_curl_stderr() {
       otel_span_attribute_typed "$span_handle" string http.request.method="$method"
       otel_span_attribute_typed "$span_handle" string user_agent.original=curl
     fi
+    # The parsing of the verbose output below is duplicated in agent.instrumentation.gh.sh, because gh prints the same curl-style trace lines.
+    # Sharing it would need a function that takes about ten shell variables by name, which is a refactoring of both instrumentations, so until then the copy is accepted.
+    # jscpd:ignore-start
     if \[ -n "$span_handle" ]; then
       if _otel_string_starts_with "$line" "< HTTP/"; then
         local response_code="$(\printf '%s' "$line" | \cut -d ' ' -f 3)"
@@ -237,6 +243,7 @@ _otel_pipe_curl_stderr() {
         otel_span_attribute_typed "$span_handle" +string[1] http.response.header."$(\printf '%s' "$line" | \cut -d ' ' -f 2 | \tr -d ':' | \tr '[:upper:]' '[:lower:]')"="$(\printf '%s' "$line" | \cut -d ' ' -f 3-)"
       fi
     fi
+    # jscpd:ignore-end
     if _otel_string_starts_with "$line" "< "; then local is_receiving=1; fi
     if \[ "$is_verbose" = 1 ] || ! (_otel_string_starts_with "$line" "* " || _otel_string_starts_with "$line" "> " || _otel_string_starts_with "$line" "< " || _otel_string_starts_with "$line" "{ " || _otel_string_starts_with "$line" "} "); then
       \echo "$line"

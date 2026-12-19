@@ -22,13 +22,13 @@ jobs:
       security-events: write
       actions: read
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@5d34a21816f798c24f19857225b018a7f2af731f # v5.66.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         with:
           secrets_to_redact: '["${{ github.token }}","${{ secrets.ACTIONS_GITHUB_TOKEN }}"]'
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: '${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}'
           OTEL_EXPORTER_OTLP_HEADERS: '${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}'
-      - uses: renovatebot/github-action@acdd6bda8b035c99ce59d5675816af2aa65a1774 # v46.3.14
+      - uses: renovatebot/github-action@1376d90bcd3a4d4e7393ae762eea56ac684aee38 # v48.0.0
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
         with:
@@ -47,7 +47,7 @@ jobs:
     env:
       OTEL_KILL_SWITCH: 1
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@5d34a21816f798c24f19857225b018a7f2af731f # v5.66.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -60,6 +60,8 @@ jobs:
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
           cd src/usr/share/opentelemetry_shell/agent.instrumentation.python
           (
@@ -81,7 +83,7 @@ jobs:
             fi
           done
       - id: open-pr
-        uses: peter-evans/create-pull-request@15733dbdfeedb4f7fdb73d13c6f5ac83b710fab8 # v8.1.2
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           token: ${{ steps.broker.outputs.token }}
           commit-message: "Renovate python instrumentation list"
@@ -95,9 +97,10 @@ jobs:
         if: steps.open-pr.outputs.pull-request-number != null
       - if: steps.open-pr.outputs.pull-request-number != null
         shell: bash
-        run: gh pr merge --squash --auto ${{ steps.open-pr.outputs.pull-request-number }}
+        run: gh pr merge --squash --auto "$PULL_REQUEST_NUMBER"
         env:
           GH_TOKEN: ${{ steps.broker.outputs.token }}
+          PULL_REQUEST_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
         continue-on-error: true
 
   renovate-list-instrumentations-node:
@@ -113,7 +116,7 @@ jobs:
     env:
       OTEL_KILL_SWITCH: 1
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@5d34a21816f798c24f19857225b018a7f2af731f # v5.66.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -126,6 +129,8 @@ jobs:
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
           cd src/usr/share/opentelemetry_shell/agent.instrumentation.node
           (npm view @opentelemetry/auto-instrumentations-node dependencies --json; npm view @traceloop/node-server-sdk dependencies --json) | jq -r 'keys[]' | grep -E '^@(opentelemetry|traceloop)/instrumentation-' | while read -r instrumentation; do
@@ -134,7 +139,7 @@ jobs:
             fi
           done
       - id: open-pr
-        uses: peter-evans/create-pull-request@15733dbdfeedb4f7fdb73d13c6f5ac83b710fab8 # v8.1.2
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           token: ${{ steps.broker.outputs.token }}
           commit-message: "Renovate node instrumentation list"
@@ -148,9 +153,10 @@ jobs:
         if: steps.open-pr.outputs.pull-request-number != null
       - if: steps.open-pr.outputs.pull-request-number != null
         shell: bash
-        run: gh pr merge --squash --auto ${{ steps.open-pr.outputs.pull-request-number }}
+        run: gh pr merge --squash --auto "$PULL_REQUEST_NUMBER"
         env:
           GH_TOKEN: ${{ steps.broker.outputs.token }}
+          PULL_REQUEST_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
         continue-on-error: true
 
   renovate-package-dependency-python:
@@ -161,7 +167,7 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@5d34a21816f798c24f19857225b018a7f2af731f # v5.66.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -172,6 +178,8 @@ jobs:
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
           python3 -m venv venv
           . venv/bin/activate
@@ -180,11 +188,11 @@ jobs:
           min_version_otel="$(cat venv/lib/python*/site-packages/opentelemetry_api-*.dist-info/METADATA | grep '^Requires-Python: ' | cut -d ' ' -f 2 | cut -d . -f 2)"
           rm -rf venv
           min_version_debian="$(cat meta/debian/control | grep '^Pre-Depends:' | tr ',' '\n' | grep -F -- 'python3 (>=' | cut -d '(' -f 2- | cut -d ')' -f 1 | cut -d ' ' -f 2 | cut -d . -f 2)"
-          [ "$min_version_debian" -ge "$min_version_otel" ] || sed -i "s/python3 (>= $min_version_debian/python3 (>= 3.$min_version_otel/g" meta/debian/control
+          [ "$min_version_debian" -ge "$min_version_otel" ] || sed -i "s/python3 (>= 3.$min_version_debian/python3 (>= 3.$min_version_otel/g" meta/debian/control
           min_version_rpm="$(cat meta/rpm/*.spec | grep '^Requires:' | tr ',' '\n' | grep -F -- 'python3 >=' | cut -d '=' -f 2- | cut -d . -f 2)"
-          [ "$min_version_debian" -ge "$min_version_otel" ] || sed -i "s/python3 >= $min_version_rpm/python3 >= 3.$min_version_otel/g" meta/rpm/*.spec
+          [ "$min_version_rpm" -ge "$min_version_otel" ] || sed -i "s/python3 >= 3.$min_version_rpm/python3 >= 3.$min_version_otel/g" meta/rpm/*.spec
       - id: open-pr
-        uses: peter-evans/create-pull-request@15733dbdfeedb4f7fdb73d13c6f5ac83b710fab8 # v8.1.2
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           token: ${{ steps.broker.outputs.token }}
           commit-message: "Renovate python dependency"
@@ -198,9 +206,10 @@ jobs:
         if: steps.open-pr.outputs.pull-request-number != null
       - if: steps.open-pr.outputs.pull-request-number != null
         shell: bash
-        run: gh pr merge --squash --auto ${{ steps.open-pr.outputs.pull-request-number }}
+        run: gh pr merge --squash --auto "$PULL_REQUEST_NUMBER"
         env:
           GH_TOKEN: ${{ steps.broker.outputs.token }}
+          PULL_REQUEST_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
         continue-on-error: true
 
   renovate-test-images:
@@ -211,7 +220,7 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@5d34a21816f798c24f19857225b018a7f2af731f # v5.66.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -222,6 +231,8 @@ jobs:
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
           curl -s --fail https://api.launchpad.net/devel/debian/series > /tmp/launchpad.debian.json
           oldest="debian:$(jq < /tmp/launchpad.debian.json '.entries[] | select(.active == true) | select(.status == "Supported") | .name' -r | head -n 2 | tail -n 1)"
@@ -267,7 +278,7 @@ jobs:
           dev="$latest"
           cat .github/images.json | jq ".alpine.oldest = \"$oldest\"" | jq ".alpine.stable = \"$stable\"" | jq ".alpine.latest = \"$latest\"" | jq ".alpine.dev = \"$dev\"" > /tmp/images.json && cat < /tmp/images.json > .github/images.json
       - id: open-pr
-        uses: peter-evans/create-pull-request@15733dbdfeedb4f7fdb73d13c6f5ac83b710fab8 # v8.1.2
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           token: ${{ steps.broker.outputs.token }}
           commit-message: "Update test images"
@@ -281,9 +292,10 @@ jobs:
         if: steps.open-pr.outputs.pull-request-number != null
       - if: steps.open-pr.outputs.pull-request-number != null
         shell: bash
-        run: gh pr merge --squash --auto ${{ steps.open-pr.outputs.pull-request-number }}
+        run: gh pr merge --squash --auto "$PULL_REQUEST_NUMBER"
         env:
           GH_TOKEN: ${{ steps.broker.outputs.token }}
+          PULL_REQUEST_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
         continue-on-error: true
 
   renovate-license:
@@ -294,7 +306,7 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@5d34a21816f798c24f19857225b018a7f2af731f # v5.66.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -305,10 +317,12 @@ jobs:
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: |
           sed -i "s/$(($(date +%Y) - 1))/$(date +%Y)/g" LICENSE
       - id: open-pr
-        uses: peter-evans/create-pull-request@15733dbdfeedb4f7fdb73d13c6f5ac83b710fab8 # v8.1.2
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           token: ${{ steps.broker.outputs.token }}
           commit-message: "Renovate license date"
@@ -322,9 +336,10 @@ jobs:
         if: steps.open-pr.outputs.pull-request-number != null
       - if: steps.open-pr.outputs.pull-request-number != null
         shell: bash
-        run: gh pr merge --squash --auto ${{ steps.open-pr.outputs.pull-request-number }}
+        run: gh pr merge --squash --auto "$PULL_REQUEST_NUMBER"
         env:
           GH_TOKEN: ${{ steps.broker.outputs.token }}
+          PULL_REQUEST_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
         continue-on-error: true
 
   renovate-job-level-instrumentation:
@@ -376,7 +391,7 @@ jobs:
       actions: write
       issues: read
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@5d34a21816f798c24f19857225b018a7f2af731f # v5.66.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -386,7 +401,9 @@ jobs:
             ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
             ${{ secrets.DYNATRACE_MCP_TOKEN }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
+        with:
+          persist-credentials: false
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
@@ -394,7 +411,7 @@ jobs:
             Find the latest run of the workflow.
             If the workflow run you select has been instrumented with any version but the latest, abort and do nothing.
             Before deep analysis or starting to fix, analyze if a fix has already been merged to main and it has not been released yet or if a related issue has been filed.
-            If so, do nothing.            
+            If so, do nothing.
             If the custom evaluation criteria below are not met, analyze by looking at the workflow code, the logs, as well as the instrumentation code and the traces, and find the root cause.
             File a detailed issue in the repository with all information, and relevant data like log snippets, suspected root causes and traces including links for all.
             If the issue affects the copilot coding agent or the autriage workflow, filing an issue will not work because it may not be picked up and implemented.
@@ -405,6 +422,6 @@ jobs:
           additional_permissions: |
             actions: write
           claude_args: |
-            --model claude-opus-5.5
+            --model claude-opus-5-5
             --mcp-config '{"mcpServers": { "Dynatrace": { "command": "npx", "args": [ "mcp-remote", "${{ vars.DYNATRACE_MCP_URL }}", "--header", "Authorization: Bearer ${{ secrets.DYNATRACE_MCP_TOKEN }}" ] }}}'
             --allowedTools "Bash(*),mcp__Dynatrace__execute-dql,mcp__Dynatrace__create-dql,mcp__Dynatrace__explain-dql"

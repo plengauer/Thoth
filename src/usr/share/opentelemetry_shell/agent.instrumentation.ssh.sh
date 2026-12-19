@@ -1,7 +1,7 @@
 #!/bin/false
 # shellcheck shell=bash
 
-# ssh user@host.example.com uptime => ssh -E /tmp/pipe -v -o SetEnv=TRACEPARENT=00-XXXXXX-01 -o 'SetEnv=TRACESTATE=""' user@host.example.com uptime
+# ssh user@host.example.com uptime => ssh -E /tmp/pipe -v -o 'SetEnv=TRACEPARENT=00-XXXXXX-01 TRACESTATE=""' user@host.example.com uptime
 
 _otel_propagate_ssh() {
   case "$-" in
@@ -17,12 +17,13 @@ _otel_propagate_ssh() {
     *VERBOSE | *DEBUG*) local is_verbose=1 ;;
     *) local is_verbose=0 ;;
   esac
+  # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
   local log_pipe="$(\mktemp -u -p "$_otel_shell_pipe_dir" opentelemetry_shell_$$.log.ssh.pipe.XXXXXXXXXX)"
   \mkfifo "$log_pipe"
   _otel_pipe_ssh_log "$log_pipe" "$is_verbose" <>"$log_pipe" >&2 &
   local log_pid="$!"
   local exit_code=0
-  _otel_call "$command" -E "$log_pipe" -v -o "SetEnv=TRACEPARENT=$TRACEPARENT" -o "SetEnv=TRACESTATE=\"$TRACESTATE\"" "$@" || exit_code="$?"
+  _otel_call "$command" -E "$log_pipe" -v -o "SetEnv=TRACEPARENT=${TRACEPARENT:-} TRACESTATE=\"${TRACESTATE:-}\"${B3:+ B3=$(\printf '%s' "$B3" | \tr -cd '0-9a-fA-F-')}${BAGGAGE:+ BAGGAGE=\"$(\printf '%s' "$BAGGAGE" | \sed 's/\\/%5C/g; s/"/%22/g')\"}" "$@" || exit_code="$?"
   \echo "$log_pipe" >"$log_pipe"
   \wait "$log_pid" || true
   \rm -f "$log_pipe"
@@ -55,7 +56,7 @@ _otel_pipe_ssh_log() {
         local ip="${rest%%\]*}"
         local port="${rest#*\] port }"
         local port="${port%.}"
-        local span_handle="$(otel_span_start CLIENT ssh)"
+        local span_handle="$(otel_span_start CLIENT SSH)"
         otel_span_attribute_typed "$span_handle" string network.transport=tcp
         otel_span_attribute_typed "$span_handle" string network.protocol.name=ssh
         otel_span_attribute_typed "$span_handle" string network.peer.address="$ip"

@@ -18,19 +18,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "e667e5bf-fbfc-49b2-a45b-c8724ef0fede"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -66,25 +54,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/resourceGroups/azure-westus2-general-c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/providers/Microsoft.Compute/virtualMachines/kPBkn7QgrDaeyB"
+              "stringValue": "/subscriptions/27c0815d-7075-438c-9015-ea15b9d3e90d/resourceGroups/azure-westus2-general-27c0815d-7075-438c-9015-ea15b9d3e90d/providers/Microsoft.Compute/virtualMachines/oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "50652e04-89db-44c8-be0e-81e02b135f2b"
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "kPBkn7QgrDaeyB"
+              "stringValue": "oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v5"
+              "stringValue": "Standard_D4ads_v7"
             }
           },
           {
@@ -96,19 +84,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "4753"
+              "intValue": "4442"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "4712"
+              "intValue": "4401"
             }
           },
           {
@@ -156,13 +150,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "hBc"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -171,18 +171,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.62.0"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "6f722ee7f8ee34fed2cf8995bd5970c4",
-              "spanId": "2ad2e57ab3650f6e",
-              "parentSpanId": "d95834ab0c715dcb",
+              "traceId": "10ee26391a7eac7a900646f141b88e8e",
+              "spanId": "c072b7c6dade74af",
+              "parentSpanId": "45ccbce21e4371e3",
               "flags": 768,
               "name": "sleep 1",
               "kind": 1,
-              "startTimeUnixNano": "1789140971764922112",
-              "endTimeUnixNano": "1789140972780088320",
+              "startTimeUnixNano": "1797191608590387712",
+              "endTimeUnixNano": "1797191609614324992",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -235,7 +235,7 @@
                 {
                   "key": "code.lineno",
                   "value": {
-                    "intValue": "506"
+                    "intValue": "533"
                   }
                 },
                 {
@@ -273,19 +273,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "5628cefc-a5e2-4e55-a226-c50b4b856f89"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -321,25 +309,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/resourceGroups/azure-westus2-general-c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/providers/Microsoft.Compute/virtualMachines/kPBkn7QgrDaeyB"
+              "stringValue": "/subscriptions/27c0815d-7075-438c-9015-ea15b9d3e90d/resourceGroups/azure-westus2-general-27c0815d-7075-438c-9015-ea15b9d3e90d/providers/Microsoft.Compute/virtualMachines/oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "50652e04-89db-44c8-be0e-81e02b135f2b"
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "kPBkn7QgrDaeyB"
+              "stringValue": "oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v5"
+              "stringValue": "Standard_D4ads_v7"
             }
           },
           {
@@ -351,19 +339,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "4754"
+              "intValue": "4443"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "4712"
+              "intValue": "4401"
             }
           },
           {
@@ -411,13 +405,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "hBc"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -426,18 +426,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.62.0"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "6f722ee7f8ee34fed2cf8995bd5970c4",
-              "spanId": "83b5cade31ef830e",
-              "parentSpanId": "d95834ab0c715dcb",
+              "traceId": "10ee26391a7eac7a900646f141b88e8e",
+              "spanId": "22e37ee20d1c8a02",
+              "parentSpanId": "45ccbce21e4371e3",
               "flags": 768,
               "name": "sleep 2",
               "kind": 1,
-              "startTimeUnixNano": "1789140971819037440",
-              "endTimeUnixNano": "1789140973835085312",
+              "startTimeUnixNano": "1797191608695468032",
+              "endTimeUnixNano": "1797191610708645376",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -490,7 +490,7 @@
                 {
                   "key": "code.lineno",
                   "value": {
-                    "intValue": "506"
+                    "intValue": "533"
                   }
                 },
                 {
@@ -528,19 +528,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "045f49ff-f480-46f4-8967-6a8920fc8802"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -576,25 +564,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/resourceGroups/azure-westus2-general-c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/providers/Microsoft.Compute/virtualMachines/kPBkn7QgrDaeyB"
+              "stringValue": "/subscriptions/27c0815d-7075-438c-9015-ea15b9d3e90d/resourceGroups/azure-westus2-general-27c0815d-7075-438c-9015-ea15b9d3e90d/providers/Microsoft.Compute/virtualMachines/oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "50652e04-89db-44c8-be0e-81e02b135f2b"
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "kPBkn7QgrDaeyB"
+              "stringValue": "oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v5"
+              "stringValue": "Standard_D4ads_v7"
             }
           },
           {
@@ -606,19 +594,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "3301"
+              "intValue": "2751"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "2852"
+              "intValue": "2514"
             }
           },
           {
@@ -666,13 +660,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "ehB"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -681,18 +681,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.62.0"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "6f722ee7f8ee34fed2cf8995bd5970c4",
-              "spanId": "0744feb772036bcd",
-              "parentSpanId": "6ccddb1b06147838",
+              "traceId": "10ee26391a7eac7a900646f141b88e8e",
+              "spanId": "a20e630d815ec6a8",
+              "parentSpanId": "9d827fcc3188ef48",
               "flags": 768,
               "name": "seq 1 5",
               "kind": 1,
-              "startTimeUnixNano": "1789140969170497024",
-              "endTimeUnixNano": "1789140969180339200",
+              "startTimeUnixNano": "1797191606445215232",
+              "endTimeUnixNano": "1797191606458309376",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -754,7 +754,11 @@
           ]
         }
       ]
-    },
+    }
+  ]
+}
+{
+  "resourceSpans": [
     {
       "resource": {
         "attributes": [
@@ -773,19 +777,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "daedf784-17ba-4cd2-b5c0-b81066ec76c3"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -821,25 +813,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/resourceGroups/azure-westus2-general-c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/providers/Microsoft.Compute/virtualMachines/kPBkn7QgrDaeyB"
+              "stringValue": "/subscriptions/27c0815d-7075-438c-9015-ea15b9d3e90d/resourceGroups/azure-westus2-general-27c0815d-7075-438c-9015-ea15b9d3e90d/providers/Microsoft.Compute/virtualMachines/oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "50652e04-89db-44c8-be0e-81e02b135f2b"
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "kPBkn7QgrDaeyB"
+              "stringValue": "oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v5"
+              "stringValue": "Standard_D4ads_v7"
             }
           },
           {
@@ -851,19 +843,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "4756"
+              "intValue": "4445"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "4712"
+              "intValue": "4401"
             }
           },
           {
@@ -911,13 +909,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "hBc"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -926,18 +930,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.62.0"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "6f722ee7f8ee34fed2cf8995bd5970c4",
-              "spanId": "8531a15dc0b89ddb",
-              "parentSpanId": "d95834ab0c715dcb",
+              "traceId": "10ee26391a7eac7a900646f141b88e8e",
+              "spanId": "9f1e717da7666d3b",
+              "parentSpanId": "45ccbce21e4371e3",
               "flags": 768,
               "name": "sleep 3",
               "kind": 1,
-              "startTimeUnixNano": "1789140971854494976",
-              "endTimeUnixNano": "1789140974866590464",
+              "startTimeUnixNano": "1797191608626527744",
+              "endTimeUnixNano": "1797191611642496768",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -990,7 +994,7 @@
                 {
                   "key": "code.lineno",
                   "value": {
-                    "intValue": "506"
+                    "intValue": "533"
                   }
                 },
                 {
@@ -1028,19 +1032,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "9d525958-b9b3-4e85-8997-dda2985db55a"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -1076,25 +1068,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/resourceGroups/azure-westus2-general-c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/providers/Microsoft.Compute/virtualMachines/kPBkn7QgrDaeyB"
+              "stringValue": "/subscriptions/27c0815d-7075-438c-9015-ea15b9d3e90d/resourceGroups/azure-westus2-general-27c0815d-7075-438c-9015-ea15b9d3e90d/providers/Microsoft.Compute/virtualMachines/oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "50652e04-89db-44c8-be0e-81e02b135f2b"
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "kPBkn7QgrDaeyB"
+              "stringValue": "oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v5"
+              "stringValue": "Standard_D4ads_v7"
             }
           },
           {
@@ -1106,19 +1098,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "4758"
+              "intValue": "4448"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "4712"
+              "intValue": "4401"
             }
           },
           {
@@ -1166,13 +1164,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "hBc"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -1181,18 +1185,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.62.0"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "6f722ee7f8ee34fed2cf8995bd5970c4",
-              "spanId": "6f6861f68c5e183a",
-              "parentSpanId": "d95834ab0c715dcb",
+              "traceId": "10ee26391a7eac7a900646f141b88e8e",
+              "spanId": "dd23911560af8c3c",
+              "parentSpanId": "45ccbce21e4371e3",
               "flags": 768,
               "name": "sleep 4",
               "kind": 1,
-              "startTimeUnixNano": "1789140971877624576",
-              "endTimeUnixNano": "1789140975888422144",
+              "startTimeUnixNano": "1797191608663790592",
+              "endTimeUnixNano": "1797191612678817280",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1245,7 +1249,7 @@
                 {
                   "key": "code.lineno",
                   "value": {
-                    "intValue": "506"
+                    "intValue": "533"
                   }
                 },
                 {
@@ -1283,19 +1287,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "53a5cfb7-140f-4649-884c-86e631f976a5"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -1331,25 +1323,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/resourceGroups/azure-westus2-general-c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/providers/Microsoft.Compute/virtualMachines/kPBkn7QgrDaeyB"
+              "stringValue": "/subscriptions/27c0815d-7075-438c-9015-ea15b9d3e90d/resourceGroups/azure-westus2-general-27c0815d-7075-438c-9015-ea15b9d3e90d/providers/Microsoft.Compute/virtualMachines/oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "50652e04-89db-44c8-be0e-81e02b135f2b"
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "kPBkn7QgrDaeyB"
+              "stringValue": "oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v5"
+              "stringValue": "Standard_D4ads_v7"
             }
           },
           {
@@ -1361,19 +1353,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "7533"
+              "intValue": "7695"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "4712"
+              "intValue": "4401"
             }
           },
           {
@@ -1421,13 +1419,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "hBc"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -1436,18 +1440,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.62.0"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "6f722ee7f8ee34fed2cf8995bd5970c4",
-              "spanId": "71fa4a3c0eab898d",
-              "parentSpanId": "d95834ab0c715dcb",
+              "traceId": "10ee26391a7eac7a900646f141b88e8e",
+              "spanId": "694cca12c0628b95",
+              "parentSpanId": "45ccbce21e4371e3",
               "flags": 768,
               "name": "sleep 5",
               "kind": 1,
-              "startTimeUnixNano": "1789140973610127104",
-              "endTimeUnixNano": "1789140978621315584",
+              "startTimeUnixNano": "1797191610343027456",
+              "endTimeUnixNano": "1797191615356691968",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1500,7 +1504,7 @@
                 {
                   "key": "code.lineno",
                   "value": {
-                    "intValue": "506"
+                    "intValue": "533"
                   }
                 },
                 {
@@ -1534,19 +1538,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "d95efa7c-0fb9-45be-bc66-5efe16c001b7"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -1582,25 +1574,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/resourceGroups/azure-westus2-general-c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/providers/Microsoft.Compute/virtualMachines/kPBkn7QgrDaeyB"
+              "stringValue": "/subscriptions/27c0815d-7075-438c-9015-ea15b9d3e90d/resourceGroups/azure-westus2-general-27c0815d-7075-438c-9015-ea15b9d3e90d/providers/Microsoft.Compute/virtualMachines/oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "50652e04-89db-44c8-be0e-81e02b135f2b"
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "kPBkn7QgrDaeyB"
+              "stringValue": "oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v5"
+              "stringValue": "Standard_D4ads_v7"
             }
           },
           {
@@ -1612,19 +1604,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "4060"
+              "intValue": "3630"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "4059"
+              "intValue": "3629"
             }
           },
           {
@@ -1672,13 +1670,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "hBc"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -1687,18 +1691,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.62.0"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "6f722ee7f8ee34fed2cf8995bd5970c4",
-              "spanId": "d95834ab0c715dcb",
-              "parentSpanId": "9e796a83d3780608",
+              "traceId": "10ee26391a7eac7a900646f141b88e8e",
+              "spanId": "45ccbce21e4371e3",
+              "parentSpanId": "9f62c4d9ee2c70f3",
               "flags": 768,
               "name": "/usr/bin/perl /usr/bin/parallel sleep ::: 1 2 3 4 5",
               "kind": 1,
-              "startTimeUnixNano": "1789140970018928128",
-              "endTimeUnixNano": "1789140978626722048",
+              "startTimeUnixNano": "1797191607160276736",
+              "endTimeUnixNano": "1797191615362156288",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1751,7 +1755,7 @@
                 {
                   "key": "code.lineno",
                   "value": {
-                    "intValue": "506"
+                    "intValue": "533"
                   }
                 },
                 {
@@ -1785,19 +1789,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "045f49ff-f480-46f4-8967-6a8920fc8802"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -1833,25 +1825,25 @@
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/resourceGroups/azure-westus2-general-c765a48b-b93a-44b6-9eda-d9e8c5e4f68f/providers/Microsoft.Compute/virtualMachines/kPBkn7QgrDaeyB"
+              "stringValue": "/subscriptions/27c0815d-7075-438c-9015-ea15b9d3e90d/resourceGroups/azure-westus2-general-27c0815d-7075-438c-9015-ea15b9d3e90d/providers/Microsoft.Compute/virtualMachines/oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "50652e04-89db-44c8-be0e-81e02b135f2b"
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "kPBkn7QgrDaeyB"
+              "stringValue": "oAcVw0l17JHzWU"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v5"
+              "stringValue": "Standard_D4ads_v7"
             }
           },
           {
@@ -1863,19 +1855,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "7a0e8495-3af7-4e91-90a5-a40315bb0390"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "3301"
+              "intValue": "2751"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "2852"
+              "intValue": "2514"
             }
           },
           {
@@ -1923,13 +1921,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "ehB"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -1938,18 +1942,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.62.0"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "6f722ee7f8ee34fed2cf8995bd5970c4",
-              "spanId": "9e796a83d3780608",
-              "parentSpanId": "6ccddb1b06147838",
+              "traceId": "10ee26391a7eac7a900646f141b88e8e",
+              "spanId": "9f62c4d9ee2c70f3",
+              "parentSpanId": "9d827fcc3188ef48",
               "flags": 768,
               "name": "xargs parallel sleep :::",
               "kind": 1,
-              "startTimeUnixNano": "1789140969170681088",
-              "endTimeUnixNano": "1789140978628409088",
+              "startTimeUnixNano": "1797191606445035520",
+              "endTimeUnixNano": "1797191615363708928",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -2009,13 +2013,13 @@
               "status": {}
             },
             {
-              "traceId": "6f722ee7f8ee34fed2cf8995bd5970c4",
-              "spanId": "6ccddb1b06147838",
+              "traceId": "10ee26391a7eac7a900646f141b88e8e",
+              "spanId": "9d827fcc3188ef48",
               "flags": 256,
               "name": "bash -e demo.sh",
               "kind": 2,
-              "startTimeUnixNano": "1789140969162643200",
-              "endTimeUnixNano": "1789140978629577728",
+              "startTimeUnixNano": "1797191606434601216",
+              "endTimeUnixNano": "1797191615364699392",
               "status": {}
             }
           ]

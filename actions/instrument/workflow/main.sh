@@ -76,12 +76,18 @@ artifacts_json="$(mktemp)"
 gh_jobs "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" | jq .jobs[] >"$jobs_json" && echo "Jobs and Steps ... done" >&2 &
 gh_artifacts "$INPUT_WORKFLOW_RUN_ID" | jq -r .artifacts[] >"$artifacts_json" && echo "Artifacts ... done" >&2 &
 count=1
-while [ "$count" -lt 60 ] && ! (gh_workflow_run_logs "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" "$logs_zip" && unzip -t "$logs_zip" 1> /dev/null 2> /dev/null); do # sometimes downloads fail
+if [ -n "${INPUT___FINALLY_JOB_STATUS:-}" ]; then # logs are only available once the workflow run completed, all jobs are observed by job-level instrumentation anyway
+  count=60
+fi
+while [ "$count" -lt 60 ] && ! (gh_workflow_run_logs "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" "$logs_zip" && { unzip -t "$logs_zip" 1>/dev/null 2>/dev/null || [ "$(wc -c <"$logs_zip")" -eq 22 ]; }); do # sometimes downloads fail; runs without executed jobs yield an empty 22-byte zip that unzip -t rejects
   sleep "$count"
   count=$((count * 2))
 done
 echo "Logs ... done" >&2
 wait
+if [ -n "${INPUT___FINALLY_JOB_STATUS:-}" ]; then # the finally job is still running (this is part of it), so lets complete it the same way as the workflow run
+  jq --arg conclusion "$INPUT___FINALLY_JOB_STATUS" --arg completed_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 'if .status != "completed" then .status = "completed" | .conclusion = (.conclusion // $conclusion) | .completed_at = (.completed_at // $completed_at) else . end' <"$jobs_json" >"$jobs_json".tmp && mv "$jobs_json".tmp "$jobs_json"
+fi
 if jq -s -e 'any(.[]; .conclusion != "skipped" and (.started_at == null or .started_at == "" or .completed_at == null or .completed_at == ""))' <"$jobs_json" >/dev/null; then
   echo "::notice::Workflow telemetry not exported because a non-skipped job has missing timestamps."
   echo "::endgroup::"
@@ -93,21 +99,142 @@ if [ -r "$logs_zip" ] && unzip -t "$logs_zip" 1>/dev/null 2>/dev/null; then
   }
 else
   read_log_file() { true; }
+  if [ "$(wc -c <"$logs_zip")" -ne 22 ] && [ -z "${INPUT___FINALLY_JOB_STATUS:-}" ]; then echo '::warning::Downloading logs failed, zip file was corrupt!'; fi
   rm -rf "$logs_zip"
-  echo '::warning::Downloading logs failed, zip file was corrupt!'
 fi
 echo "::endgroup::"
 
 echo "::group::Determine Trace ID"
 workflow_run_dir="$(mktemp -d)"
 gh_artifact_download "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" opentelemetry_workflow_run_"$INPUT_WORKFLOW_RUN_ATTEMPT" "$workflow_run_dir" || true
-if [ -r "$workflow_run_dir"/traceparent ]; then export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(cat "$workflow_run_dir"/traceparent)"; fi
-if [ -r "$workflow_run_dir"/caller_traceparent ]; then export TRACEPARENT="$(cat "$workflow_run_dir"/caller_traceparent)" TRACESTATE="$(cat "$workflow_run_dir"/caller_tracestate 2>/dev/null || true)"; fi
+if [ -r "$workflow_run_dir"/workflow.context/traceparent ]; then
+  export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(cat "$workflow_run_dir"/workflow.context/traceparent)"
+elif [ -r "$workflow_run_dir"/workflow.context/b3 ]; then
+  # b3 is {trace id}-{span id}[-{sampled}[-{parent span id}]], where a 64-bit trace id is left-padded to 128 bits
+  b3="$(cat "$workflow_run_dir"/workflow.context/b3)"
+  export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="00-$(printf '%032s' "$(echo "$b3" | cut -d - -f 1)" | tr ' ' 0)-$(echo "$b3" | cut -d - -f 2)-01"
+# released job-level actions upload otel_propagation (v5.68) or a plain traceparent (up to v5.67), and may still be used with this workflow-level action
+elif [ -r "$workflow_run_dir"/otel_propagation ]; then
+  export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(sed -n -e 's/^TRACEPARENT=//p' -e 's/^B3=\([^-]*-[^-]*\).*/00-\1-01/p' "$workflow_run_dir"/otel_propagation | head -n 1)"
+elif [ -r "$workflow_run_dir"/traceparent ]; then
+  export OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT="$(cat "$workflow_run_dir"/traceparent)"
+fi
+echo "::endgroup::"
+
+best_effort_context_key() {
+  local key="opentelemetry context $1 $2" id
+  shift 2
+  for id in "$@"; do key="$key $(printf '%s' "$id" | tr '[:upper:]' '[:lower:]' | tr -s '[:space:]' _ | sed -e 's/^@//' -e 's/\[bot\]$//' -e 's/^copilot-swe-agent$/copilot/')"; done
+  printf '%s' "$key"
+}
+best_effort_context_restore() {
+  local dir=/tmp/opentelemetry_shell.github.context/"$(printf '%s' "$1" | sha256sum | cut -d ' ' -f 1)" name
+  sudo rm -rf "$dir" 2>/dev/null || true
+  if cache_restore "$1" </dev/null >/dev/null 2>&1; then
+    for name in traceparent tracestate b3; do printf '%s\n' "$(sudo cat "$dir/$name" 2>/dev/null | head -n 1 | tr -d '\r' || true)"; done
+  fi
+  sudo rm -rf "$dir" 2>/dev/null || true
+  sudo rmdir /tmp/opentelemetry_shell.github.context 2>/dev/null || true
+}
+best_effort_context_save() {
+  local traceparent="$1" tracestate="$2" b3="$3"
+  [[ "$traceparent" =~ ^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$ ]] || traceparent='' tracestate=''
+  [[ "$tracestate" =~ ^[\ -~]{1,512}$ ]] || tracestate=''
+  [[ "$b3" =~ ^([0-9a-f]{16}|[0-9a-f]{32})-[0-9a-f]{16}(-[01d](-[0-9a-f]{16})?)?$ ]] || b3=''
+  [ -n "$traceparent$b3" ] || return 1
+  mkdir -p "$workflow_run_dir"/caller.context
+  [ -z "$traceparent" ] || echo "$traceparent" >"$workflow_run_dir"/caller.context/traceparent
+  [ -z "$tracestate" ] || echo "$tracestate" >"$workflow_run_dir"/caller.context/tracestate
+  [ -z "$b3" ] || echo "$b3" >"$workflow_run_dir"/caller.context/b3
+}
+best_effort_context_from_body() {
+  local body
+  body="$(gh_curl /issues/"$1" 2>/dev/null | jq -r '.body // empty' 2>/dev/null | grep -oE '<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->' | tail -n 1 | tr ' ' '\n' || true)"
+  best_effort_context_save "$(sed -n 's/^traceparent=//p' <<<"$body" | head -n 1)" "$(sed -n 's/^tracestate=//p' <<<"$body" | head -n 1)" "$(sed -n 's/^b3=//p' <<<"$body" | head -n 1)"
+}
+best_effort_caller_context() {
+  local event head_sha created_at pull_requests things keys context key
+  event="$(jq <"$workflow_json" -r '.event // empty')"
+  head_sha="$(jq <"$workflow_json" -r '.head_sha // empty')"
+  created_at="$(jq <"$workflow_json" -r '.created_at // .run_started_at // empty')"
+  pull_requests="$(jq <"$workflow_json" -r '[.pull_requests[]?.number | tostring] | join(" ")')"
+  case "$event" in
+    schedule | workflow_dispatch | repository_dispatch | workflow_run | workflow_call | merge_group) return 0 ;;
+    issues) things="issue" ;;
+    pull_request | pull_request_target) things="pr" ;;
+    *) things='issue pr' ;;
+  esac
+  keys="$(mktemp)"
+  local number
+  if [ "$event" != push ] && [ -n "$created_at" ]; then
+    for number in $(gh_curl '/issues?state=all&sort=created&direction=desc&per_page=20' 2>/dev/null | jq -r --arg created_at "$created_at" --arg things "$things" --arg numbers "$pull_requests" '($created_at | fromdateiso8601) as $created | ($things | split(" ")) as $things | ($numbers | split(" ") | map(tonumber)) as $numbers | .[]? | (if .pull_request then "pr" else "issue" end) as $thing | select($things | index($thing)) | .number as $number | select(($numbers | length) == 0 or ($numbers | index($number))) | select(($created - (.created_at | fromdateiso8601)) as $delta | $delta >= -10 and $delta <= 120) | .number' 2>/dev/null || true); do
+      if best_effort_context_from_body "$number"; then
+        echo "Caller context found in the body of #$number"
+        rm -f "$keys"
+        return 0
+      fi
+    done
+  fi
+  if [ "$event" = push ]; then
+    :
+  elif [ -n "$created_at" ]; then
+    gh_curl '/issues/events?per_page=100' 2>/dev/null | jq -r --arg created_at "$created_at" --arg things "$things" --arg numbers "$pull_requests" '
+      ($created_at | fromdateiso8601) as $created
+      | ($things | split(" ")) as $things
+      | ($numbers | split(" ") | map(tonumber)) as $numbers
+      | [ .[]?
+          | select(.issue != null and .created_at != null)
+          | (.event | if . == "convert_to_draft" then "converted_to_draft" else . end) as $action
+          | select([ "assigned", "unassigned", "labeled", "unlabeled", "review_requested", "review_request_removed", "closed", "reopened", "ready_for_review", "converted_to_draft" ] | index($action))
+          | (if .issue.pull_request then "pr" else "issue" end) as $thing
+          | select($things | index($thing))
+          | select(($numbers | length) == 0 or ($numbers | index(.issue.number)))
+          | (($created - (.created_at | fromdateiso8601))) as $delta
+          | select($delta >= -10 and $delta <= 120)
+          | { delta: (if $delta < 0 then -$delta else $delta end), thing: $thing, action: $action, number: .issue.number, id: (.assignee.login // .label.name // .requested_reviewer.login // "") }
+          | select(($action | IN("assigned", "unassigned", "labeled", "unlabeled", "review_requested", "review_request_removed") | not) or .id != "")
+        ]
+      | sort_by(.delta)[]
+      | [ .thing, .action, (.number | tostring), .id ] | @tsv' 2>/dev/null | while IFS=$'\t' read -r thing action number id; do
+      if [ -n "$id" ]; then best_effort_context_key "$thing" "$action" "$number" "$id"; else best_effort_context_key "$thing" "$action" "$number"; fi
+      echo
+    done >>"$keys" || true
+  fi
+  case "$event" in
+    push | pull_request | pull_request_target | dynamic) [ -z "$head_sha" ] || printf '%s\n' "$(best_effort_context_key content push "$head_sha")" >>"$keys" ;;
+  esac
+  local candidates
+  candidates="$(cat "$keys")"
+  rm -f "$keys"
+  while IFS= read -r key; do
+    [ -n "$key" ] || continue
+    context="$(best_effort_context_restore "$key" || true)"
+    if best_effort_context_save "$(sed -n 1p <<<"$context")" "$(sed -n 2p <<<"$context")" "$(sed -n 3p <<<"$context")"; then
+      echo "Caller context found for: $key"
+      return 0
+    fi
+  done <<<"$candidates"
+  for number in $pull_requests; do
+    if best_effort_context_from_body "$number"; then
+      echo "Caller context found in the body of #$number"
+      return 0
+    fi
+  done
+  echo "No caller context found."
+}
+echo "::group::Determine Caller Context (best effort)"
+if [ -z "${OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT:-}" ] && ! [ -d "$workflow_run_dir"/caller.context ]; then
+  best_effort_caller_context || true
+else
+  echo "Not needed, job-level instrumentation resolved the trace."
+fi
 echo "::endgroup::"
 
 echo "::group::Export"
 times_dir="$(mktemp -d)"
 
+# the SDK reads this only when it starts, so all supported formats are accepted there to continue from a caller context in any of them
+export OTEL_PROPAGATORS=tracecontext,b3
 . otelapi.sh
 export OTEL_DISABLE_RESOURCE_DETECTION=TRUE
 repo_properties="$(gh_repo_properties 2>/dev/null || echo '[]')"
@@ -129,6 +256,14 @@ _otel_resource_attributes_custom() {
 }
 
 otel_init
+# internally, only traceparent is used, so activating a span must not export a b3 that would win over the traceparent of a job or step span when starting its children
+export OTEL_PROPAGATORS=tracecontext
+if [ -d "$workflow_run_dir"/caller.context ]; then
+  unset TRACEPARENT TRACESTATE B3
+  if [ -r "$workflow_run_dir"/caller.context/traceparent ]; then export TRACEPARENT="$(cat "$workflow_run_dir"/caller.context/traceparent)"; fi
+  if [ -r "$workflow_run_dir"/caller.context/tracestate ]; then export TRACESTATE="$(cat "$workflow_run_dir"/caller.context/tracestate)"; fi
+  if [ -r "$workflow_run_dir"/caller.context/b3 ]; then export B3="$(cat "$workflow_run_dir"/caller.context/b3)"; fi
+fi
 cicd_pipeline_run_duration_handle="$(otel_counter_create counter cicd.pipeline.run.duration s 'Duration of a pipeline run grouped by pipeline, state and result')"
 cicd_pipeline_run_errors_handle="$(otel_counter_create counter cicd.pipeline.run.errors '{error}' 'The number of errors encountered in pipeline runs')"
 workflow_run_counter_handle="$(otel_counter_create counter github.actions.workflows 1 'Number of workflow runs')"
@@ -172,6 +307,7 @@ otel_observation_attribute_typed "$observation_handle" string github.actions.eve
 otel_counter_observe "$workflow_duration_counter_handle" "$observation_handle"
 
 workflow_span_handle="$(otel_span_start @"$workflow_started_at" CONSUMER "$(jq <"$workflow_json" -r .name)")"
+unset B3
 otel_span_attribute_typed "$workflow_span_handle" string github.actions.type=workflow
 otel_span_attribute_typed "$workflow_span_handle" string github.actions.url.full="$link"/attempts/"$(jq <"$workflow_json" -r .run_attempt)"
 otel_span_attribute_typed "$workflow_span_handle" string github.actions.workflow.id="$(jq <"$workflow_json" -r .workflow_id)"
@@ -190,7 +326,9 @@ workflow_triggering_actor="$(jq <"$workflow_json" -r '.triggering_actor.login //
 [ -z "$workflow_triggering_actor" ] || [ "$workflow_triggering_actor" = "$(jq <"$workflow_json" -r .actor.login)" ] || otel_span_attribute_typed "$workflow_span_handle" string github.actions.triggering_actor.name="$workflow_triggering_actor"
 jq <"$workflow_json" -r '.pull_requests[]?.number | tostring' 2>/dev/null | while read -r pr_number; do otel_span_attribute_typed "$workflow_span_handle" +string[1] github.actions.pull_request.numbers="$pr_number"; done
 if [ "$INPUT_WORKFLOW_RUN_ATTEMPT" -gt 1 ] && gh_artifact_download "$INPUT_WORKFLOW_RUN_ID" "$((INPUT_WORKFLOW_RUN_ATTEMPT - 1))" opentelemetry_workflow_run_"$((INPUT_WORKFLOW_RUN_ATTEMPT - 1))" opentelemetry_workflow_run_prev; then
-  otel_link_add "$(otel_link_create "$(cat opentelemetry_workflow_run_prev/traceparent)" "")" "$workflow_span_handle"
+  previous_traceparent="$(cat opentelemetry_workflow_run_prev/workflow.context/traceparent 2>/dev/null || true)"
+  previous_b3="$(cat opentelemetry_workflow_run_prev/workflow.context/b3 2>/dev/null || true)"
+  if [ -n "$previous_traceparent$previous_b3" ]; then otel_link_add "$(otel_link_create "$previous_traceparent" "" "$previous_b3")" "$workflow_span_handle"; fi
 fi
 otel_span_activate "$workflow_span_handle"
 [ -z "${INPUT_DEBUG}" ] || echo "span workflow $TRACEPARENT $(jq <"$workflow_json" -r .name)" >&2
@@ -481,7 +619,7 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
       *) severity=0 ;;
     esac
     [ -z "${INPUT_DEBUG}" ] || echo "log $TRACEPARENT $job_name $timestamp $severity $line" >&2
-    _otel_log_record "$TRACEPARENT" "$timestamp" "$severity" "$line"
+    _otel_log_record "$TRACEPARENT" "" "$timestamp" "$severity" "$line"
   done
   [ -z "${INPUT_DEBUG}" ] || echo "span step $TRACEPARENT $step_name" >&2
   otel_span_deactivate "$step_span_handle"
@@ -504,4 +642,4 @@ done
 echo "::endgroup::"
 
 otel_shutdown
-while pgrep -f /opt/opentelemetry_shell/; do sleep 1; done
+while pgrep ${INPUT___FINALLY_JOB_STATUS:+-s 0} -f /opt/opentelemetry_shell/; do sleep 1; done # as part of the finally job, only wait for our own processes, not for leftovers of the job

@@ -7,6 +7,22 @@ FAST_DEB_INSTALL="${FAST_DEB_INSTALL:-TRUE}"
 ASYNC_INIT="${ASYNC_INIT:-TRUE}"
 [ -z "$INPUT_DEBUG" ] || ASYNC_INIT=FALSE
 
+if [ "${INPUT_IS_FINALLY_JOB:-${INPUT_ONLY_JOB:-false}}" = true ]; then # the workflow-level instrumentation runs at the end of this job (see shutdown.sh) and needs the original environment, so lets fork it now before anything is changed below
+  finally_job_run() {
+    cd ../workflow
+    . ../shared/github.sh
+    export INPUT_REPOSITORY="$GITHUB_REPOSITORY" INPUT_WORKFLOW_RUN_ID="$GITHUB_RUN_ID" INPUT_WORKFLOW_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" INPUT___FINALLY_JOB_STATUS="$(cat /tmp/opentelemetry_shell.github.finally_job.status)"
+    export GITHUB_EVENT_PATH="$(mktemp)"
+    # the run is still in progress (this job is part of it), so derive its conclusion from this job and all other jobs, which are all completed already
+    conclusion="$({ gh_jobs "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" || true; } | jq -s -r --arg own "$INPUT___FINALLY_JOB_STATUS" '[.[].jobs[]?.conclusion] + [$own] | if any(.[]; . == "failure" or . == "timed_out" or . == "startup_failure") then "failure" elif any(.[]; . == "cancelled") then "cancelled" else "success" end')"
+    gh_workflow_run "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" | jq --arg conclusion "${conclusion:-$INPUT___FINALLY_JOB_STATUS}" '{ workflow_run: (.status = "completed" | .conclusion = (.conclusion // $conclusion)) }' >"$GITHUB_EVENT_PATH"
+    bash -e ./main.sh
+  }
+  export -f finally_job_run
+  # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
+  (nohup setsid bash -c 'echo "finally_job_pid=$$" >>"$GITHUB_STATE"; trap "finally_job_run &>/tmp/opentelemetry_shell.github.finally_job.log; echo \$? >/tmp/opentelemetry_shell.github.finally_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null &)
+fi
+
 if [ "${ASYNC_INIT:-FALSE}" = TRUE ]; then
   run() {
     "$@" 2>&1 | { if type perl &>/dev/null; then perl -0777 -pe ''; else cat >/dev/null; fi; } &
@@ -45,7 +61,10 @@ fi
 if [ -n "${GITHUB_JOB_ID:-}" ]; then
   for deployment_id in $(gh_deployments "$GITHUB_SHA" 2>/dev/null | jq -r '.[].id' 2>/dev/null); do
     environment="$(gh_deployment_statuses "$deployment_id" 2>/dev/null | jq -r --arg job "$GITHUB_JOB_ID" '.[] | select((.log_url // "") | endswith("/job/" + $job)) | .environment' 2>/dev/null | head -n 1)"
-    if [ -n "$environment" ]; then GITHUB_JOB_ENVIRONMENT="$environment"; break; fi
+    if [ -n "$environment" ]; then
+      GITHUB_JOB_ENVIRONMENT="$environment"
+      break
+    fi
   done
 fi
 export GITHUB_JOB_ENVIRONMENT="${GITHUB_JOB_ENVIRONMENT:-}"
@@ -163,50 +182,23 @@ echo "::group::Install Dependencies"
 export GITHUB_ACTION_REPOSITORY="${GITHUB_ACTION_REPOSITORY:-"$GITHUB_REPOSITORY"}"
 action_tag_name="$(echo "$GITHUB_ACTION_REF" | cut -sd @ -f 2-)"
 if [ -z "$action_tag_name" ]; then action_tag_name="v$(cat ../../../VERSION)"; fi
-cache_restore_fast() {
-  local key="$1"
-  [ -n "${ACTIONS_RESULTS_URL:-}" ] && [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] || return 1
-  local encoded_key version response ok url tmpfile
-  encoded_key="$(printf '%s' "$key" | jq -Rr @uri)" || return 1
-  version="$(curl -sf -H "Authorization: token $INPUT_GITHUB_TOKEN" \
-    "${GITHUB_API_URL:-https://api.github.com}/repos/$GITHUB_REPOSITORY/actions/caches?key=$encoded_key" \
-    | jq -r '.actions_caches[0].version // empty' 2>/dev/null)" || return 1
-  [ -n "$version" ] || return 1
-  response="$(curl -sf \
-    -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" \
-    -H "Content-Type: application/json" \
-    -d "$(jq -cn --arg k "$key" --arg v "$version" '{"key":$k,"restore_keys":[],"version":$v}')" \
-    "${ACTIONS_RESULTS_URL%/}/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL" 2>/dev/null)" || return 1
-  ok="$(printf '%s' "$response" | jq -r '.ok // false' 2>/dev/null)"
-  [ "$ok" = "true" ] || return 1
-  url="$(printf '%s' "$response" | jq -r '.signed_download_url // .signedDownloadUrl // empty' 2>/dev/null)"
-  [ -n "$url" ] || return 1
-  tmpfile="$(mktemp)" || return 1
-  wget -qO "$tmpfile" "$url" || { rm -f "$tmpfile"; return 1; }
-  if type zstd > /dev/null 2>&1; then
-    sudo tar -C / -P --use-compress-program="zstd -d --long=30" -xf "$tmpfile" || { rm -f "$tmpfile"; return 1; }
-  else
-    sudo tar -C / -Pzxf "$tmpfile" || { rm -f "$tmpfile"; return 1; }
-  fi
-  rm -f "$tmpfile"
-}
-cache_restore_toolkit() {
-  sudo_e -H node --input-type=module -e "try { const cache = await import('@actions/cache'); await cache.restoreCache(['/var/cache/apt/archives/*.deb', '/root/.cache/pip', '/root/.cache/uv', '/var/cache/opentelemetry_shell/wheels/*.whl'], '$cache_key'); } catch { console.log('::debug::Dependency cache restore was unavailable.'); }"
-}
-cache_save_toolkit() {
-  sudo_e -H node --input-type=module -e "try { const cache = await import('@actions/cache'); await cache.saveCache(['/var/cache/apt/archives/*.deb', '/root/.cache/pip', '/root/.cache/uv', '/var/cache/opentelemetry_shell/wheels/*.whl'], '$cache_key'); } catch { console.log('::debug::Dependency cache save was unavailable.'); }"
-}
-run npm --no-audit ci
 if [ "$INPUT_CACHE" = "true" ]; then
   echo "::debug::Resolving cache ..."
   export INSTRUMENTATION_CACHE_KEY="${GITHUB_ACTION_REPOSITORY} ${action_tag_name} instrumentation $GITHUB_WORKFLOW $GITHUB_JOB"
-  cache_restore_fast "$INSTRUMENTATION_CACHE_KEY" || true
-  cache_key="${GITHUB_ACTION_REPOSITORY} ${action_tag_name} dependencies $({ cat /etc/os-release; arch; python3 --version || true; printenv | grep -E '^OTEL_SHELL_CONFIG_INSTALL_' || true; } | md5sum | cut -d ' ' -f 1)"
+  cache_restore "$INSTRUMENTATION_CACHE_KEY" || true
+  cache_key="${GITHUB_ACTION_REPOSITORY} ${action_tag_name} dependencies $({
+    cat /etc/os-release
+    arch
+    python3 --version || true
+    printenv | grep -E '^OTEL_SHELL_CONFIG_INSTALL_' || true
+  } | md5sum | cut -d ' ' -f 1)"
   if [ "$GITHUB_ACTION_REPOSITORY" = "$GITHUB_REPOSITORY" ] && [ -f "$GITHUB_WORKSPACE"/package.deb ]; then cache_key="$cache_key local"; fi
-  if cache_restore_fast "$cache_key"; then
-    echo "cache_restored_fast=true" >> "$GITHUB_OUTPUT"
+  if cache_restore "$cache_key"; then
+    echo "cache_restored=true" >>"$GITHUB_OUTPUT"
+    echo "cache_restored=true" >>"$GITHUB_STATE" # outputs of the pre step are not readable by later steps, nop.js emits the state again from the main step
   else
-    echo "cache_restored_fast=false" >> "$GITHUB_OUTPUT"; wait; cache_restore_toolkit || echo "::debug::Dependency cache restore was unavailable."
+    echo "cache_restored=false" >>"$GITHUB_OUTPUT"
+    echo "cache_restored=false" >>"$GITHUB_STATE"
   fi
   [ "$(find /var/cache/apt/archives/ -name '*.deb' | wc -l)" -gt 0 ] || write_back_cache=TRUE
   # hand the restored wheelhouse to the debian postinst so its pip installs can resolve fully offline (it falls back to the network on its own if the wheelhouse is incomplete)
@@ -258,7 +250,7 @@ if ! type otelcol-contrib; then
   fi
 fi
 if [ "${write_back_cache:-FALSE}" = TRUE ] && [ -n "${cache_key:-}" ]; then
-  run cache_save_toolkit || echo "::debug::Dependency cache save was unavailable."
+  run cache_save "$cache_key" '/var/cache/apt/archives/*.deb' /root/.cache/pip /root/.cache/uv '/var/cache/opentelemetry_shell/wheels/*.whl' || echo "::debug::Dependency cache save was unavailable."
 fi
 echo "::endgroup::"
 
@@ -428,7 +420,7 @@ if type sh; then run gcc -o "$new_binary_dir"/sh forward.c -DEXECUTABLE="$(which
 if type ash; then run gcc -o "$new_binary_dir"/dash forward.c -DEXECUTABLE="$(which ash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which ash)"; fi
 if type dash; then run gcc -o "$new_binary_dir"/dash forward.c -DEXECUTABLE="$(which dash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which dash)"; fi
 if type bash; then run gcc -o "$new_binary_dir"/bash forward.c -DEXECUTABLE="$(which bash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which bash)"; fi
-for node_path in $(find -L "$(readlink -f /proc/*/exe | grep '/Runner.Worker$' | rev | cut -d / -f 4- | rev)" -maxdepth 5 -path '*/externals/node*/bin/node' -type f -print0 2> /dev/null | xargs -0 -r readlink -f | sort -u); do
+for node_path in $(find -L "$(readlink -f /proc/*/exe | grep '/Runner.Worker$' | rev | cut -d / -f 4- | rev)" -maxdepth 5 -path '*/externals/node*/bin/node' -type f -print0 2>/dev/null | xargs -0 -r readlink -f | sort -u); do
   [ -e "$node_path" ] || continue
   dir_path_new="$relocated_binary_dir"/"$(echo "$node_path" | rev | cut -d / -f 3 | rev)"-"$(echo "$node_path" | md5sum | cut -d ' ' -f 1)"
   mkdir "$dir_path_new"
@@ -463,28 +455,154 @@ if [ "${OTEL_PRECOMPUTE_RESOURCE_ATTRIBUTES:-TRUE}" = TRUE ]; then
 fi
 echo "::endgroup::"
 
-echo "::group::Resolve W3C Tracecontext"
+echo "::group::Resolve Trace Context"
+export OTEL_SHELL_GITHUB_FUNCTIONS="$(readlink -f ../shared/github.sh)"
 opentelemetry_root_dir="$(mktemp -d)"
-if [ "$GITHUB_EVENT_NAME" = repository_dispatch ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-  caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
-  caller_tracestate="$(jq -r '(.client_payload // .inputs).tracestate // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
-fi
+context_cache_key() {
+  local key="opentelemetry context $1 $2" id
+  shift 2
+  for id in "$@"; do key="$key $(printf '%s' "$id" | tr '[:upper:]' '[:lower:]' | tr -s '[:space:]' _ | sed -e 's/^@//' -e 's/\[bot\]$//' -e 's/^copilot-swe-agent$/copilot/')"; done
+  printf '%s\n' "$key"
+}
+resolve_caller_context() {
+  unset caller_traceparent caller_tracestate caller_b3 caller_baggage
+  local body_path='' actions='' context_comment='' triggering_run_dir='' cache_keys='' cache_key='' cache_dir='' event_action='' event_number='' event_thing='' event_id=''
+  case "$GITHUB_EVENT_NAME" in
+    workflow_run)
+      # the context in the artifact of the triggering run is the one of its workflow span (see the workflow-level instrumentation), which becomes the parent
+      triggering_run_dir="$(mktemp -d)"
+      if gh_artifact_download "$(jq -r '.workflow_run.id // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" "" opentelemetry_workflow_run_"$(jq -r '.workflow_run.run_attempt // 1' "$GITHUB_EVENT_PATH" 2>/dev/null || echo 1)" "$triggering_run_dir" 2>/dev/null; then
+        caller_traceparent="$(cat "$triggering_run_dir"/workflow.context/traceparent 2>/dev/null || true)"
+        caller_tracestate="$(cat "$triggering_run_dir"/workflow.context/tracestate 2>/dev/null || true)"
+        caller_b3="$(cat "$triggering_run_dir"/workflow.context/b3 2>/dev/null || true)"
+        caller_baggage="$(cat "$triggering_run_dir"/workflow.context/baggage 2>/dev/null || true)"
+      fi
+      rm -rf "$triggering_run_dir"
+      ;;
+    push)
+      # an instrumented git push in github actions saves its context under the pushed commit, see the git instrumentation
+      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then cache_keys="$(context_cache_key content push "$GITHUB_SHA")"; fi
+      ;;
+    check_suite)
+      # actions only runs workflows when a check suite of another app completes, which ran for a pushed commit
+      cache_keys="$(context_cache_key content push "$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"
+      ;;
+    repository_dispatch | workflow_dispatch)
+      caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      caller_tracestate="$(jq -r '(.client_payload // .inputs).tracestate // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      caller_b3="$(jq -r '(.client_payload // .inputs).b3 // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      caller_baggage="$(jq -r '(.client_payload // .inputs).baggage // empty' "$GITHUB_EVENT_PATH" 2>/dev/null | tr -d '\r\n' || true)"
+      ;;
+    issues)
+      body_path=.issue.body actions='opened edited' event_thing=issue
+      event_number="$(jq -r '.issue.number // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      ;;
+    issue_comment | pull_request_review_comment | commit_comment | discussion_comment) body_path=.comment.body actions='created edited' ;;
+    pull_request | pull_request_target)
+      body_path=.pull_request.body actions='opened edited' event_thing=pr
+      event_number="$(jq -r '.pull_request.number // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+      # a synchronize is caused by a push to the head branch, so its context is the one of the pushed head commit (GITHUB_SHA is the merge commit)
+      if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then cache_keys="$(context_cache_key content push "$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"; fi
+      ;;
+    pull_request_review) body_path=.review.body actions='submitted edited' ;;
+    release) body_path=.release.body actions='published created released prereleased edited' ;;
+    discussion) body_path=.discussion.body actions='created edited' ;;
+  esac
+  if [ -n "$event_thing" ] && [[ "$event_number" =~ ^[0-9]+$ ]]; then
+    event_action="$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+    case "$event_action" in
+      assigned | unassigned) event_id="$(jq -r '.assignee.login // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" ;;
+      labeled | unlabeled) event_id="$(jq -r '.label.name // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" ;;
+      review_requested | review_request_removed) event_id="$(jq -r '.requested_reviewer.login // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" ;;
+      closed | reopened | ready_for_review | converted_to_draft) event_id=- ;;
+    esac
+    if [ -n "$event_id" ] && [ "$event_id" = - ]; then
+      cache_keys="${cache_keys:+$cache_keys$'\n'}$(context_cache_key "$event_thing" "$event_action" "$event_number")"
+    elif [ -n "$event_id" ]; then
+      cache_keys="${cache_keys:+$cache_keys$'\n'}$(context_cache_key "$event_thing" "$event_action" "$event_number" "$event_id")"
+    fi
+  fi
+  while IFS= read -r cache_key; do
+    [[ "$cache_key" == 'opentelemetry context '*[^\ ] ]] || continue
+    cache_dir=/tmp/opentelemetry_shell.github.context/"$(printf '%s' "$cache_key" | sha256sum | cut -d ' ' -f 1)"
+    sudo rm -rf "$cache_dir" 2>/dev/null || true
+    if cache_restore "$cache_key" </dev/null 2>/dev/null; then
+      caller_traceparent="$(sudo cat "$cache_dir"/traceparent 2>/dev/null || true)"
+      caller_tracestate="$(sudo cat "$cache_dir"/tracestate 2>/dev/null || true)"
+      caller_b3="$(sudo cat "$cache_dir"/b3 2>/dev/null || true)"
+      caller_baggage="$(sudo cat "$cache_dir"/baggage 2>/dev/null || true)"
+    fi
+    sudo rm -rf "$cache_dir" 2>/dev/null || true
+    sudo rmdir /tmp/opentelemetry_shell.github.context 2>/dev/null || true
+    [ -z "${caller_traceparent:-}${caller_b3:-}" ] || break
+  done <<<"$cache_keys"
+  if [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
+    # context comments are only ever appended, so the last one in the body is the most recent one, see the gh and node.js instrumentations
+    # this is the last comment rather than the last line, because generated release notes are put after a given body, so there it comes first
+    context_comment="$(jq -r "$body_path // empty" "$GITHUB_EVENT_PATH" 2>/dev/null | grep -oE '<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->' | tail -n 1 | tr ' ' '\n' || true)"
+    caller_traceparent="$(printf '%s\n' "$context_comment" | sed -n 's/^traceparent=//p' | head -n 1)"
+    caller_tracestate="$(printf '%s\n' "$context_comment" | sed -n 's/^tracestate=//p' | head -n 1)"
+    caller_b3="$(printf '%s\n' "$context_comment" | sed -n 's/^b3=//p' | head -n 1)"
+    caller_baggage="$(printf '%s\n' "$context_comment" | sed -n 's/^baggage=//p' | head -n 1)"
+  fi
+  # bodies and dispatch payloads can be written by anyone who can comment or dispatch, so only well-formed single-line values are accepted (and the same goes for the cache)
+  [[ "${caller_traceparent:-}" =~ ^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$ ]] || unset caller_traceparent caller_tracestate
+  [[ "${caller_tracestate:-}" =~ ^[\ -~]{1,512}$ ]] || unset caller_tracestate
+  [[ "${caller_b3:-}" =~ ^([0-9a-f]{16}|[0-9a-f]{32})-[0-9a-f]{16}(-[01d](-[0-9a-f]{16})?)?$ ]] || unset caller_b3
+  [[ "${caller_baggage:-}" =~ ^[\ -~]{1,8192}$ ]] || unset caller_baggage
+  _otel_propagator_enabled tracecontext || unset caller_traceparent caller_tracestate
+  _otel_propagator_enabled b3 || unset caller_b3
+  _otel_propagator_enabled baggage || unset caller_baggage
+}
 count=0
-while [ "$count" -lt 60 ] && ! ( gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir" && [ -r "$opentelemetry_root_dir"/traceparent ] ); do
+# any artifact ends the loop, even one of an older version of this action without a workflow.context, which only leaves the trace disconnected
+download_workflow_run_context() {
+  gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"
+}
+while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
   if [ "$count" -gt 0 ]; then sleep $count; fi
+  # whatever an unusable download left behind must not end up in the upload
+  rm -rf "${opentelemetry_root_dir:?}"/*
   wait # only join within this loop, because we need to make sure everything is installed properly at this point, in most cases, it is unnecessary though and we can join later
   . otelapi.sh
+  # the caller context does not change between iterations, so it is resolved (downloaded) at most once per job, not once per lost race
+  if [ -z "${caller_context_resolved:-}" ]; then
+    resolve_caller_context
+    caller_context_resolved=true
+  fi
   otel_init
-  otel_span_traceparent "$(TRACEPARENT="${caller_traceparent:-${TRACEPARENT:-}}" TRACESTATE="${caller_tracestate:-${TRACESTATE:-}}" otel_span_start INTERNAL dummy)" >"$opentelemetry_root_dir"/traceparent
-  [ -z "${caller_traceparent:-}" ] || echo "$caller_traceparent" >"$opentelemetry_root_dir"/caller_traceparent
-  [ -z "${caller_tracestate:-}" ] || echo "$caller_tracestate" >"$opentelemetry_root_dir"/caller_tracestate
-  gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"/traceparent ${caller_traceparent:+"$opentelemetry_root_dir"/caller_traceparent} ${caller_tracestate:+"$opentelemetry_root_dir"/caller_tracestate} || true
-  rm -f "$opentelemetry_root_dir"/*
+  mkdir -p "$opentelemetry_root_dir"/workflow.context "$opentelemetry_root_dir"/caller.context
+  dummy_span_handle="$(TRACEPARENT="${caller_traceparent:-${TRACEPARENT:-}}" TRACESTATE="${caller_tracestate:-${TRACESTATE:-}}" B3="${caller_b3:-${B3:-}}" otel_span_start INTERNAL dummy)"
+  otel_span_activate "$dummy_span_handle"
+  [ -z "${TRACEPARENT:-}" ] || echo "$TRACEPARENT" >"$opentelemetry_root_dir"/workflow.context/traceparent
+  [ -z "${TRACESTATE:-}" ] || echo "$TRACESTATE" >"$opentelemetry_root_dir"/workflow.context/tracestate
+  [ -z "${B3:-}" ] || echo "$B3" >"$opentelemetry_root_dir"/workflow.context/b3
+  # only the job that wins the race resolves the caller context, so its baggage travels with the workflow context to reach the steps of every job
+  [ -z "${caller_baggage:-}" ] || echo "$caller_baggage" >"$opentelemetry_root_dir"/workflow.context/baggage
+  otel_span_deactivate "$dummy_span_handle"
+  # no baggage here, the workflow-level instrumentation does not use it
+  [ -z "${caller_traceparent:-}" ] || echo "$caller_traceparent" >"$opentelemetry_root_dir"/caller.context/traceparent
+  [ -z "${caller_tracestate:-}" ] || echo "$caller_tracestate" >"$opentelemetry_root_dir"/caller.context/tracestate
+  [ -z "${caller_b3:-}" ] || echo "$caller_b3" >"$opentelemetry_root_dir"/caller.context/b3
+  # without a caller, there must be no caller.context at all, see the workflow-level instrumentation
+  rmdir "$opentelemetry_root_dir"/caller.context 2>/dev/null || true
+  gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"/* || true
+  rm -rf "${opentelemetry_root_dir:?}"/*
   otel_shutdown
   count=$((count + 1))
 done
-[ -r "$opentelemetry_root_dir"/traceparent ] || (echo "::error ::Cannot sync trace id via artifacts. This is most likely a token permission issue, please consult the README." && false)
-export TRACEPARENT="$(cat "$opentelemetry_root_dir"/traceparent)"
+# the loop only runs out of attempts if no download ever succeeded
+if [ "$count" -ge 60 ]; then echo "::error ::Cannot sync trace id via artifacts. This is most likely a token permission issue, please consult the README."; fi
+if [ -r "$opentelemetry_root_dir"/workflow.context/traceparent ]; then export TRACEPARENT="$(cat "$opentelemetry_root_dir"/workflow.context/traceparent)"; fi
+if [ -r "$opentelemetry_root_dir"/workflow.context/tracestate ]; then export TRACESTATE="$(cat "$opentelemetry_root_dir"/workflow.context/tracestate)"; fi
+if [ -r "$opentelemetry_root_dir"/workflow.context/b3 ]; then export B3="$(cat "$opentelemetry_root_dir"/workflow.context/b3)"; fi
+# baggage set in the env of the workflow or job cannot be merged by the user, so the caller baggage is merged into it rather than replacing it.
+# when parsed, the later of duplicate keys wins, so what is set explicitly goes last. a merge exceeding the size limit would be dropped as a whole when parsed, so then only what is set explicitly is kept.
+caller_baggage="$(cat "$opentelemetry_root_dir"/workflow.context/baggage 2>/dev/null || true)"
+if [ -n "$caller_baggage" ] && (. otelapi.sh && _otel_propagator_enabled baggage); then
+  merged_baggage="$caller_baggage${BAGGAGE:+,$BAGGAGE}"
+  if [ "$(printf '%s' "$merged_baggage" | wc -c)" -le 8192 ]; then export BAGGAGE="$merged_baggage"; fi
+fi
 rm -rf "$opentelemetry_root_dir"
 echo "::endgroup::"
 
@@ -514,7 +632,7 @@ root4job_end() {
   exec 1>/tmp/opentelemetry_shell.github.debug.log
   exec 2>/tmp/opentelemetry_shell.github.debug.log
   rm /tmp/opentelemetry_shell.github.observe_rate_limits
-  [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || sudo_e -H node --input-type=module -e "try { const cache = await import('@actions/cache'); await cache.saveCache(['/tmp/*.aliases'], '$INSTRUMENTATION_CACHE_KEY'); } catch {}" &>/dev/null &
+  [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || cache_save "$INSTRUMENTATION_CACHE_KEY" '/tmp/*.aliases' &>/dev/null &
 
   if [ -f /tmp/opentelemetry_shell.github.error ]; then local conclusion=failure; else local conclusion=success; fi
   otel_span_attribute_typed "$span_handle" string github.actions.conclusion="$conclusion"
@@ -705,7 +823,7 @@ root4job() {
   OTEL_COLLECTOR_PID="$!"
   rm -rf collector.yml 2>/dev/null
   rm /tmp/opentelemetry_shell.github.error 2>/dev/null
-  traceparent_file="$1"
+  context_dir="$1"
   . otelapi.sh
   # shellcheck disable=SC2329 # the function is invoked indirectly by the sourced instrumentation library or by the test harness
   _otel_resource_attributes_process() {
@@ -749,7 +867,10 @@ root4job() {
   otel_span_attribute_typed "$span_handle" string github.actions.runner.arch="$RUNNER_ARCH"
   otel_span_attribute_typed "$span_handle" string github.actions.runner.environment="$RUNNER_ENVIRONMENT"
   otel_span_activate "$span_handle"
-  echo "$TRACEPARENT" >"$traceparent_file"
+  [ -z "${TRACEPARENT:-}" ] || echo "$TRACEPARENT" >"$context_dir"/traceparent
+  [ -z "${TRACESTATE:-}" ] || echo "$TRACESTATE" >"$context_dir"/tracestate
+  [ -z "${B3:-}" ] || echo "$B3" >"$context_dir"/b3
+  [ -z "${BAGGAGE:-}" ] || echo "$BAGGAGE" >"$context_dir"/baggage
   if [ -n "${GITHUB_JOB_ID:-}" ]; then
     job_json="$(gh_job "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB_ID" 2>/dev/null || true)"
     if [ -n "$job_json" ]; then
@@ -763,9 +884,13 @@ root4job() {
         [ -z "$job_queue_duration_s" ] || otel_span_attribute_typed "$span_handle" float github.actions.job.queue.duration="$job_queue_duration_s"
       fi
     fi
+    # the upload runs in the background on a copy, because the context directory is read and deleted as soon as this function closes the debug log
     opentelemetry_job_dir="$(mktemp -d)"
-    echo "$TRACEPARENT" >"$opentelemetry_job_dir"/traceparent
-    (gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_job_"$GITHUB_JOB_ID" "$opentelemetry_job_dir"/traceparent && rm -rf "$opentelemetry_job_dir") &>/dev/null &
+    cp -r "$context_dir" "$opentelemetry_job_dir"/job.context
+    (
+      gh_artifact_upload "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_job_"$GITHUB_JOB_ID" "$opentelemetry_job_dir"/job.context
+      rm -rf "$opentelemetry_job_dir"
+    ) &>/dev/null &
   fi
   otel_span_deactivate "$span_handle"
   trap root4job_end SIGUSR1
@@ -781,26 +906,30 @@ echo "::endgroup::"
 
 echo "::group::Setting Up SDK Factory"
 mv sdk_factory.py sdk_factory.py.backup
-cat /usr/share/opentelemetry_shell/sdk.py | grep -E 'from|import' | while read -r line; do echo "$line"; done | sort -u >>sdk_factory.py
+cat /usr/share/opentelemetry_shell/sdk.py | grep -E '^[[:space:]]*(import|from)[[:space:]]' | while read -r line; do echo "$line"; done | sort -u >>sdk_factory.py
 cat sdk_factory.py.backup >>sdk_factory.py
 rm sdk_factory.py.backup
 echo "::endgroup::"
 
 echo "::group::Start Observation"
-traceparent_file="$(mktemp -u)"
+job_context_dir="$(mktemp -d)"
 mkdir -p /tmp/otel_shell
 mkfifo /tmp/opentelemetry_shell.github.debug.log /tmp/otel_shell/sdk_factory."$USER".pipe # subdirectory to avoid sticky bit
 sudo find /tmp | grep -qE '.aliases$' && unset INSTRUMENTATION_CACHE_KEY || true
 nohup /opt/opentelemetry_shell/venv/bin/python sdk_factory.py /tmp/otel_shell/sdk_factory."$USER".pipe &>/dev/null &
-nohup bash -c 'root4job "$@"' bash "$traceparent_file" &>/dev/null &
+nohup bash -c 'root4job "$@"' bash "$job_context_dir" &>/dev/null &
 echo "pid=$!" >>"$GITHUB_STATE"
 cat /tmp/opentelemetry_shell.github.debug.log
 echo "::endgroup::"
 
-echo "::group::Propagate W3C Tracecontext to Steps"
-export TRACEPARENT="$(cat "$traceparent_file")"
-rm "$traceparent_file"
-printenv | grep -E '^OTEL_|^TRACEPARENT=|^TRACESTATE=|^COPILOT_OTEL_ENABLED=' >>"$GITHUB_ENV"
+echo "::group::Propagate Config and Context to Steps"
+if [ -r "$job_context_dir"/traceparent ]; then export TRACEPARENT="$(cat "$job_context_dir"/traceparent)"; fi
+if [ -r "$job_context_dir"/tracestate ]; then export TRACESTATE="$(cat "$job_context_dir"/tracestate)"; fi
+if [ -r "$job_context_dir"/b3 ]; then export B3="$(cat "$job_context_dir"/b3)"; fi
+if [ -r "$job_context_dir"/baggage ]; then export BAGGAGE="$(cat "$job_context_dir"/baggage)"; fi
+rm -rf "$job_context_dir"
+printenv | grep -E '^OTEL_|^TRACEPARENT=|^TRACESTATE=|^B3=|^BAGGAGE=|^COPILOT_OTEL_ENABLED=' >>"$GITHUB_ENV"
 echo "::endgroup::"
 
-echo ::notice title=Observability Information for "${OTEL_SHELL_GITHUB_JOB:-$GITHUB_JOB}"::"Trace ID: $(echo "$TRACEPARENT" | cut -d - -f 2), Span ID: $(echo "$TRACEPARENT" | cut -d - -f 3), Trace Deep Link: $(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="$backup_otel_exporter_otlp_traces_endpoint" print_trace_link "$(date +%Y-%M-%dT%H:%M:%S.%N%:z | jq -sRr @uri)" || echo unavailable)"
+[ -n "${TRACEPARENT:-}" ] || TRACEPARENT="00-$(echo "${B3:-}" | cut -d - -f 1,2)-01"
+echo "::notice title=Observability Information for ${OTEL_SHELL_GITHUB_JOB:-$GITHUB_JOB}::Trace ID: $(echo "$TRACEPARENT" | cut -d - -f 2), Span ID: $(echo "$TRACEPARENT" | cut -d - -f 3), Trace Deep Link: $(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="$backup_otel_exporter_otlp_traces_endpoint" print_trace_link "$(date +%Y-%M-%dT%H:%M:%S.%N%:z | jq -sRr @uri)" || echo unavailable)"

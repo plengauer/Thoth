@@ -1,7 +1,7 @@
 rules:
   # Why: zizmor reports that the actions/checkout steps of analyze.yml,
-  # autobackport.yml, ci.yml and recompile_agentic_workflows.yml do not set
-  # `persist-credentials: false`. The checkouts are unchanged in the templates;
+  # autobackport.yml, ci.yml, publish.yml and recompile_agentic_workflows.yml do
+  # not set `persist-credentials: false`. The checkouts are unchanged in the templates;
   # the files are ignored one by one, so that all other workflows are still
   # audited. Remove an entry when the template sets the option.
   artipacked:
@@ -9,14 +9,37 @@ rules:
       - analyze.yml
       - autobackport.yml
       - ci.yml
+      - publish.yml
       - recompile_agentic_workflows.yml
   # Why: zizmor reports `${{ }}` expansions inside `run:` scripts of
-  # autobackport.yml (github.event_path, matrix.ref and step outputs) and
-  # recompile_agentic_workflows.yml (a step output). The scripts are unchanged
+  # autobackport.yml (github.event_path, matrix.ref and step outputs),
+  # publish.yml (the version step output) and recompile_agentic_workflows.yml
+  # (a step output). The scripts are unchanged
   # in the templates; the files are ignored one by one, so that all other
   # workflows are still audited. Remove an entry when the template passes the
   # values through environment variables.
   template-injection:
     ignore:
       - autobackport.yml
+      - publish.yml
       - recompile_agentic_workflows.yml
+  # Why: zizmor reports `secrets: inherit` on the three calls of build.yml,
+  # test_shell.yml and test_github.yml in ci.yml and on the calls of ci.yml in
+  # publish.yml and test.yml. Those workflows use many
+  # different secrets (OTLP export, tokens for the integration tests), and
+  # listing them explicitly in every caller would have to be kept in sync by
+  # hand. The file is ignored, so that all other workflows are still audited.
+  # Remove the entry when the callers pass their secrets explicitly.
+  secrets-inherit:
+    ignore:
+      - ci.yml
+      - publish.yml
+      - test.yml
+  # Why: zizmor reports that the release step of publish.yml could be a
+  # `gh release` call instead of an action. The step is unchanged on main and
+  # only reported now because this file has to be touched for the `checks`
+  # permission of the ci job. The file is ignored, so that all other workflows
+  # are still audited. Remove the entry when the step uses `gh release`.
+  superfluous-actions:
+    ignore:
+      - publish.yml

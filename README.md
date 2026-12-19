@@ -154,19 +154,19 @@ For all commands, attributes of the `shell.*` (describing the command being run)
 
 If the command is a shell or an executable with a shebang (meaning it itself is script rather a than a binary), OpenTelemetry will be automatically injected into it to continue observation. No setup code or configuration is necessary in these children.
 If the command is just a wrapper for another command (e.g., `sudo`, `find`, `xargs`, `parallel`, ...), OpenTelemetry will automatically be injected into the inner command to continue observation as well.
-If the command represents communication to a third party service (like a HTTP request via `curl` or `wget`, or `ssh` and also including other commands that use HTTP or `ssh` underneath like `git`, `scp`, `rsync` and others), relevant attributes from the `http.*`, `server.*`, `url.*`, and `network.*` families are added. Additionally, a W3C traceparent header is injected. or `ssh`, the traceparent is passed as environment variables (`TRACEPARENT`/`TRACESTATE`) which the server only accepts if it is configured with `AcceptEnv TRACEPARENT TRACESTATE`.
+If the command represents communication to a third party service (like a HTTP request via `curl` or `wget`, or `ssh` and also including other commands that use HTTP or `ssh` underneath like `git`, `scp`, `rsync` and others), relevant attributes from the `http.*`, `server.*`, `url.*`, and `network.*` families are added. Additionally, a W3C `traceparent` header, a `b3` header, or both are injected, depending on `OTEL_PROPAGATORS`, and a `baggage` header if `BAGGAGE` is set. or `ssh`, the trace context is passed as environment variables (`TRACEPARENT`/`TRACESTATE`/`B3`/`BAGGAGE`) which the server only accepts if it is configured with `AcceptEnv TRACEPARENT TRACESTATE B3 BAGGAGE`.
 
 Finally, a single root span will be created and activated that represents the script. This span will automatically be deactivated and ended when the script ends.
 
 ## Automatic Instrumentation of GitHub Actions
 To automatically monitor your GitHub Actions by exporting logs, metrics and traces, this project can be used to instrument at workflow level as well as on job level. The workflow-level instrumentation is deployed as a separate workflow (see below), triggered by `workflow run` events, and uses the GitHub API to create logs, metrics, and spans based on the meta data that GitHub provides. The job-level instrumentation is deployed as the first action within a job definition (see below) and runs on the GitHub runner itself. One can either deploy workflow-level and job-level instrumentation manually by adjusting all workflows, or use a separate deploy workflow to deploy it fully automatically on every change to any GitHub action.
 
-The workflow-level instrumentation is a good starting point to get an overview of the GitHub actions of repository. It can export logs (all logs that GitHub records), metrics (count and duration metrics for workflows, jobs, steps, and actions), as well as spans for workflows, jobs, and steps. However, since it observes any signal only after the fact, it lacks depth and details. The job-level instrumentation can be deployed into any job running on a linux-based runner and exports the same logs, the same metrics for jobs, steps, and actions, and the same traces for jobs and steps. Since it is injected and running inside a job, metrics and spans are richer in details. For example, it can capture detailed input and output paramters to every step, as well as state transitions. Additionally, job-level instrumentation can actually inject into every GitHub step (no matter if its a shell action, node action, docker action, or composite action) and generate detailed traces describing their internal activities. Additionally, measurements are more accurate compared to the workflow-level instrumentation.
+The workflow-level instrumentation is a good starting point to get an overview of the GitHub actions of repository. It can export logs (all logs that GitHub records), metrics (count and duration metrics for workflows, jobs, steps, and actions), as well as spans for workflows, jobs, and steps. However, since it observes any signal only after the fact, it lacks depth and details. The job-level instrumentation can be deployed into any job running on a linux-based runner and exports the same logs, the same metrics for jobs, steps, and actions, and the same traces for jobs and steps. Since it is injected and running inside a job, metrics and spans are richer in details. For example, it can capture detailed input and output parameters to every step, as well as state transitions. Additionally, job-level instrumentation can actually inject into every GitHub step (no matter if its a shell action, node action, docker action, or composite action) and generate detailed traces describing their internal activities. Additionally, measurements are more accurate compared to the workflow-level instrumentation.
 
 Both methods of instrumentation can be combined arbitrarily. Deploying them both at the same time, will combine their advantages without any double recording of any log, metric, trace or span.
 
 ### Self Monitoring of GitHub Instrumentations and Data Collection
-To steer roadmap and maintenance efforts, job-level and workflow-level instrumentations report high-level usage metrics to the maintainers. This data includes invocation counts of the individual instrumentations and features therein, as well as resuable action names (e.g., `actions/checkout`), runner operating systems (e.g., `ubuntu`), architectures (e.g., `x64`) and types (e.g., `self-hosted`). The data is automatically collected for all repositories that are hosted on GitHub SaaS. For self-hosted GitHub servers, no data at all is collected. In all cases, no workflow data, code, secrets, artifacts, dynamic data or any personal data is collected. This default behavior can be overwritten on job-level and workflow-level instrumentations with the `self_monitoring` and `self_monitoring_anonymize` parameters.
+To steer roadmap and maintenance efforts, job-level and workflow-level instrumentations report high-level usage metrics to the maintainers. This data includes invocation counts of the individual instrumentations and features therein, as well as reusable action names (e.g., `actions/checkout`), runner operating systems (e.g., `ubuntu`), architectures (e.g., `x64`) and types (e.g., `self-hosted`). The data is automatically collected for all repositories that are hosted on GitHub SaaS. For self-hosted GitHub servers, no data at all is collected. In all cases, no workflow data, code, secrets, artifacts, dynamic data or any personal data is collected. This default behavior can be overwritten on job-level and workflow-level instrumentations with the `self_monitoring` and `self_monitoring_anonymize` parameters.
 
 ### Automatic Deployment of Workflow-level and Job-level Instrumentations
 To automatically deploy workflow-level and job-level instrumentations to all your GitHub actions, copy the following workflow into your `.github/workflows` directory. Make sure, the GitHub token has permissions to push contents or open pull requests (configurable in the repository settings) or specify a token with the correct permissions explicitly with the `github_token` parameter. This workflow will also update instrumentations when a new workflow is created. The configuration in the `env` section will be deployed to all instrumentations.
@@ -193,6 +193,7 @@ jobs:
           github_token: '${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}' # TODO configure a token that has permissions to push contents and open pull requests
           job_level_trace_detail_level: medium # one of low, medium, high, or max
 ```
+For workflows with a job that is guaranteed to be the last one of the workflow run (without a matrix and running on an `ubuntu-*` runner, and either the only job of the workflow, or a job with `if: always()` that needs, directly or transitively, all other jobs, which in turn must all run on `ubuntu-*` runners with job-level instrumentation), the deploy workflow sets `is_finally_job: true` on the job-level instrumentation of that job and removes the workflow from the triggers of the workflow-level instrumentation. The job-level instrumentation then runs the workflow-level instrumentation itself at the very end of the job, which saves scheduling a separate job.
 This workflow only deploys workflow-level and job-level instrumentations. It does not keep them up to date, for that we recommend to use <a href="https://docs.renovatebot.com/">renovate</a>.
 
 ### Manual Deployment of Workflow-level and Job-level Instrumentations
@@ -223,7 +224,7 @@ To deploy job-level instrumentation, add the following step as first in every jo
 - run: ...
 ```
 The job instrumentation's `cache` input (default `true`) enables its dependency and instrumentation cache attempts; it does not grant cache access. GitHub's workflow/job `cache-mode` setting independently controls access: `read` permits restores only, `write-only` permits saves only, and `none` disables both. The effective mode is enforced by GitHub, including for reusable workflows. Cache operations rejected by that policy are treated as unavailable, and installation continues without relying on the cache. Set `cache: 'false'` to disable the instrumentation's cache attempts entirely.
-Depending on the actions in use, GitHub `secrets` or other sensitive information could appear in commandlines or action inputs/states which may captured as attributes on spans, metrics, or logs recorded by job-level instrumentation. To redact these secrets, use the following parameter to redact their values from any attribute. The value of the parameter must be a `json` object, whereas every value of every field is considered a secret to be redacted. By default, if left unset, the implicit GitHub token is redacted.
+Depending on the actions in use, GitHub `secrets` or other sensitive information could appear in command lines or action inputs/states which may captured as attributes on spans, metrics, or logs recorded by job-level instrumentation. To redact these secrets, use the following parameter to redact their values from any attribute. The value of the parameter must be a `json` object, whereas every value of every field is considered a secret to be redacted. By default, if left unset, the implicit GitHub token is redacted.
 ```yaml
 - uses: plengauer/opentelemetry-github/actions/instrument/job@v5
   with:
@@ -242,14 +243,18 @@ When using automatic deployment, permissions are adjusted automatically.
 
 In addition to propagating trace context over HTTP, this project propagates it via environment variables, following the OpenTelemetry specification for <a href="https://opentelemetry.io/docs/specs/otel/context/env-carriers/">Environment Variables as Context Propagation Carriers</a>. This makes it interoperable with any other tool that reads or writes the same variables, for example <a href="https://github.com/tobert/otel-cli">otel-cli</a>.
 
-| Variable | Direction | Behavior |
-| --- | --- | --- |
-| `TRACEPARENT` | read and written | Extracted once at startup. Rewritten whenever a span is activated, so every child process sees the innermost enclosing span as its parent. |
-| `TRACESTATE` | read, passed through | Propagated unchanged. This project never adds, removes, or modifies entries. |
-| `BAGGAGE` | not supported | Neither read nor written, see Configuration above. |
-| `TRACEPARENT_STACK` | internal | An implementation detail used to restore the previous span on deactivation. It is not part of any specification, and other tools should ignore it. |
+The propagators are selected with `OTEL_PROPAGATORS`. Supported values are `tracecontext`, `b3` (single header), `baggage`, and `none`. The default is `tracecontext,baggage`. If both `tracecontext` and `b3` are configured, both are written, and on extraction the last one with a valid context wins. Empty entries and duplicates are ignored, and so are unsupported propagators.
 
-Context is extracted from the environment when a script starts. If `TRACEPARENT` is already set, the root span of the script becomes a child of the incoming span. If it is not set, the script starts a new trace. Context is injected whenever a span is activated, which for automatic instrumentation means once per observed command. A tool invoked by an instrumented script therefore becomes a child of the span for the command that invoked it, not of the script as a whole. If traces are disabled, no trace context is written and any incoming `TRACEPARENT` is left untouched.
+Note that `none` (or only `baggage`) disables trace context propagation entirely, including between processes that are both instrumented by this project. Every child script, `sudo`, `xargs`, or other injected subprocess then starts a new trace instead of continuing the trace of its parent, so a single script run is split into many disconnected traces.
+
+| Variable      | Direction                                | Behavior                                                                                                                                                                                                                                 |
+|---------------|------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `TRACEPARENT` | read and written with `tracecontext`     | Extracted once at startup. Rewritten whenever a span is activated, so every child process sees the innermost enclosing span as its parent.                                                                                               |
+| `TRACESTATE`  | read, passed through with `tracecontext` | Propagated unchanged. This project never adds, removes, or modifies entries.                                                                                                                                                             |
+| `B3`          | read and written with `b3`               | Same behavior as `TRACEPARENT`, in the single header B3 format.                                                                                                                                                                          |
+| `BAGGAGE`     | passed through with `baggage`            | This project never creates or modifies entries. If set, it is passed on to child processes and as a `baggage` header on outgoing requests. Job-level GitHub Actions instrumentation merges the baggage of the caller into it, see below. |
+
+Context is extracted from the environment when a script starts. If `TRACEPARENT` or `B3` is already set, the root span of the script becomes a child of the incoming span. If it is not set, the script starts a new trace. Context is injected whenever a span is activated, which for automatic instrumentation means once per observed command. A tool invoked by an instrumented script therefore becomes a child of the span for the command that invoked it, not of the script as a whole. If traces are disabled, no trace context is written and any incoming `TRACEPARENT` or `B3` is left untouched. Variables belonging to propagators that are not configured are unset when the API is loaded.
 
 In GitHub actions, job-level instrumentation writes the trace context of the job into `$GITHUB_ENV` before any other step runs, so all subsequent steps inherit it. Steps are additionally wrapped so that each step sees the trace context of its own step span, and each command within a step sees the trace context of its own command span. On runners where the wrapping cannot be installed, steps fall back to the trace context of the job.
 
@@ -264,6 +269,15 @@ steps:
 ```
 
 Note that `otel-cli` defaults to gRPC and does not support the `http/json` protocol, so it needs a compatible endpoint and protocol configuration if the defaults of this project are overridden.
+
+Trace context is also propagated across workflow runs that are triggered by an instrumented `gh` command or by a request from node.js (for example by `actions/github-script`, Octokit, or `fetch`) to the GitHub REST API.
+- `gh workflow run` and dispatch requests: the context is added to the inputs (if the dispatched workflow declares `traceparent`, `tracestate`, `b3`, or `baggage` inputs) or to the client payload of a repository dispatch.
+- Anything that writes a body (`gh issue create|comment|edit`, `gh pr create|comment|edit|review`, `gh release create|edit`, and the same via `gh api` or node.js): the context is appended to the body as an invisible HTML comment like `<!-- traceparent=... -->`. Only bodies that are given explicitly are changed.
+- Events that carry no body (pushes, closing or reopening, assigning, labeling, requesting reviews): the context is passed via the GitHub Actions cache. This needs `ACTIONS_RUNTIME_TOKEN` and `ACTIONS_RESULTS_URL` in the environment of the command, which `run` steps do not have by default, and the issue or pull request must be given by number or URL and be in the repository of the job. GitHub makes the cache read-only for some triggers (for example `issue_comment`), jobs on these triggers need `cache-mode: write` to propagate the context. Pushes and changes with the default `GITHUB_TOKEN` do not trigger workflows at all.
+
+Job-level instrumentation picks the context up for dispatches, for the bodies of `issues`, `pull_request`, `pull_request_target`, `issue_comment`, `pull_request_review`, `pull_request_review_comment`, `commit_comment`, `discussion`, `discussion_comment`, and `release` events, for pushes, and for the events above that carry no body. A workflow run triggered by a `workflow_run` event continues the trace of the triggering workflow run if that run was instrumented at job level. Workflow runs that GitHub creates itself (for example the coding agent or code scanning) are connected on a best-effort basis by their timing, which can be wrong if several things happen to the same repository within a few seconds.
+
+Injection and extraction follow `OTEL_PROPAGATORS`. Extracted baggage is merged into a `BAGGAGE` set in the `env` of the workflow or job, entries that are set explicitly win on duplicate keys.
 
 Environment variables are visible to other processes, and to other users with sufficient permissions. This project copies the trace context into child processes, into containers started by instrumented `docker` commands, across `sudo`, and into `$GITHUB_ENV`. Trace context itself is not sensitive, but this is a reason not to place sensitive information into `TRACESTATE`.
 
@@ -282,7 +296,7 @@ otel_shutdown
 ```
 
 ## Configuration
-You can configure the underlying SDK with the same variables as any other OpenTelemetry SDK as described <a href="https://opentelemetry.io/docs/languages/sdk-configuration/">here</a>. Currently only the `otlp`, `console`, and `none` exporters are supported. In addition to that, use the following environment variables to further configure behavior of this project:
+You can configure the underlying SDK with the same variables as any other OpenTelemetry SDK as described <a href="https://opentelemetry.io/docs/languages/sdk-configuration/">here</a>. Currently only the `otlp`, `console`, and `none` exporters are supported. For the `otlp` exporter, the protocols `http/protobuf` (default), `http/json`, and `grpc` are supported via `OTEL_EXPORTER_OTLP_PROTOCOL` (or the signal specific `OTEL_EXPORTER_OTLP_{TRACES,METRICS,LOGS}_PROTOCOL`). The `grpc` protocol is only available on `x86_64` and `aarch64`, because the gRPC library does not provide pre-built packages for other architectures. In addition to that, use the following environment variables to further configure behavior of this project:
 
 | Variable                                    | Values          | Default                                      | Description                                                                                 | State        |
 |---------------------------------------------|-----------------|----------------------------------------------|---------------------------------------------------------------------------------------------|--------------|
@@ -362,7 +376,7 @@ otel_event_add "$event_handle" "$span_handle"
 ### Span Links
 Customize your spans by manually adding span links to other spans. This is only possible between `otel_span_start` and `otel_span_end` for the respective span handle. Valid types for link attributes `string`, `int`, `float`, and `auto`. The `auto` type will try to guess the type based on the value.
 ```bash
-link_handle="$(otel_link_create "$foreign_traceparent" "$foreign_tracestate")"
+link_handle="$(otel_link_create "$foreign_traceparent" "$foreign_tracestate" "$foreign_b3")" # the third argument is optional
 otel_link_attribute "$link_handle" key=value
 otel_link_attribute_typed "$link_handle" string foo=bar
 otel_link_add "$link_handle" "$span_handle"
@@ -374,12 +388,31 @@ Customize your spans by marking them as failed. This is only possible between `o
 otel_span_error "$span_handle"
 ```
 
+### Span Restart and Cancel
+Sometimes the context of a span is needed before the operation it represents actually starts, e.g., to hand it to a remote system. Create the span early, use its context, and then either move its start time to the actual start of the operation or throw the span away if the operation never happens. Both are only possible between `otel_span_start` and `otel_span_end` for the respective span handle. A cancelled span is never exported and its handle must not be used afterwards. Please note, that context that was already handed out will then refer to a span that does not exist.
+```bash
+span_handle="$(otel_span_start CLIENT my span)"
+# ... hand out the context of the span, prepare the operation
+otel_span_restart "$span_handle" # the span starts now (an optional @timestamp can be passed as second argument)
+# ... run the operation
+otel_span_end "$span_handle"
+
+span_handle="$(otel_span_start CLIENT my other span)"
+otel_span_cancel "$span_handle" # the span is dropped without being exported
+```
+
 ### Span Activation
 Customize your spans by marking them as failed. This is only possible between `otel_span_start` and `otel_span_end` for the respective span handle. Please note, that `span_start` does not automatically activate a span, nor does `span_end` automatically deactivate it.
 ```bash
 otel_span_activate "$span_handle"
 # ... all spans created here will be children of the activated span
 otel_span_deactivate
+```
+
+The trace context of a span can be retrieved from its handle in either format.
+```bash
+traceparent="$(otel_span_traceparent "$span_handle")"
+b3="$(otel_span_b3 "$span_handle")"
 ```
 
 ### Semi-automatic Spans
@@ -427,7 +460,7 @@ Every command executed in an automatically instrumented script produces a small 
 When a script is instrumented for the first time, instrumenting will cause some additional overhead. To speed up subsequent invocations of the same script, an instrumentation cache is created. The cache will be invalidated if the script changes or additional executables are installed on the system and will be automatically rebuilt on the next invocation of the script.
 
 # Extension to Semantic Conventions
-This projects adheres to the <a href="https://opentelemetry.io/docs/specs/semconv">OpenTelemetry Semantic Conventions</a>, but it also defines a number of shell-specifc extensions.
+This projects adheres to the <a href="https://opentelemetry.io/docs/specs/semconv">OpenTelemetry Semantic Conventions</a>, but it also defines a number of shell-specific extensions.
 
 ## Shell Commands
 
@@ -455,8 +488,8 @@ These attributes are set when the script is called via an SSH connection.
 
 | Attribute | Type   | Description                                           | Examples  |
 |-----------|--------|-------------------------------------------------------|-----------|
-| ssh.ip    | string | The IP address of the ssh deamon used for connecting. | `1.1.1.1` |
-| ssh.port  | int    | The port of the ssh deamon used for connecting.       | `1.1.1.1` |
+| ssh.ip    | string | The IP address of the ssh daemon used for connecting. | `1.1.1.1` |
+| ssh.port  | int    | The port of the ssh daemon used for connecting.       | `1.1.1.1` |
 
 ## Debian
 These attributes are set when the script is a debian package maintainer script (`preinst`, `postinst`, `prerm`, `postrm`)
