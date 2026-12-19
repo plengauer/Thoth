@@ -1,4 +1,4 @@
-FROM alpine:3.25.0
+FROM alpine:3.25.1
 ARG repository
 LABEL org.opencontainers.image.source=https://github.com/$repository
 COPY ./*.apk /root/
