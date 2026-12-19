@@ -23,7 +23,8 @@ if ! type otel.sh 2>/dev/null; then
     install_deb -o Binary::apt::APT::Keep-Downloaded-Packages=true install -y "$debian_file" || exit 1
   else
     echo "::debug::Downloading debian and installing ..."
-    debian_file=/var/cache/apt/archives/opentelemetry-shell_"$version"_"$arch".deb
+    debian_file=/var/cache/opentelemetry_shell/packages/opentelemetry-shell_"$version"_"$arch".deb
+    sudo mkdir -p /var/cache/opentelemetry_shell/packages
     [ "$action_tag_name" = main ] || action_tag_name=v"$version"
     GITHUB_REPOSITORY="$GITHUB_ACTION_REPOSITORY" gh_release "$action_tag_name" | jq '.assets[] | select(.name | endswith("_'"$arch"'.deb")) | .url' -r | xargs -0 -I '{}' wget --header "Authorization: Bearer $INPUT_GITHUB_TOKEN" --header 'Accept: application/octet-stream' -O - '{}' | sudo tee "$debian_file" >/dev/null
     install_deb -o Binary::apt::APT::Keep-Downloaded-Packages=true install -y "$debian_file"
