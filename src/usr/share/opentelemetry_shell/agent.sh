@@ -230,7 +230,7 @@ _otel_filter_by_validity() {
 _otel_deshebangify() {
   local cmd="$1" # e.g., "upgrade"
   if \[ "$(_otel_command_type "$cmd")" != file ]; then return 1; fi
-  local shebang="$(_otel_resolve_shebang "$1" 2> /dev/null)" # e.g., "/bin/bash -x"
+  local shebang="$(_otel_resolve_shebang "$1" 2>/dev/null)" # e.g., "/bin/bash -x"
   if \[ -z "$shebang" ]; then return 2; fi
   # shellcheck disable=SC2139 # the alias is intentionally expanded when it is defined
   \alias "$1=OTEL_SHELL_COMMAND_TYPE_OVERRIDE=file $shebang $(\which "$1" 2>/dev/null)" # e.g., alias upgrade='/bin/bash -x /usr/bin/upgrade'
