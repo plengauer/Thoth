@@ -18,19 +18,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "0178a89e-3469-428c-a637-17d489269193"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -60,25 +48,25 @@
           {
             "key": "cloud.region",
             "value": {
-              "stringValue": "WestUS3"
+              "stringValue": "eastus2"
             }
           },
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/1b81a300-6f1d-4a2a-8639-a65857d71bc5/resourceGroups/azure-westus3-general-1b81a300-6f1d-4a2a-8639-a65857d71bc5/providers/Microsoft.Compute/virtualMachines/dWLYyLbEYkve8G"
+              "stringValue": "/subscriptions/22f55df5-7e3f-45f3-86af-4a611813fc64/resourceGroups/azure-eastus2-general-22f55df5-7e3f-45f3-86af-4a611813fc64/providers/Microsoft.Compute/virtualMachines/dEqjEuGdSwsGrK"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "60532da7-6192-4306-90f3-b430bb7d180f"
+              "stringValue": "80543fb1-a085-4690-92f7-0b64b1a1195a"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "dWLYyLbEYkve8G"
+              "stringValue": "dEqjEuGdSwsGrK"
             }
           },
           {
@@ -96,19 +84,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "80543fb1-a085-4690-92f7-0b64b1a1195a"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "3736"
+              "intValue": "3380"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "2679"
+              "intValue": "2531"
             }
           },
           {
@@ -156,79 +150,13 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "ehB"
-            }
-          }
-        ]
-      },
-      "scopeLogs": [
-        {
-          "scope": {
-            "name": "shell",
-            "version": "5.62.0"
-          },
-          "logRecords": [
-            {
-              "timeUnixNano": "1789140984073510144",
-              "observedTimeUnixNano": "1789140984073518879",
-              "severityText": "unspecified",
-              "body": {
-                "stringValue": "OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended"
-              },
-              "flags": 3,
-              "traceId": "e8971fc819a0d30d49e36eabe17f4e5b",
-              "spanId": "b09988b2edb32725"
-            },
-            {
-              "timeUnixNano": "1789140984409942016",
-              "observedTimeUnixNano": "1789140984409962578",
-              "severityText": "unspecified",
-              "body": {
-                "stringValue": "[otel.javaagent 2026-09-11 15:36:24:407 +0000] [main] INFO io.opentelemetry.javaagent.tooling.VersionLogger - opentelemetry-javaagent - version: 2.31.1"
-              },
-              "flags": 3,
-              "traceId": "e8971fc819a0d30d49e36eabe17f4e5b",
-              "spanId": "b09988b2edb32725"
-            }
-          ]
-        }
-      ]
-    }
-  ]
-}
-{
-  "resourceLogs": [
-    {
-      "resource": {
-        "attributes": [
-          {
-            "key": "telemetry.sdk.language",
-            "value": {
-              "stringValue": "shell"
-            }
-          },
-          {
-            "key": "telemetry.sdk.name",
-            "value": {
-              "stringValue": "opentelemetry"
-            }
-          },
-          {
-            "key": "telemetry.sdk.version",
-            "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "0178a89e-3469-428c-a637-17d489269193"
             }
           },
           {
@@ -236,138 +164,6 @@
             "value": {
               "stringValue": "unknown_service"
             }
-          },
-          {
-            "key": "azure.vm.scaleset.name",
-            "value": {
-              "stringValue": ""
-            }
-          },
-          {
-            "key": "azure.vm.sku",
-            "value": {
-              "stringValue": ""
-            }
-          },
-          {
-            "key": "cloud.platform",
-            "value": {
-              "stringValue": "azure_vm"
-            }
-          },
-          {
-            "key": "cloud.provider",
-            "value": {
-              "stringValue": "azure"
-            }
-          },
-          {
-            "key": "cloud.region",
-            "value": {
-              "stringValue": "WestUS3"
-            }
-          },
-          {
-            "key": "cloud.resource_id",
-            "value": {
-              "stringValue": "/subscriptions/1b81a300-6f1d-4a2a-8639-a65857d71bc5/resourceGroups/azure-westus3-general-1b81a300-6f1d-4a2a-8639-a65857d71bc5/providers/Microsoft.Compute/virtualMachines/dWLYyLbEYkve8G"
-            }
-          },
-          {
-            "key": "host.id",
-            "value": {
-              "stringValue": "60532da7-6192-4306-90f3-b430bb7d180f"
-            }
-          },
-          {
-            "key": "host.name",
-            "value": {
-              "stringValue": "dWLYyLbEYkve8G"
-            }
-          },
-          {
-            "key": "host.type",
-            "value": {
-              "stringValue": "Standard_D4ads_v6"
-            }
-          },
-          {
-            "key": "os.type",
-            "value": {
-              "stringValue": "linux"
-            }
-          },
-          {
-            "key": "os.version",
-            "value": {
-              "stringValue": "6.17.0-1022-azure"
-            }
-          },
-          {
-            "key": "process.pid",
-            "value": {
-              "intValue": "3736"
-            }
-          },
-          {
-            "key": "process.parent_pid",
-            "value": {
-              "intValue": "2679"
-            }
-          },
-          {
-            "key": "process.executable.name",
-            "value": {
-              "stringValue": "bash"
-            }
-          },
-          {
-            "key": "process.executable.path",
-            "value": {
-              "stringValue": "/usr/bin/bash"
-            }
-          },
-          {
-            "key": "process.command_line",
-            "value": {
-              "stringValue": "bash -e demo.sh"
-            }
-          },
-          {
-            "key": "process.command",
-            "value": {
-              "stringValue": "bash"
-            }
-          },
-          {
-            "key": "process.owner",
-            "value": {
-              "stringValue": "runner"
-            }
-          },
-          {
-            "key": "process.runtime.name",
-            "value": {
-              "stringValue": "bash"
-            }
-          },
-          {
-            "key": "process.runtime.description",
-            "value": {
-              "stringValue": "Bourne Again Shell"
-            }
-          },
-          {
-            "key": "process.runtime.version",
-            "value": {
-              "stringValue": "5.2.21-2ubuntu4"
-            }
-          },
-          {
-            "key": "process.runtime.options",
-            "value": {
-              "stringValue": "ehB"
-            }
           }
         ]
       },
@@ -375,366 +171,56 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.62.0"
+            "version": "5.69.0"
           },
           "logRecords": [
             {
-              "timeUnixNano": "1789140986838319872",
-              "observedTimeUnixNano": "1789140986838340682",
+              "timeUnixNano": "1797191672411656704",
+              "observedTimeUnixNano": "1797191672411667497",
               "severityText": "unspecified",
               "body": {
-                "stringValue": "OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended"
+                "stringValue": "Note: Main.java uses or overrides a deprecated API."
               },
               "flags": 3,
-              "traceId": "e8971fc819a0d30d49e36eabe17f4e5b",
-              "spanId": "b09988b2edb32725"
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "96e4e081a5f343bb"
             },
             {
-              "timeUnixNano": "1789140987023888640",
-              "observedTimeUnixNano": "1789140987023909305",
+              "timeUnixNano": "1797191672411744256",
+              "observedTimeUnixNano": "1797191672411750559",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "Note: Recompile with -Xlint:deprecation for details."
+              },
+              "flags": 3,
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "96e4e081a5f343bb"
+            },
+            {
+              "timeUnixNano": "1797191672765991424",
+              "observedTimeUnixNano": "1797191672766011962",
               "severityText": "unspecified",
               "body": {
                 "stringValue": "OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended"
               },
               "flags": 3,
-              "traceId": "e8971fc819a0d30d49e36eabe17f4e5b",
-              "spanId": "b09988b2edb32725"
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "50b4411a506ac314"
+            },
+            {
+              "timeUnixNano": "1797191673289938944",
+              "observedTimeUnixNano": "1797191673289954286",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "[otel.javaagent 2026-12-13 19:54:33:287 +0000] [main] INFO io.opentelemetry.javaagent.tooling.VersionLogger - opentelemetry-javaagent - version: 2.34.0"
+              },
+              "flags": 3,
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "50b4411a506ac314"
             }
           ]
         }
       ]
-    }
-  ]
-}
-{
-  "resourceMetrics": [
-    {
-      "resource": {
-        "attributes": [
-          {
-            "key": "host.arch",
-            "value": {
-              "stringValue": "amd64"
-            }
-          },
-          {
-            "key": "host.name",
-            "value": {
-              "stringValue": "runnervmlun5p"
-            }
-          },
-          {
-            "key": "os.description",
-            "value": {
-              "stringValue": "Linux 6.17.0-1022-azure"
-            }
-          },
-          {
-            "key": "os.type",
-            "value": {
-              "stringValue": "linux"
-            }
-          },
-          {
-            "key": "os.version",
-            "value": {
-              "stringValue": "6.17.0-1022-azure"
-            }
-          },
-          {
-            "key": "process.command_args",
-            "value": {
-              "arrayValue": {
-                "values": [
-                  {
-                    "stringValue": "/usr/lib/jvm/temurin-17-jdk-amd64/bin/java"
-                  },
-                  {
-                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/opentelemetry-javaagent.jar"
-                  },
-                  {
-                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/rootcontextagent.jar"
-                  },
-                  {
-                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/subprocessinjectionagent.jar"
-                  },
-                  {
-                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/gradlehttppropagationagent.jar"
-                  },
-                  {
-                    "stringValue": "Main"
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "key": "process.executable.path",
-            "value": {
-              "stringValue": "/usr/lib/jvm/temurin-17-jdk-amd64/bin/java"
-            }
-          },
-          {
-            "key": "process.pid",
-            "value": {
-              "intValue": "4474"
-            }
-          },
-          {
-            "key": "process.runtime.description",
-            "value": {
-              "stringValue": "Eclipse Adoptium OpenJDK 64-Bit Server VM 17.0.20.1+1"
-            }
-          },
-          {
-            "key": "process.runtime.name",
-            "value": {
-              "stringValue": "OpenJDK Runtime Environment"
-            }
-          },
-          {
-            "key": "process.runtime.version",
-            "value": {
-              "stringValue": "17.0.20.1+1"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "ee6ce1cc-12df-4f18-a698-0c2c6fd26aca"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service:java"
-            }
-          },
-          {
-            "key": "telemetry.distro.name",
-            "value": {
-              "stringValue": "opentelemetry-java-instrumentation"
-            }
-          },
-          {
-            "key": "telemetry.distro.version",
-            "value": {
-              "stringValue": "2.31.1"
-            }
-          },
-          {
-            "key": "telemetry.sdk.language",
-            "value": {
-              "stringValue": "java"
-            }
-          },
-          {
-            "key": "telemetry.sdk.name",
-            "value": {
-              "stringValue": "opentelemetry"
-            }
-          },
-          {
-            "key": "telemetry.sdk.version",
-            "value": {
-              "stringValue": "1.65.0"
-            }
-          }
-        ]
-      },
-      "scopeMetrics": [
-        {
-          "scope": {
-            "name": "io.opentelemetry.runtime-telemetry-java8",
-            "version": "2.31.1-alpha"
-          },
-          "metrics": [
-            {
-              "name": "jvm.gc.duration",
-              "description": "Duration of JVM garbage collection actions.",
-              "unit": "s",
-              "histogram": {
-                "dataPoints": [
-                  {
-                    "attributes": [
-                      {
-                        "key": "jvm.gc.action",
-                        "value": {
-                          "stringValue": "end of minor GC"
-                        }
-                      },
-                      {
-                        "key": "jvm.gc.name",
-                        "value": {
-                          "stringValue": "G1 Young Generation"
-                        }
-                      }
-                    ],
-                    "startTimeUnixNano": "1789140987100145525",
-                    "timeUnixNano": "1789140987265096552",
-                    "count": "1",
-                    "sum": 0.006,
-                    "bucketCounts": [
-                      "1",
-                      "0",
-                      "0",
-                      "0",
-                      "0"
-                    ],
-                    "explicitBounds": [
-                      0.01,
-                      0.1,
-                      1,
-                      10
-                    ],
-                    "min": 0.006,
-                    "max": 0.006
-                  }
-                ],
-                "aggregationTemporality": 2
-              }
-            }
-          ]
-        },
-        {
-          "scope": {
-            "name": "io.opentelemetry.http-url-connection",
-            "version": "2.31.1-alpha"
-          },
-          "metrics": [
-            {
-              "name": "http.client.request.duration",
-              "description": "Duration of HTTP client requests.",
-              "unit": "s",
-              "histogram": {
-                "dataPoints": [
-                  {
-                    "attributes": [
-                      {
-                        "key": "http.request.method",
-                        "value": {
-                          "stringValue": "GET"
-                        }
-                      },
-                      {
-                        "key": "http.response.status_code",
-                        "value": {
-                          "intValue": "200"
-                        }
-                      },
-                      {
-                        "key": "network.protocol.version",
-                        "value": {
-                          "stringValue": "1.1"
-                        }
-                      },
-                      {
-                        "key": "server.address",
-                        "value": {
-                          "stringValue": "example.com"
-                        }
-                      },
-                      {
-                        "key": "server.port",
-                        "value": {
-                          "intValue": "80"
-                        }
-                      }
-                    ],
-                    "startTimeUnixNano": "1789140987257360945",
-                    "timeUnixNano": "1789140987265096552",
-                    "count": "1",
-                    "sum": 0.101320784,
-                    "bucketCounts": [
-                      "0",
-                      "0",
-                      "0",
-                      "0",
-                      "0",
-                      "0",
-                      "1",
-                      "0",
-                      "0",
-                      "0",
-                      "0",
-                      "0",
-                      "0",
-                      "0",
-                      "0"
-                    ],
-                    "explicitBounds": [
-                      0.005,
-                      0.01,
-                      0.025,
-                      0.05,
-                      0.075,
-                      0.1,
-                      0.25,
-                      0.5,
-                      0.75,
-                      1,
-                      2.5,
-                      5,
-                      7.5,
-                      10
-                    ],
-                    "exemplars": [
-                      {
-                        "filteredAttributes": [
-                          {
-                            "key": "url.full",
-                            "value": {
-                              "stringValue": "http://example.com"
-                            }
-                          }
-                        ],
-                        "timeUnixNano": "1789140987257000000",
-                        "asDouble": 0.101320784,
-                        "traceId": "e8971fc819a0d30d49e36eabe17f4e5b",
-                        "spanId": "5d88402fe48c450c"
-                      }
-                    ],
-                    "min": 0.101320784,
-                    "max": 0.101320784
-                  }
-                ],
-                "aggregationTemporality": 2
-              }
-            }
-          ],
-          "schemaUrl": "https://opentelemetry.io/schemas/1.41.0"
-        },
-        {
-          "scope": {
-            "name": "io.opentelemetry.sdk.trace"
-          },
-          "metrics": [
-            {
-              "name": "queueSize",
-              "description": "The number of items queued",
-              "unit": "1",
-              "gauge": {
-                "dataPoints": [
-                  {
-                    "attributes": [
-                      {
-                        "key": "processorType",
-                        "value": {
-                          "stringValue": "BatchSpanProcessor"
-                        }
-                      }
-                    ],
-                    "startTimeUnixNano": "1789140987260483376",
-                    "timeUnixNano": "1789140987265096552",
-                    "asInt": "0"
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      ],
-      "schemaUrl": "https://opentelemetry.io/schemas/1.24.0"
     }
   ]
 }
@@ -744,214 +230,6 @@
       "resource": {
         "attributes": [
           {
-            "key": "host.arch",
-            "value": {
-              "stringValue": "amd64"
-            }
-          },
-          {
-            "key": "host.name",
-            "value": {
-              "stringValue": "runnervmlun5p"
-            }
-          },
-          {
-            "key": "os.description",
-            "value": {
-              "stringValue": "Linux 6.17.0-1022-azure"
-            }
-          },
-          {
-            "key": "os.type",
-            "value": {
-              "stringValue": "linux"
-            }
-          },
-          {
-            "key": "os.version",
-            "value": {
-              "stringValue": "6.17.0-1022-azure"
-            }
-          },
-          {
-            "key": "process.command_args",
-            "value": {
-              "arrayValue": {
-                "values": [
-                  {
-                    "stringValue": "/usr/lib/jvm/temurin-17-jdk-amd64/bin/java"
-                  },
-                  {
-                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/opentelemetry-javaagent.jar"
-                  },
-                  {
-                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/rootcontextagent.jar"
-                  },
-                  {
-                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/subprocessinjectionagent.jar"
-                  },
-                  {
-                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/gradlehttppropagationagent.jar"
-                  },
-                  {
-                    "stringValue": "Main"
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "key": "process.executable.path",
-            "value": {
-              "stringValue": "/usr/lib/jvm/temurin-17-jdk-amd64/bin/java"
-            }
-          },
-          {
-            "key": "process.pid",
-            "value": {
-              "intValue": "4474"
-            }
-          },
-          {
-            "key": "process.runtime.description",
-            "value": {
-              "stringValue": "Eclipse Adoptium OpenJDK 64-Bit Server VM 17.0.20.1+1"
-            }
-          },
-          {
-            "key": "process.runtime.name",
-            "value": {
-              "stringValue": "OpenJDK Runtime Environment"
-            }
-          },
-          {
-            "key": "process.runtime.version",
-            "value": {
-              "stringValue": "17.0.20.1+1"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "ee6ce1cc-12df-4f18-a698-0c2c6fd26aca"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service:java"
-            }
-          },
-          {
-            "key": "telemetry.distro.name",
-            "value": {
-              "stringValue": "opentelemetry-java-instrumentation"
-            }
-          },
-          {
-            "key": "telemetry.distro.version",
-            "value": {
-              "stringValue": "2.31.1"
-            }
-          },
-          {
-            "key": "telemetry.sdk.language",
-            "value": {
-              "stringValue": "java"
-            }
-          },
-          {
-            "key": "telemetry.sdk.name",
-            "value": {
-              "stringValue": "opentelemetry"
-            }
-          },
-          {
-            "key": "telemetry.sdk.version",
-            "value": {
-              "stringValue": "1.65.0"
-            }
-          }
-        ]
-      },
-      "scopeSpans": [
-        {
-          "scope": {
-            "name": "io.opentelemetry.http-url-connection",
-            "version": "2.31.1-alpha"
-          },
-          "spans": [
-            {
-              "traceId": "e8971fc819a0d30d49e36eabe17f4e5b",
-              "spanId": "5d88402fe48c450c",
-              "parentSpanId": "b09988b2edb32725",
-              "flags": 259,
-              "name": "GET",
-              "kind": 3,
-              "startTimeUnixNano": "1789140987154553832",
-              "endTimeUnixNano": "1789140987257851638",
-              "attributes": [
-                {
-                  "key": "server.port",
-                  "value": {
-                    "intValue": "80"
-                  }
-                },
-                {
-                  "key": "url.full",
-                  "value": {
-                    "stringValue": "http://example.com"
-                  }
-                },
-                {
-                  "key": "server.address",
-                  "value": {
-                    "stringValue": "example.com"
-                  }
-                },
-                {
-                  "key": "http.request.method",
-                  "value": {
-                    "stringValue": "GET"
-                  }
-                },
-                {
-                  "key": "thread.id",
-                  "value": {
-                    "intValue": "1"
-                  }
-                },
-                {
-                  "key": "thread.name",
-                  "value": {
-                    "stringValue": "main"
-                  }
-                },
-                {
-                  "key": "http.response.status_code",
-                  "value": {
-                    "intValue": "200"
-                  }
-                },
-                {
-                  "key": "network.protocol.version",
-                  "value": {
-                    "stringValue": "1.1"
-                  }
-                }
-              ],
-              "status": {}
-            }
-          ],
-          "schemaUrl": "https://opentelemetry.io/schemas/1.41.0"
-        }
-      ],
-      "schemaUrl": "https://opentelemetry.io/schemas/1.24.0"
-    },
-    {
-      "resource": {
-        "attributes": [
-          {
             "key": "telemetry.sdk.language",
             "value": {
               "stringValue": "shell"
@@ -966,19 +244,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.62.0"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "0178a89e-3469-428c-a637-17d489269193"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -1008,25 +274,25 @@
           {
             "key": "cloud.region",
             "value": {
-              "stringValue": "WestUS3"
+              "stringValue": "eastus2"
             }
           },
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/1b81a300-6f1d-4a2a-8639-a65857d71bc5/resourceGroups/azure-westus3-general-1b81a300-6f1d-4a2a-8639-a65857d71bc5/providers/Microsoft.Compute/virtualMachines/dWLYyLbEYkve8G"
+              "stringValue": "/subscriptions/22f55df5-7e3f-45f3-86af-4a611813fc64/resourceGroups/azure-eastus2-general-22f55df5-7e3f-45f3-86af-4a611813fc64/providers/Microsoft.Compute/virtualMachines/dEqjEuGdSwsGrK"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "60532da7-6192-4306-90f3-b430bb7d180f"
+              "stringValue": "80543fb1-a085-4690-92f7-0b64b1a1195a"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "dWLYyLbEYkve8G"
+              "stringValue": "dEqjEuGdSwsGrK"
             }
           },
           {
@@ -1044,19 +310,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "80543fb1-a085-4690-92f7-0b64b1a1195a"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "3736"
+              "intValue": "3380"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "2679"
+              "intValue": "2531"
             }
           },
           {
@@ -1104,13 +376,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "ehB"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -1119,18 +397,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.62.0"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "e8971fc819a0d30d49e36eabe17f4e5b",
-              "spanId": "c97b8c294e095312",
-              "parentSpanId": "8b23a1082e53e0d8",
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "96e4e081a5f343bb",
+              "parentSpanId": "4799d42484b2c33d",
               "flags": 768,
               "name": "javac Main.java",
               "kind": 1,
-              "startTimeUnixNano": "1789140983127932928",
-              "endTimeUnixNano": "1789140983846344960",
+              "startTimeUnixNano": "1797191671106780416",
+              "endTimeUnixNano": "1797191672425420032",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1188,16 +466,985 @@
                 }
               ],
               "status": {}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "shell"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "5.69.0"
+            }
+          },
+          {
+            "key": "azure.vm.scaleset.name",
+            "value": {
+              "stringValue": ""
+            }
+          },
+          {
+            "key": "azure.vm.sku",
+            "value": {
+              "stringValue": ""
+            }
+          },
+          {
+            "key": "cloud.platform",
+            "value": {
+              "stringValue": "azure_vm"
+            }
+          },
+          {
+            "key": "cloud.provider",
+            "value": {
+              "stringValue": "azure"
+            }
+          },
+          {
+            "key": "cloud.region",
+            "value": {
+              "stringValue": "eastus2"
+            }
+          },
+          {
+            "key": "cloud.resource_id",
+            "value": {
+              "stringValue": "/subscriptions/22f55df5-7e3f-45f3-86af-4a611813fc64/resourceGroups/azure-eastus2-general-22f55df5-7e3f-45f3-86af-4a611813fc64/providers/Microsoft.Compute/virtualMachines/dEqjEuGdSwsGrK"
+            }
+          },
+          {
+            "key": "host.id",
+            "value": {
+              "stringValue": "80543fb1-a085-4690-92f7-0b64b1a1195a"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "dEqjEuGdSwsGrK"
+            }
+          },
+          {
+            "key": "host.type",
+            "value": {
+              "stringValue": "Standard_D4ads_v6"
+            }
+          },
+          {
+            "key": "os.type",
+            "value": {
+              "stringValue": "linux"
+            }
+          },
+          {
+            "key": "os.version",
+            "value": {
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "80543fb1-a085-4690-92f7-0b64b1a1195a"
+            }
+          },
+          {
+            "key": "process.pid",
+            "value": {
+              "intValue": "3380"
+            }
+          },
+          {
+            "key": "process.parent_pid",
+            "value": {
+              "intValue": "2531"
+            }
+          },
+          {
+            "key": "process.executable.name",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.executable.path",
+            "value": {
+              "stringValue": "/usr/bin/bash"
+            }
+          },
+          {
+            "key": "process.command_line",
+            "value": {
+              "stringValue": "bash -e demo.sh"
+            }
+          },
+          {
+            "key": "process.command",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.owner",
+            "value": {
+              "stringValue": "runner"
+            }
+          },
+          {
+            "key": "process.runtime.name",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.runtime.description",
+            "value": {
+              "stringValue": "Bourne Again Shell"
+            }
+          },
+          {
+            "key": "process.runtime.version",
+            "value": {
+              "stringValue": "5.3-2ubuntu1"
+            }
+          },
+          {
+            "key": "process.runtime.options",
+            "value": {
+              "stringValue": "ehB"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "shell",
+            "version": "5.69.0"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "1797191676948621568",
+              "observedTimeUnixNano": "1797191676948641478",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended"
+              },
+              "flags": 3,
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "50b4411a506ac314"
             },
             {
-              "traceId": "e8971fc819a0d30d49e36eabe17f4e5b",
-              "spanId": "b09988b2edb32725",
-              "parentSpanId": "8b23a1082e53e0d8",
+              "timeUnixNano": "1797191677081642752",
+              "observedTimeUnixNano": "1797191677081662555",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "WARNING: A terminally deprecated method in sun.misc.Unsafe has been called"
+              },
+              "flags": 3,
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "50b4411a506ac314"
+            },
+            {
+              "timeUnixNano": "1797191677082001408",
+              "observedTimeUnixNano": "1797191677082011309",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "WARNING: sun.misc.Unsafe::objectFieldOffset has been called by net.bytebuddy.dynamic.loading.ClassInjector$UsingUnsafe$Dispatcher$CreationAction"
+              },
+              "flags": 3,
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "50b4411a506ac314"
+            },
+            {
+              "timeUnixNano": "1797191677083445760",
+              "observedTimeUnixNano": "1797191677083454820",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "WARNING: Please consider reporting this to the maintainers of class net.bytebuddy.dynamic.loading.ClassInjector$UsingUnsafe$Dispatcher$CreationAction"
+              },
+              "flags": 3,
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "50b4411a506ac314"
+            },
+            {
+              "timeUnixNano": "1797191677084704256",
+              "observedTimeUnixNano": "1797191677084712956",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release"
+              },
+              "flags": 3,
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "50b4411a506ac314"
+            },
+            {
+              "timeUnixNano": "1797191677226903552",
+              "observedTimeUnixNano": "1797191677226923399",
+              "severityText": "unspecified",
+              "body": {
+                "stringValue": "OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended"
+              },
+              "flags": 3,
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "50b4411a506ac314"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "host.arch",
+            "value": {
+              "stringValue": "amd64"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "runnervm5g69j"
+            }
+          },
+          {
+            "key": "os.description",
+            "value": {
+              "stringValue": "Linux 7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "os.type",
+            "value": {
+              "stringValue": "linux"
+            }
+          },
+          {
+            "key": "os.version",
+            "value": {
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "process.command_args",
+            "value": {
+              "arrayValue": {
+                "values": [
+                  {
+                    "stringValue": "/usr/lib/jvm/temurin-25-jdk-amd64/bin/java"
+                  },
+                  {
+                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/opentelemetry-javaagent.jar"
+                  },
+                  {
+                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/rootcontextagent.jar"
+                  },
+                  {
+                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/subprocessinjectionagent.jar"
+                  },
+                  {
+                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/gradlehttppropagationagent.jar"
+                  },
+                  {
+                    "stringValue": "Main"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "key": "process.executable.path",
+            "value": {
+              "stringValue": "/usr/lib/jvm/temurin-25-jdk-amd64/bin/java"
+            }
+          },
+          {
+            "key": "process.pid",
+            "value": {
+              "intValue": "4244"
+            }
+          },
+          {
+            "key": "process.runtime.description",
+            "value": {
+              "stringValue": "Eclipse Adoptium OpenJDK 64-Bit Server VM 25.0.5.1+2-LTS"
+            }
+          },
+          {
+            "key": "process.runtime.name",
+            "value": {
+              "stringValue": "OpenJDK Runtime Environment"
+            }
+          },
+          {
+            "key": "process.runtime.version",
+            "value": {
+              "stringValue": "25.0.5.1+2-LTS"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "e749a809-6bf9-4da4-a60b-260693bf4ed7"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service:java"
+            }
+          },
+          {
+            "key": "telemetry.distro.name",
+            "value": {
+              "stringValue": "opentelemetry-java-instrumentation"
+            }
+          },
+          {
+            "key": "telemetry.distro.version",
+            "value": {
+              "stringValue": "2.34.0"
+            }
+          },
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "java"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.68.0"
+            }
+          }
+        ],
+        "entityRefs": [
+          {
+            "schemaUrl": "https://opentelemetry.io/schemas/1.40.0",
+            "type": "service.instance",
+            "idKeys": [
+              "service.instance.id"
+            ]
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "io.opentelemetry.http-url-connection",
+            "version": "2.34.0-alpha"
+          },
+          "spans": [
+            {
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "2ce01ea0d787c110",
+              "parentSpanId": "50b4411a506ac314",
+              "flags": 259,
+              "name": "GET",
+              "kind": 3,
+              "startTimeUnixNano": "1797191677379128122",
+              "endTimeUnixNano": "1797191677472580793",
+              "attributes": [
+                {
+                  "key": "url.full",
+                  "value": {
+                    "stringValue": "http://example.com"
+                  }
+                },
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "example.com"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "80"
+                  }
+                },
+                {
+                  "key": "thread.id",
+                  "value": {
+                    "intValue": "3"
+                  }
+                },
+                {
+                  "key": "thread.name",
+                  "value": {
+                    "stringValue": "main"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "network.protocol.version",
+                  "value": {
+                    "stringValue": "1.1"
+                  }
+                }
+              ],
+              "status": {}
+            }
+          ],
+          "schemaUrl": "https://opentelemetry.io/schemas/1.41.0"
+        }
+      ],
+      "schemaUrl": "https://opentelemetry.io/schemas/1.40.0"
+    }
+  ]
+}
+{
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "host.arch",
+            "value": {
+              "stringValue": "amd64"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "runnervm5g69j"
+            }
+          },
+          {
+            "key": "os.description",
+            "value": {
+              "stringValue": "Linux 7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "os.type",
+            "value": {
+              "stringValue": "linux"
+            }
+          },
+          {
+            "key": "os.version",
+            "value": {
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "process.command_args",
+            "value": {
+              "arrayValue": {
+                "values": [
+                  {
+                    "stringValue": "/usr/lib/jvm/temurin-25-jdk-amd64/bin/java"
+                  },
+                  {
+                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/opentelemetry-javaagent.jar"
+                  },
+                  {
+                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/rootcontextagent.jar"
+                  },
+                  {
+                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/subprocessinjectionagent.jar"
+                  },
+                  {
+                    "stringValue": "-javaagent:/usr/share/opentelemetry_shell/agent.instrumentation.java/gradlehttppropagationagent.jar"
+                  },
+                  {
+                    "stringValue": "Main"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "key": "process.executable.path",
+            "value": {
+              "stringValue": "/usr/lib/jvm/temurin-25-jdk-amd64/bin/java"
+            }
+          },
+          {
+            "key": "process.pid",
+            "value": {
+              "intValue": "4244"
+            }
+          },
+          {
+            "key": "process.runtime.description",
+            "value": {
+              "stringValue": "Eclipse Adoptium OpenJDK 64-Bit Server VM 25.0.5.1+2-LTS"
+            }
+          },
+          {
+            "key": "process.runtime.name",
+            "value": {
+              "stringValue": "OpenJDK Runtime Environment"
+            }
+          },
+          {
+            "key": "process.runtime.version",
+            "value": {
+              "stringValue": "25.0.5.1+2-LTS"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "e749a809-6bf9-4da4-a60b-260693bf4ed7"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service:java"
+            }
+          },
+          {
+            "key": "telemetry.distro.name",
+            "value": {
+              "stringValue": "opentelemetry-java-instrumentation"
+            }
+          },
+          {
+            "key": "telemetry.distro.version",
+            "value": {
+              "stringValue": "2.34.0"
+            }
+          },
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "java"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.68.0"
+            }
+          }
+        ],
+        "entityRefs": [
+          {
+            "schemaUrl": "https://opentelemetry.io/schemas/1.40.0",
+            "type": "service.instance",
+            "idKeys": [
+              "service.instance.id"
+            ]
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "io.opentelemetry.http-url-connection",
+            "version": "2.34.0-alpha"
+          },
+          "metrics": [
+            {
+              "name": "http.client.request.duration",
+              "description": "Duration of HTTP client requests.",
+              "unit": "s",
+              "histogram": {
+                "dataPoints": [
+                  {
+                    "attributes": [
+                      {
+                        "key": "http.request.method",
+                        "value": {
+                          "stringValue": "GET"
+                        }
+                      },
+                      {
+                        "key": "http.response.status_code",
+                        "value": {
+                          "intValue": "200"
+                        }
+                      },
+                      {
+                        "key": "network.protocol.version",
+                        "value": {
+                          "stringValue": "1.1"
+                        }
+                      },
+                      {
+                        "key": "server.address",
+                        "value": {
+                          "stringValue": "example.com"
+                        }
+                      },
+                      {
+                        "key": "server.port",
+                        "value": {
+                          "intValue": "80"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1797191677467468486",
+                    "timeUnixNano": "1797191677492209584",
+                    "count": "1",
+                    "sum": 0.086663432,
+                    "bucketCounts": [
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "1",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "0"
+                    ],
+                    "explicitBounds": [
+                      0.005,
+                      0.01,
+                      0.025,
+                      0.05,
+                      0.075,
+                      0.1,
+                      0.25,
+                      0.5,
+                      0.75,
+                      1,
+                      2.5,
+                      5,
+                      7.5,
+                      10
+                    ],
+                    "exemplars": [
+                      {
+                        "filteredAttributes": [
+                          {
+                            "key": "url.full",
+                            "value": {
+                              "stringValue": "http://example.com"
+                            }
+                          }
+                        ],
+                        "timeUnixNano": "1797191677472000000",
+                        "asDouble": 0.086663432,
+                        "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+                        "spanId": "2ce01ea0d787c110"
+                      }
+                    ],
+                    "min": 0.086663432,
+                    "max": 0.086663432
+                  }
+                ],
+                "aggregationTemporality": 2
+              }
+            }
+          ],
+          "schemaUrl": "https://opentelemetry.io/schemas/1.41.0"
+        },
+        {
+          "scope": {
+            "name": "io.opentelemetry.sdk.trace"
+          },
+          "metrics": [
+            {
+              "name": "processedSpans",
+              "description": "The number of spans processed by the BatchSpanProcessor. [dropped=true if they were dropped due to high throughput]",
+              "unit": "1",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "attributes": [
+                      {
+                        "key": "dropped",
+                        "value": {
+                          "boolValue": false
+                        }
+                      },
+                      {
+                        "key": "processorType",
+                        "value": {
+                          "stringValue": "BatchSpanProcessor"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1797191677477052795",
+                    "timeUnixNano": "1797191677492209584",
+                    "asInt": "1"
+                  }
+                ],
+                "aggregationTemporality": 2,
+                "isMonotonic": true
+              }
+            },
+            {
+              "name": "queueSize",
+              "description": "The number of items queued",
+              "unit": "1",
+              "gauge": {
+                "dataPoints": [
+                  {
+                    "attributes": [
+                      {
+                        "key": "processorType",
+                        "value": {
+                          "stringValue": "BatchSpanProcessor"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1797191677475568838",
+                    "timeUnixNano": "1797191677492209584",
+                    "asInt": "0"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "schemaUrl": "https://opentelemetry.io/schemas/1.40.0"
+    }
+  ]
+}
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "shell"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "5.69.0"
+            }
+          },
+          {
+            "key": "azure.vm.scaleset.name",
+            "value": {
+              "stringValue": ""
+            }
+          },
+          {
+            "key": "azure.vm.sku",
+            "value": {
+              "stringValue": ""
+            }
+          },
+          {
+            "key": "cloud.platform",
+            "value": {
+              "stringValue": "azure_vm"
+            }
+          },
+          {
+            "key": "cloud.provider",
+            "value": {
+              "stringValue": "azure"
+            }
+          },
+          {
+            "key": "cloud.region",
+            "value": {
+              "stringValue": "eastus2"
+            }
+          },
+          {
+            "key": "cloud.resource_id",
+            "value": {
+              "stringValue": "/subscriptions/22f55df5-7e3f-45f3-86af-4a611813fc64/resourceGroups/azure-eastus2-general-22f55df5-7e3f-45f3-86af-4a611813fc64/providers/Microsoft.Compute/virtualMachines/dEqjEuGdSwsGrK"
+            }
+          },
+          {
+            "key": "host.id",
+            "value": {
+              "stringValue": "80543fb1-a085-4690-92f7-0b64b1a1195a"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "dEqjEuGdSwsGrK"
+            }
+          },
+          {
+            "key": "host.type",
+            "value": {
+              "stringValue": "Standard_D4ads_v6"
+            }
+          },
+          {
+            "key": "os.type",
+            "value": {
+              "stringValue": "linux"
+            }
+          },
+          {
+            "key": "os.version",
+            "value": {
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "80543fb1-a085-4690-92f7-0b64b1a1195a"
+            }
+          },
+          {
+            "key": "process.pid",
+            "value": {
+              "intValue": "3380"
+            }
+          },
+          {
+            "key": "process.parent_pid",
+            "value": {
+              "intValue": "2531"
+            }
+          },
+          {
+            "key": "process.executable.name",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.executable.path",
+            "value": {
+              "stringValue": "/usr/bin/bash"
+            }
+          },
+          {
+            "key": "process.command_line",
+            "value": {
+              "stringValue": "bash -e demo.sh"
+            }
+          },
+          {
+            "key": "process.command",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.owner",
+            "value": {
+              "stringValue": "runner"
+            }
+          },
+          {
+            "key": "process.runtime.name",
+            "value": {
+              "stringValue": "bash"
+            }
+          },
+          {
+            "key": "process.runtime.description",
+            "value": {
+              "stringValue": "Bourne Again Shell"
+            }
+          },
+          {
+            "key": "process.runtime.version",
+            "value": {
+              "stringValue": "5.3-2ubuntu1"
+            }
+          },
+          {
+            "key": "process.runtime.options",
+            "value": {
+              "stringValue": "ehB"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "shell",
+            "version": "5.69.0"
+          },
+          "spans": [
+            {
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "50b4411a506ac314",
+              "parentSpanId": "4799d42484b2c33d",
               "flags": 768,
               "name": "java Main",
               "kind": 1,
-              "startTimeUnixNano": "1789140983849550080",
-              "endTimeUnixNano": "1789140987716735488",
+              "startTimeUnixNano": "1797191672430347264",
+              "endTimeUnixNano": "1797191677674713856",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1257,14 +1504,14 @@
               "status": {}
             },
             {
-              "traceId": "e8971fc819a0d30d49e36eabe17f4e5b",
-              "spanId": "5bc4912ad1b3fef9",
-              "parentSpanId": "8b23a1082e53e0d8",
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "5ef06be81e955122",
+              "parentSpanId": "4799d42484b2c33d",
               "flags": 768,
               "name": "rm Main.class",
               "kind": 1,
-              "startTimeUnixNano": "1789140987720350464",
-              "endTimeUnixNano": "1789140987726339840",
+              "startTimeUnixNano": "1797191677680040704",
+              "endTimeUnixNano": "1797191677688418560",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1312,13 +1559,13 @@
               "status": {}
             },
             {
-              "traceId": "e8971fc819a0d30d49e36eabe17f4e5b",
-              "spanId": "8b23a1082e53e0d8",
+              "traceId": "d0ddd470bcf6284aec1dde505fc3979d",
+              "spanId": "4799d42484b2c33d",
               "flags": 256,
               "name": "bash -e demo.sh",
               "kind": 2,
-              "startTimeUnixNano": "1789140983121875456",
-              "endTimeUnixNano": "1789140987726476288",
+              "startTimeUnixNano": "1797191671097268480",
+              "endTimeUnixNano": "1797191677688587264",
               "status": {}
             }
           ]
