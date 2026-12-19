@@ -17,7 +17,7 @@ _otel_inject_inner_command_args() {
   shift
   # options
   # -option or not executable file
-  while \[ "$#" -gt 0 ] && (_otel_string_starts_with "$1" - || ! (\[ -x "$1" ] || \[ -x "$(\which "$1" 2>/dev/null)" ]) || (\[ -x "$1" ] && _otel_string_starts_with "$(_otel_resolve_shebang "${1##*/}")" "$command ")); do
+  while \[ "$#" -gt 0 ] && (_otel_string_starts_with "$1" - || ! (\[ -x "$1" ] || \[ -x "$(\which "$1" 2>/dev/null)" ]) || (\[ -x "$1" ] && _otel_string_starts_with "$(_otel_resolve_shebang "${1##*/}")" "$command ") ); do
     if \[ "$1" = -- ]; then
       shift
       break
