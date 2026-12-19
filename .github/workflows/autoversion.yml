@@ -32,14 +32,21 @@ jobs:
     steps:
       - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         with:
-          secrets_to_redact: '["${{ github.token }}","${{ secrets.ACTIONS_GITHUB_TOKEN }}"]'
+          secrets_to_redact: '["${{ github.token }}"]'
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: '${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}'
           OTEL_EXPORTER_OTLP_HEADERS: '${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}'
+      - id: broker
+        uses: plengauer/github-token-broker@9f6c6533753f03df2f7bff0bf3691088a147ec61 # main
+        with:
+          url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: plengauer/autoversion@bb30f536a55f82db23f8dcd803b57eb6852e58ad # v5.3.0
         with:
-          github_token: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
+          github_token: ${{ steps.broker.outputs.token }}
+          copilot_token: ${{ github.token }}
           path_include: ./meta:./src:./actions
           increments: ${{ github.ref_name == 'main' && 'major;minor' || 'patch' }}
     permissions:
       actions: read
+      copilot-requests: write
+      id-token: write
