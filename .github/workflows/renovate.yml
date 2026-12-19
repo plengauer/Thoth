@@ -30,7 +30,7 @@ jobs:
           OTEL_EXPORTER_OTLP_ENDPOINT: '${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}'
           OTEL_EXPORTER_OTLP_HEADERS: '${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}'
       - id: broker
-        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313
+        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: renovatebot/github-action@1376d90bcd3a4d4e7393ae762eea56ac684aee38 # v48.0.0
@@ -61,7 +61,7 @@ jobs:
             ${{ github.token }}
             ${{ github.token }}
       - id: broker
-        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313
+        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -130,7 +130,7 @@ jobs:
             ${{ github.token }}
             ${{ github.token }}
       - id: broker
-        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313
+        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -179,7 +179,7 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}","${{ github.token }}"]'
       - id: broker
-        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313
+        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -232,7 +232,7 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}","${{ github.token }}"]'
       - id: broker
-        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313
+        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -318,7 +318,7 @@ jobs:
         with:
           secrets_to_redact: '["${{ github.token }}"]'
       - id: broker
-        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313
+        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
