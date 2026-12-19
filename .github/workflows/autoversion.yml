@@ -48,5 +48,7 @@ jobs:
           increments: ${{ github.ref_name == 'main' && 'major;minor' || 'patch' }}
     permissions:
       actions: read
+      contents: write
+      pull-requests: write
       copilot-requests: write
       id-token: write
