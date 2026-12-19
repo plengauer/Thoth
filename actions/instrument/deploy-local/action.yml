@@ -529,8 +529,6 @@ runs:
             case "$propagators" in *,"$propagator",*) ;; *) continue ;; esac
             yq -i ".on.workflow_dispatch.inputs.$input |= (. // {\"description\": \"Trace context $input\", \"required\": false, \"type\": \"string\"})" "$workflow_file"
           done
-          # these inputs are added automatically and do not affect the build output, so mute checkov CKV_GHA_7 (dispatch inputs must be empty) locally,
-          # but only if there are no other inputs and no existing comment, so a genuine finding or a user comment is never hidden
           if [ "$(cat "$workflow_file" | yq '(.on.workflow_dispatch.inputs | length > 0) and (.on.workflow_dispatch.inputs | keys | all_c(. == "traceparent" or . == "tracestate" or . == "b3" or . == "baggage")) and (.on.workflow_dispatch.inputs | head_comment == "")')" = true ]; then
             yq -i '.on.workflow_dispatch.inputs head_comment = "checkov:skip=CKV_GHA_7:Trace context inputs are added automatically by the OpenTelemetry deploy and do not affect the build output"' "$workflow_file"
           fi
