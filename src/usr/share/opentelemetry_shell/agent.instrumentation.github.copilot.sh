@@ -1,8 +1,6 @@
 #!/bin/false
 # shellcheck shell=bash
 
-# Do not match on the job name (GITHUB_JOB): it is chosen by GitHub per agent and changes without notice (e.g. when Claude or Codex are assigned instead of Copilot).
-# The agent runtime markers below are what actually identify an agent runtime, and they are only ever set inside agent (dynamic) workflows.
 if \[ "${GITHUB_ACTIONS:-false}" = true ] && \[ "${GITHUB_EVENT_NAME:-}" = dynamic ] && \[ -n "${COPILOT_AGENT_RUNTIME_VERSION:-}" ] && \[ -n "${GITHUB_COPILOT_ACTION_DOWNLOAD_URL:-}" ]; then
   _otel_instrument_copilot() {
     for script_file in "$1"/*/*.sh; do
