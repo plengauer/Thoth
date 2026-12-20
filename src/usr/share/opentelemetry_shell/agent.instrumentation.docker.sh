@@ -141,6 +141,18 @@ _otel_inject_docker_args() {
       \echo -n ' '
       _otel_escape_args --env "$kvp"
     done
+    # contexts of pushes and pull requests are saved to the cache of the run (see the github instrumentations), which needs the cache functions and credentials of the job;
+    # the values are inherited from the environment of docker, so they never show up in the command line
+    if \[ "$GITHUB_ACTIONS" = true ] && \[ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${ACTIONS_RESULTS_URL:-}" ] && \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ]; then
+      \echo -n ' '
+      _otel_escape_args --mount type=bind,source="$OTEL_SHELL_GITHUB_FUNCTIONS",target="$OTEL_SHELL_GITHUB_FUNCTIONS",readonly
+      for name in GITHUB_ACTIONS ACTIONS_RUNTIME_TOKEN ACTIONS_RESULTS_URL GITHUB_REPOSITORY GITHUB_API_URL; do
+        if \[ -n "$(\printenv "$name")" ]; then
+          \echo -n ' '
+          _otel_escape_args --env "$name"
+        fi
+      done
+    fi
     # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
     \chmod 666 "$_otel_remote_sdk_pipe"
     \echo -n ' '

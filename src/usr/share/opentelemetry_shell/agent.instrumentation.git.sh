@@ -95,7 +95,12 @@ _otel_github_context_save() {
     { \[ -z "$tracestate" ] || \printf '%s\n' "$tracestate" >"$context_dir"/tracestate; } 2>/dev/null &&
     { \[ -z "$b3" ] || \printf '%s\n' "$b3" >"$context_dir"/b3; } 2>/dev/null &&
     { \[ -z "$baggage" ] || \printf '%s\n' "$baggage" >"$context_dir"/baggage; } 2>/dev/null; then
-    \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "$key" "$context_dir" 1>/dev/null 2>/dev/null || \true # SKIP_DEPENDENCY_CHECK
+    # the upload must never block the push for long, e.g. if the cache service is not reachable (the timeout is not available everywhere, then there is none)
+    if \command -v timeout 1>/dev/null 2>/dev/null; then # SKIP_DEPENDENCY_CHECK
+      \timeout 60 bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "$key" "$context_dir" 1>/dev/null 2>/dev/null || \true # SKIP_DEPENDENCY_CHECK
+    else
+      \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "$key" "$context_dir" 1>/dev/null 2>/dev/null || \true # SKIP_DEPENDENCY_CHECK
+    fi
   fi
   \rm -rf "$context_dir" 2>/dev/null || \true
   \return 0
