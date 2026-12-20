@@ -574,7 +574,7 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
     otel_counter_observe "$action_duration_counter_handle" "$observation_handle"
   fi
 
-  step_span_name="$step_name"
+  step_span_name="${step_name,,}"
   case "$step_name" in 'Run '*) step_span_name=run ;; *) ;; esac
   step_span_handle="$(otel_span_start @"$step_started_at" INTERNAL "${action_name:-$step_span_name}")"
   otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.id="$step_number"
