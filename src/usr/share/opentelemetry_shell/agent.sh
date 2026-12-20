@@ -424,12 +424,16 @@ _otel_inject_and_exec_directly() { # this function assumes there is no fd fucker
     \eval '"exec"' "$(\xargs -0 $_otel_shell -c '. otelapi.sh; _otel_escape_args "$@"' sh </proc/$$/cmdline)"
   fi
 
-  local span_id="$(otel_span_start INTERNAL "$@")"
-  otel_span_activate "$span_id"
   local my_traceparent="${TRACEPARENT:-}"
   local my_b3="${B3:-}"
-  otel_span_deactivate "$span_id"
-  otel_span_end "$span_id"
+  if \[ "${OTEL_SHELL_CONFIG_MUTE_INTERNALS:-FALSE}" != TRUE ]; then
+    local span_id="$(otel_span_start INTERNAL "$@")"
+    otel_span_activate "$span_id"
+    my_traceparent="${TRACEPARENT:-}"
+    my_b3="${B3:-}"
+    otel_span_deactivate "$span_id"
+    otel_span_end "$span_id"
+  fi
   if \[ -n "${_root_span_handle:-}" ]; then
     otel_span_end "$_root_span_handle"
   fi
@@ -454,12 +458,16 @@ _otel_inject_and_exec_by_location() {
   if \[ -z "$command" ] || \[ "$(\printf '%s' "$command" | \sed -e 's/ *{[a-zA-Z_][a-zA-Z0-9_]*}[<>][<>&]*\([[:space:]]*[^[:space:]]\+\)\?//g' -e 's/ *[0-9]*[<>][<>&]*\([[:space:]]*[^[:space:]]\+\)\?//g')" = "exec" ]; then return 0; fi
   local command="$(\printf '%s' "$command" | \cut -d ' ' -f 2-)"
 
-  local span_id="$(otel_span_start INTERNAL exec)"
-  otel_span_activate "$span_id"
   local my_traceparent="${TRACEPARENT:-}"
   local my_b3="${B3:-}"
-  otel_span_deactivate "$span_id"
-  otel_span_end "$span_id"
+  if \[ "${OTEL_SHELL_CONFIG_MUTE_INTERNALS:-FALSE}" != TRUE ]; then
+    local span_id="$(otel_span_start INTERNAL exec)"
+    otel_span_activate "$span_id"
+    my_traceparent="${TRACEPARENT:-}"
+    my_b3="${B3:-}"
+    otel_span_deactivate "$span_id"
+    otel_span_end "$span_id"
+  fi
   if \[ -n "${_root_span_handle:-}" ]; then
     otel_span_end "$_root_span_handle"
   fi
@@ -479,12 +487,16 @@ _otel_inject '"$command"
 }
 
 _otel_record_exec() {
-  local span_id="$(otel_span_start INTERNAL exec)"
-  otel_span_activate "$span_id"
   local my_traceparent="${TRACEPARENT:-}"
   local my_b3="${B3:-}"
-  otel_span_deactivate "$span_id"
-  otel_span_end "$span_id"
+  if \[ "${OTEL_SHELL_CONFIG_MUTE_INTERNALS:-FALSE}" != TRUE ]; then
+    local span_id="$(otel_span_start INTERNAL exec)"
+    otel_span_activate "$span_id"
+    my_traceparent="${TRACEPARENT:-}"
+    my_b3="${B3:-}"
+    otel_span_deactivate "$span_id"
+    otel_span_end "$span_id"
+  fi
   _otel_sdk_communicate 'SPAN_AUTO_END'
   if \[ -n "$my_traceparent" ]; then \export TRACEPARENT="$my_traceparent"; fi
   if \[ -n "$my_b3" ]; then \export B3="$my_b3"; fi
