@@ -14,17 +14,22 @@ jobs:
       actions: read
       contents: write
       pull-requests: write
+      id-token: write
     steps:
       - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         with:
-          secrets_to_redact: '["${{ github.token }}","${{ secrets.ACTIONS_GITHUB_TOKEN }}","${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}","${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}"]'
+          secrets_to_redact: '["${{ github.token }}","${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}","${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}"]'
           only_job: true
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+      - id: broker
+        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
+        with:
+          url: ${{ vars.TOKEN_BROKER_URL }}
       - uses: plengauer/opentelemetry-github/actions/instrument/deploy@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
         with:
-          github_token: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
+          github_token: ${{ steps.broker.outputs.token }}
           job_level_instrumentation_exclude: 'Refresh Demos,Test Package Repositories,Shell,GitHub,Workflow Example,Experiment'
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: '${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}'

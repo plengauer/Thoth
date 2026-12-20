@@ -58,6 +58,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       - if: ${{ github.event_name == 'push' || steps.release.outputs.should_run == 'true' }}
         run: |
           cd demos && echo */ | tr ' ' '\n' | tr -d / | while read -r dir; do echo \""$dir"\"; done | jq -s | tr -d ' ' | tr -d '\n' | xargs -0 -I {} echo 'dirs={}' >> "$GITHUB_OUTPUT"
@@ -67,12 +68,15 @@ jobs:
     needs: prepare
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
       actions: read
     strategy:
       fail-fast: false
       matrix:
         demo_directory: ${{ fromJSON(needs.prepare.outputs.dirs) }}
+    env:
+      DEMO_DIRECTORY: ${{ matrix.demo_directory }}
     steps:
       - run: |
           { if [ "$GITHUB_EVENT_NAME" = release ]; then cat "$GITHUB_EVENT_PATH"; else curl --header "Authorization: Bearer ${{ github.token }}" https://api.github.com/repos/"$GITHUB_REPOSITORY"/releases/latest; fi; } | jq -r '.assets[] | select(.name | endswith("_amd64.deb")) | .url' | xargs wget --header "Authorization: Bearer ${{ github.token }}" --header "Accept: application/octet-stream" -O package.deb
@@ -80,14 +84,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       - id: demo
-        env:
-          GITHUB_TOKEN: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
         run: |
           set +o pipefail
           for name in $(printenv | cut -d = -f 1 | grep '^GITHUB_'); do unset "$name"; done
           export GITHUB_TOKEN=${{ github.token }}
-          cd demos/${{ matrix.demo_directory }}
+          cd demos/"$DEMO_DIRECTORY"
           echo "
           receivers:
             otlp:
@@ -126,11 +129,9 @@ jobs:
           sudo docker stop collector
           rm config.yaml
           sed -i s/${{ github.token }}/***/g otlp.json
-      - env:
-          GITHUB_TOKEN: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
-        run: |
+      - run: |
           set +o pipefail
-          cd demos/${{ matrix.demo_directory }}
+          cd demos/"$DEMO_DIRECTORY"
 
           spans() {
             cat otlp.json | jq '. | select(.resourceSpans != null) | .resourceSpans[].scopeSpans[].spans[]'
@@ -266,7 +267,7 @@ jobs:
           jq . < otlp.json.minimized > otlp.json
           rm otlp.json.minimized
       - run: |
-          cd demos/${{ matrix.demo_directory }}
+          cd demos/"$DEMO_DIRECTORY"
           git add --intent-to-add README.md output.stdout output.stderr otlp.json
           volatile_keys='"[^"]*[Ii]d"|[Tt]ime|timestamp|"vcs[.][^"]*"|"github[.][^"]*"|"[^"]*[.]version"|"[^"]*[.]ip"|"[^"]*[.]port"|"peer[.][^"]*"|"process[.]pid"|"process[.]parent_pid"|"process[.]owner"|"process[.]runtime[.]version"|"process[.]start_time"|"http[.]user_agent"|"user_agent[.]original"|"host[.]name"|"host[.]type"|"host[.]arch"|"cloud[.]region"|"cloud[.]account[.]id"|"cloud[.]availability_zone"|"azure[.][^"]*"|"os[.]build_id"|"os[.]description"|"network[.]local[.]address"|"network[.]local[.]port"|"network[.]peer[.]address"|"network[.]peer[.]port"|"client[.]address"|"client[.]port"|"server[.]port"|"code[.]lineno"|"code[.]filepath"|"code[.]column"|"code[.]stacktrace"|"http[.]request[.]header[.][^"]*"|"http[.]response[.]header[.][^"]*"|/tmp|"00-'
           if git diff README.md | grep -v '^+++' | grep -v '^---' \
@@ -294,7 +295,7 @@ jobs:
         id: open-pr
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
+          token: ${{ github.token }}
           commit-message: "Update demo"
           base: main
           branch: "demos/${{ matrix.demo_directory }}"
@@ -307,6 +308,6 @@ jobs:
       - uses: peter-evans/enable-pull-request-automerge@a660677d5469627102a1c1e11409dd063606628d # v3.0.0
         if: steps.open-pr.outputs.pull-request-number != null
         with:
-          token: ${{ secrets.ACTIONS_GITHUB_TOKEN }}
+          token: ${{ github.token }}
           pull-request-number: ${{ steps.open-pr.outputs.pull-request-number }}
           merge-method: squash
