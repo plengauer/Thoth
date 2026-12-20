@@ -14,6 +14,7 @@ delete process.env.OTEL_SHELL_AUTO_INJECTED;
 if (process.platform != 'linux') return;
 
 require('./deep.github.js');
+try { require('./deep.renovate.js'); } catch (err) { /* never break the application because of propagation */ }
 
 child_process.spawn = function(command, args, options) {
   return otel_spawn(command, args, options, _spawn);
