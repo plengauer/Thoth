@@ -504,7 +504,10 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
     'Complete job') action_phase=post ;;
     *) ;;
   esac
-  if [ -n "${action_phase:-}" ]; then action_name="${action_name#* }"; action_name="${action_name#Run }"; fi
+  if [ -n "${action_phase:-}" ]; then
+    action_name="${action_name#* }"
+    action_name="${action_name#Run }"
+  fi
   if echo "$action_name" | grep -qE '^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*(@[^[:space:]]+)?$'; then
     if _otel_string_contains "$action_name" @; then
       action_tag="${action_name##*@}"
