@@ -504,7 +504,10 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
     'Complete job') action_phase=post ;;
     *) ;;
   esac
-  if [ -n "${action_phase:-}" ]; then action_name="${action_name#* }"; fi
+  if [ -n "${action_phase:-}" ]; then
+    action_name="${action_name#* }"
+    action_name="${action_name#Run }"
+  fi
   if echo "$action_name" | grep -qE '^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*(@[^[:space:]]+)?$'; then
     if _otel_string_contains "$action_name" @; then
       action_tag="${action_name##*@}"
@@ -574,7 +577,9 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
     otel_counter_observe "$action_duration_counter_handle" "$observation_handle"
   fi
 
-  step_span_handle="$(otel_span_start @"$step_started_at" INTERNAL "$step_name")"
+  step_span_name="${step_name,,}"
+  case "$step_name" in 'Run '*) step_span_name=run ;; *) ;; esac
+  step_span_handle="$(otel_span_start @"$step_started_at" INTERNAL "${action_name:-$step_span_name}")"
   otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.id="$step_number"
   otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.name="$step_name"
   otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.url.full="$link"/job/"$job_id"'#'step:"$step_number":1
