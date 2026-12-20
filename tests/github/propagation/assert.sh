@@ -52,7 +52,9 @@ problems="$(jq -r --arg level "$level" '
       { name: "Relay issue close to pr open",                     event: "issues",              jobs: ["open-pr"] },
       { name: "Relay pr open to pr comment",                      event: "pull_request",        jobs: ["comment-pr"] },
       { name: "Relay pr comment to pr close",                     event: "pull_request_review", jobs: ["close-pr"] },
-      { name: "Relay pr close to end",                            event: "pull_request",        jobs: ["observe"] }
+      { name: "Relay pr close to end",                            event: "pull_request",        jobs: ["observe"] },
+      { name: "Relay push to api commit",                         event: "push",                jobs: ["commit"] },
+      { name: "Relay api commit to end",                          event: "push",                jobs: ["finish"] }
     ] as $workflows
   | ($workflows | map(.jobs[]) | unique) as $jobnames
   | ($S | map(select((.type == "workflow" and (.name | startswith("Relay "))) or (.type == "job" and ([.name] | inside($jobnames)))))) as $R
@@ -68,7 +70,10 @@ problems="$(jq -r --arg level "$level" '
       { from: "Relay issue comment to issue close",             to: "Relay issue close to pr open",                   job: "close-issue",         exact: false },
       { from: "Relay issue close to pr open",                   to: "Relay pr open to pr comment",                    job: "open-pr",             exact: false },
       { from: "Relay pr open to pr comment",                    to: "Relay pr comment to pr close",                   job: "comment-pr",          exact: false },
-      { from: "Relay pr comment to pr close",                   to: "Relay pr close to end",                          job: "close-pr",            exact: false }
+      { from: "Relay pr comment to pr close",                   to: "Relay pr close to end",                          job: "close-pr",            exact: false },
+      # the push of this one is a commit created via the api (tree, commit, ref update), not a git push
+      { from: "Relay workflow run to push",                     to: "Relay push to api commit",                       job: "push",                exact: false },
+      { from: "Relay push to api commit",                       to: "Relay api commit to end",                        job: "commit",              exact: false }
     ] as $edges
   # at the level low the steps are not instrumented (OTEL_GITHUB_INJECT_STEP=FALSE, decorate_action.sh runs the step bare), and the context
   # is injected by the instrumented gh/git/curl calls within the steps. So only the workflow run hop (the workflow span parents to the
