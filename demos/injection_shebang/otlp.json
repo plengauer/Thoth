@@ -18,19 +18,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.61.1"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "5a63675c-54eb-43a9-9d1d-39583faee31d"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -60,31 +48,31 @@
           {
             "key": "cloud.region",
             "value": {
-              "stringValue": "centralus"
+              "stringValue": "eastus"
             }
           },
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/568248ca-7c30-4686-b991-00f308e5d14f/resourceGroups/azure-centralus-general-568248ca-7c30-4686-b991-00f308e5d14f/providers/Microsoft.Compute/virtualMachines/KXOx4GVo2PmHUP"
+              "stringValue": "/subscriptions/931835e5-eb58-4e1b-9a1c-781fb1ed0776/resourceGroups/azure-eastus-general-931835e5-eb58-4e1b-9a1c-781fb1ed0776/providers/Microsoft.Compute/virtualMachines/ka1z831HEcDMw1"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "c413f4cd-93f5-4775-b53d-18465963ff28"
+              "stringValue": "00ffbcb7-6b75-4b47-8525-25b67d72de78"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "KXOx4GVo2PmHUP"
+              "stringValue": "ka1z831HEcDMw1"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v7"
+              "stringValue": "Standard_D4ads_v5"
             }
           },
           {
@@ -96,19 +84,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "00ffbcb7-6b75-4b47-8525-25b67d72de78"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "3575"
+              "intValue": "3696"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "2814"
+              "intValue": "2815"
             }
           },
           {
@@ -156,13 +150,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "0.5.12-6ubuntu5"
+              "stringValue": "0.5.12-12ubuntu3"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": ""
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -171,18 +171,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.61.1"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "92c804f34b59eb5a",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "432c13feb9830901",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "test -n",
               "kind": 1,
-              "startTimeUnixNano": "1787425161512392448",
-              "endTimeUnixNano": "1787425161517947648",
+              "startTimeUnixNano": "1797191284292677888",
+              "endTimeUnixNano": "1797191284307761920",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -226,14 +226,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "d7153616c5d7e1d5",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "97dee4a931728579",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "getopts as whichopts",
               "kind": 1,
-              "startTimeUnixNano": "1787425161519725824",
-              "endTimeUnixNano": "1787425161524590848",
+              "startTimeUnixNano": "1797191284313558272",
+              "endTimeUnixNano": "1797191284326930176",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -277,14 +277,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "06f7c1f40b6119ef",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "95c1e86a717d5426",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ 1 -eq 0 ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161526375936",
-              "endTimeUnixNano": "1787425161531073792",
+              "startTimeUnixNano": "1797191284332516352",
+              "endTimeUnixNano": "1797191284345674240",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -328,14 +328,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "a09a2f4c66bca37d",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "e7ae5f4eae73fe98",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /snap/bin ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161532850176",
-              "endTimeUnixNano": "1787425161537498112",
+              "startTimeUnixNano": "1797191284351156992",
+              "endTimeUnixNano": "1797191284364515072",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -379,14 +379,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "ee504b2acb5e1c92",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "78283ad2ce345e3b",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /snap/bin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161539166464",
-              "endTimeUnixNano": "1787425161543861760",
+              "startTimeUnixNano": "1797191284369977600",
+              "endTimeUnixNano": "1797191284383171840",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -430,14 +430,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "6aa380f00a5cdd38",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "dc2e8051acf0148f",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /home/runner/.local/bin ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161545539072",
-              "endTimeUnixNano": "1787425161550124544",
+              "startTimeUnixNano": "1797191284388682752",
+              "endTimeUnixNano": "1797191284401878528",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -481,14 +481,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "ff99b8e61c6dfc23",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "07e36d999ec5777b",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /home/runner/.local/bin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161551804672",
-              "endTimeUnixNano": "1787425161556533248",
+              "startTimeUnixNano": "1797191284407417088",
+              "endTimeUnixNano": "1797191284420791296",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -532,14 +532,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "d0c60a384e83744b",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "e3a40ff1f8472d85",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /opt/pipx_bin ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161558173184",
-              "endTimeUnixNano": "1787425161562850816",
+              "startTimeUnixNano": "1797191284426496512",
+              "endTimeUnixNano": "1797191284439925760",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -583,14 +583,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "d79143c4e0e0ef13",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "f65c09d5883157b4",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /opt/pipx_bin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161564623104",
-              "endTimeUnixNano": "1787425161569500672",
+              "startTimeUnixNano": "1797191284445486592",
+              "endTimeUnixNano": "1797191284458800640",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -634,14 +634,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "ab23c57d7188e5af",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "1ddfdc7ffab51c82",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /home/runner/.cargo/bin ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161571271936",
-              "endTimeUnixNano": "1787425161576233472",
+              "startTimeUnixNano": "1797191284464378624",
+              "endTimeUnixNano": "1797191284477552896",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -685,14 +685,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "64c58c9bd907940a",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "19158b1c40c9a424",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /home/runner/.cargo/bin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161578055424",
-              "endTimeUnixNano": "1787425161582912768",
+              "startTimeUnixNano": "1797191284482945536",
+              "endTimeUnixNano": "1797191284496098304",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -736,14 +736,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "d746bf2fb830629a",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "bec4ba6e5b9a6e03",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /home/runner/.config/composer/vendor/bin ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161584738560",
-              "endTimeUnixNano": "1787425161589601792",
+              "startTimeUnixNano": "1797191284501592832",
+              "endTimeUnixNano": "1797191284514814464",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -787,14 +787,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "5ce629591751e794",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "198fb1665239a92a",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /home/runner/.config/composer/vendor/bin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161591455232",
-              "endTimeUnixNano": "1787425161596280320",
+              "startTimeUnixNano": "1797191284520295936",
+              "endTimeUnixNano": "1797191284533514752",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -838,14 +838,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "d63c98181012c3c0",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "c759437e7ad0cc47",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /usr/local/.ghcup/bin ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161598047744",
-              "endTimeUnixNano": "1787425161602783744",
+              "startTimeUnixNano": "1797191284538991616",
+              "endTimeUnixNano": "1797191284552226816",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -889,14 +889,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "f7ad90a18c935b65",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "c0c1ed2f0923435d",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /usr/local/.ghcup/bin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161604530944",
-              "endTimeUnixNano": "1787425161609371392",
+              "startTimeUnixNano": "1797191284557991680",
+              "endTimeUnixNano": "1797191284571468032",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -940,14 +940,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "a090d09a75ab7396",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "effc245a6cef8313",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /home/runner/.dotnet/tools ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161611220736",
-              "endTimeUnixNano": "1787425161616052224",
+              "startTimeUnixNano": "1797191284577083136",
+              "endTimeUnixNano": "1797191284590454784",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -991,14 +991,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "b2402b9662232d4f",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "94cdd347b7222558",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /home/runner/.dotnet/tools/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161617842688",
-              "endTimeUnixNano": "1787425161622770688",
+              "startTimeUnixNano": "1797191284595931904",
+              "endTimeUnixNano": "1797191284609022208",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1042,14 +1042,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "a53023be67f4e456",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "651787f4130c4323",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /usr/local/sbin ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161624559104",
-              "endTimeUnixNano": "1787425161629485568",
+              "startTimeUnixNano": "1797191284614474752",
+              "endTimeUnixNano": "1797191284627589376",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1093,14 +1093,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "5941b9e299205647",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "f303fa2a0299588e",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /usr/local/sbin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161631341568",
-              "endTimeUnixNano": "1787425161636203776",
+              "startTimeUnixNano": "1797191284633110272",
+              "endTimeUnixNano": "1797191284646611712",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1144,14 +1144,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "44f4c3122b2483bf",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "dfc1b8f5825708a7",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /usr/local/bin ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161637998080",
-              "endTimeUnixNano": "1787425161642928896",
+              "startTimeUnixNano": "1797191284652024320",
+              "endTimeUnixNano": "1797191284665153280",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1195,14 +1195,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "0c91201fb3bf067a",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "0a55339e9dd66431",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /usr/local/bin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161644730368",
-              "endTimeUnixNano": "1787425161649679616",
+              "startTimeUnixNano": "1797191284670607104",
+              "endTimeUnixNano": "1797191284683743744",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1246,14 +1246,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "5544fbaa436c929f",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "b60e4e465142a162",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /usr/sbin ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161651384832",
-              "endTimeUnixNano": "1787425161656292608",
+              "startTimeUnixNano": "1797191284689118464",
+              "endTimeUnixNano": "1797191284702150656",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1297,14 +1297,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "eb97900c5a508a22",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "e921cd48e3db9b33",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /usr/sbin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161658074624",
-              "endTimeUnixNano": "1787425161662963200",
+              "startTimeUnixNano": "1797191284707721216",
+              "endTimeUnixNano": "1797191284720878592",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1348,14 +1348,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "fafbc3704a0cc454",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "4e630698f5827174",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -z /usr/bin ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161664782592",
-              "endTimeUnixNano": "1787425161669660416",
+              "startTimeUnixNano": "1797191284726431488",
+              "endTimeUnixNano": "1797191284739636992",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1399,14 +1399,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "9f9210d96cc46ab4",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "bcb4ffdcf6150f16",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -f /usr/bin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161671484416",
-              "endTimeUnixNano": "1787425161676245760",
+              "startTimeUnixNano": "1797191284745177856",
+              "endTimeUnixNano": "1797191284758532096",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1448,14 +1448,14 @@
               "status": {}
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "197e948fb002f5cd",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "fecf68d4c585d2d4",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ -x /usr/bin/bash ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161678086144",
-              "endTimeUnixNano": "1787425161682945280",
+              "startTimeUnixNano": "1797191284764079616",
+              "endTimeUnixNano": "1797191284777300736",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1497,14 +1497,14 @@
               "status": {}
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "442cb55ef1f84f99",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "c4a0967f3e972772",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ 0 -eq 1 ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161684779776",
-              "endTimeUnixNano": "1787425161689571840",
+              "startTimeUnixNano": "1797191284782865152",
+              "endTimeUnixNano": "1797191284795910912",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1548,14 +1548,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "6d6c8ec1cd0ce882",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "b5d0bfbc51917524",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ 0 -eq 1 ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161691465984",
-              "endTimeUnixNano": "1787425161696404992",
+              "startTimeUnixNano": "1797191284801440000",
+              "endTimeUnixNano": "1797191284814258688",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1599,14 +1599,14 @@
               }
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "a852c9656b5f2623",
-              "parentSpanId": "271dfe47d58bd6dd",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "0657aac878fad9e0",
+              "parentSpanId": "fe2b49bdb79a491b",
               "flags": 768,
               "name": "[ 0 -ne 0 ]",
               "kind": 1,
-              "startTimeUnixNano": "1787425161698287104",
-              "endTimeUnixNano": "1787425161703142144",
+              "startTimeUnixNano": "1797191284819769088",
+              "endTimeUnixNano": "1797191284832802048",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1671,19 +1671,7 @@
           {
             "key": "telemetry.sdk.version",
             "value": {
-              "stringValue": "5.61.1"
-            }
-          },
-          {
-            "key": "service.instance.id",
-            "value": {
-              "stringValue": "e0a3f759-23b4-4cf4-998e-66ed73508a65"
-            }
-          },
-          {
-            "key": "service.name",
-            "value": {
-              "stringValue": "unknown_service"
+              "stringValue": "5.69.0"
             }
           },
           {
@@ -1713,31 +1701,31 @@
           {
             "key": "cloud.region",
             "value": {
-              "stringValue": "centralus"
+              "stringValue": "eastus"
             }
           },
           {
             "key": "cloud.resource_id",
             "value": {
-              "stringValue": "/subscriptions/568248ca-7c30-4686-b991-00f308e5d14f/resourceGroups/azure-centralus-general-568248ca-7c30-4686-b991-00f308e5d14f/providers/Microsoft.Compute/virtualMachines/KXOx4GVo2PmHUP"
+              "stringValue": "/subscriptions/931835e5-eb58-4e1b-9a1c-781fb1ed0776/resourceGroups/azure-eastus-general-931835e5-eb58-4e1b-9a1c-781fb1ed0776/providers/Microsoft.Compute/virtualMachines/ka1z831HEcDMw1"
             }
           },
           {
             "key": "host.id",
             "value": {
-              "stringValue": "c413f4cd-93f5-4775-b53d-18465963ff28"
+              "stringValue": "00ffbcb7-6b75-4b47-8525-25b67d72de78"
             }
           },
           {
             "key": "host.name",
             "value": {
-              "stringValue": "KXOx4GVo2PmHUP"
+              "stringValue": "ka1z831HEcDMw1"
             }
           },
           {
             "key": "host.type",
             "value": {
-              "stringValue": "Standard_D4ds_v7"
+              "stringValue": "Standard_D4ads_v5"
             }
           },
           {
@@ -1749,19 +1737,25 @@
           {
             "key": "os.version",
             "value": {
-              "stringValue": "6.17.0-1022-azure"
+              "stringValue": "7.0.0-1020-azure"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "00ffbcb7-6b75-4b47-8525-25b67d72de78"
             }
           },
           {
             "key": "process.pid",
             "value": {
-              "intValue": "2814"
+              "intValue": "2815"
             }
           },
           {
             "key": "process.parent_pid",
             "value": {
-              "intValue": "2710"
+              "intValue": "2714"
             }
           },
           {
@@ -1809,13 +1803,19 @@
           {
             "key": "process.runtime.version",
             "value": {
-              "stringValue": "5.2.21-2ubuntu4"
+              "stringValue": "5.3-2ubuntu1"
             }
           },
           {
             "key": "process.runtime.options",
             "value": {
               "stringValue": "ehB"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service"
             }
           }
         ]
@@ -1824,18 +1824,18 @@
         {
           "scope": {
             "name": "shell",
-            "version": "5.61.1"
+            "version": "5.69.0"
           },
           "spans": [
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "271dfe47d58bd6dd",
-              "parentSpanId": "845c4a5a76648d27",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "fe2b49bdb79a491b",
+              "parentSpanId": "a67488ed6ca6070b",
               "flags": 768,
               "name": "/bin/sh /usr/bin/which bash",
               "kind": 1,
-              "startTimeUnixNano": "1787425161084318720",
-              "endTimeUnixNano": "1787425161704474368",
+              "startTimeUnixNano": "1797191283549256960",
+              "endTimeUnixNano": "1797191284834836224",
               "attributes": [
                 {
                   "key": "shell.command_line",
@@ -1895,13 +1895,13 @@
               "status": {}
             },
             {
-              "traceId": "309a0cd1e52324096ac7ce89868cc320",
-              "spanId": "845c4a5a76648d27",
+              "traceId": "0a145e34a8a98070d3f986ba1c571864",
+              "spanId": "a67488ed6ca6070b",
               "flags": 256,
               "name": "bash -e demo.sh",
               "kind": 2,
-              "startTimeUnixNano": "1787425161078716416",
-              "endTimeUnixNano": "1787425161704724224",
+              "startTimeUnixNano": "1797191283538434816",
+              "endTimeUnixNano": "1797191284835289088",
               "status": {}
             }
           ]
