@@ -42,6 +42,23 @@ CLIENT
 fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/issues/5', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state: 'closed' }) }).then(response => response.text());
 fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/issues/5/labels/wontfix', { method: 'DELETE' }).then(response => response.text());
 CLIENT
+\cat >"$dir"/refs.js <<'CLIENT'
+const sha = (character) => character.repeat(40);
+const api = process.env.GITHUB_API_URL + '/repos/octocat/hello-world/git/refs';
+const other = process.env.GITHUB_API_URL + '/repos/someone/else/git/refs';
+const headers = { 'content-type': 'application/json' };
+(async () => {
+  await fetch(api, { method: 'POST', headers, body: JSON.stringify({ ref: 'refs/heads/new', sha: sha('a') }) }).then(response => response.text());
+  const body = JSON.stringify({ sha: sha('B'), force: true });
+  await new Promise(resolve => {
+    const request = require('http').request(api + '/heads/existing', { method: 'PATCH', headers: { ...headers, 'content-length': Buffer.byteLength(body) } }, response => { response.resume(); response.on('end', resolve); });
+    request.end(body);
+  });
+  await fetch(api + '/heads/invalid', { method: 'PATCH', headers, body: JSON.stringify({ sha: 'not-a-sha' }) }).then(response => response.text());
+  await fetch(other, { method: 'POST', headers, body: JSON.stringify({ ref: 'refs/heads/foreign', sha: sha('c') }) }).then(response => response.text());
+  await fetch(api + '/heads/existing', { method: 'GET' }).then(response => response.text());
+})();
+CLIENT
 \cat >"$dir"/functions.sh <<'FUNCTIONS'
 cache_save() { printf '%s %s\n' "$1" "$(cat "$2"/traceparent)" >>"$KEYS_FILE"; }
 FUNCTIONS
@@ -100,4 +117,13 @@ for deep in FALSE TRUE; do
     'opentelemetry context issue labeled 42 other' 'opentelemetry context pr labeled 42 other' \
     'opentelemetry context issue unlabeled 5 wontfix' 'opentelemetry context pr unlabeled 5 wontfix' \
     'opentelemetry context pr review_requested 7 alice' | sort)" "$(cut -d ' ' -f 1-6 "$dir"/keys | sed 's/ 00-.*//' | sort)"
+done
+
+# the sha of a ref that is created or moved via the API is the one of the push, the registered key is only the sha
+for deep in FALSE TRUE; do
+  export OTEL_SHELL_CONFIG_INJECT_DEEP="$deep"
+  : >"$dir"/keys
+  rm -f "$dir"/requests
+  node "$dir"/refs.js
+  assert_equals "$(\printf '%s\n' "opentelemetry context content push $(\printf 'a%.0s' $(seq 40))" "opentelemetry context content push $(\printf 'b%.0s' $(seq 40))" | sort)" "$(cut -d ' ' -f 1-6 "$dir"/keys | sort)"
 done
