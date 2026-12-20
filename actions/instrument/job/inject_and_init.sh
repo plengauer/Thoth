@@ -200,12 +200,13 @@ if [ "$INPUT_CACHE" = "true" ]; then
     echo "cache_restored=false" >>"$GITHUB_OUTPUT"
     echo "cache_restored=false" >>"$GITHUB_STATE"
   fi
-  [ "$(find /var/cache/apt/archives/ -name '*.deb' | wc -l)" -gt 0 ] || write_back_cache=TRUE
+  [ "$(sudo find /var/cache/opentelemetry_shell/packages/ -name '*.deb' 2>/dev/null | wc -l)" -gt 0 ] || write_back_cache=TRUE
   # hand the restored wheelhouse to the debian postinst so its pip installs can resolve fully offline (it falls back to the network on its own if the wheelhouse is incomplete)
   if [ -n "$(sudo find /var/cache/opentelemetry_shell/wheels -maxdepth 1 -name '*.whl' 2>/dev/null | head -n 1)" ]; then export OTEL_SHELL_CONFIG_INSTALL_PIP_FIND_LINKS=/var/cache/opentelemetry_shell/wheels; fi
+  [ ! -f /etc/apt/apt.conf.d/docker-clean ] || sudo mv /etc/apt/apt.conf.d/docker-clean /etc/apt/apt.conf.d/docker-clean.disabled
 fi
 install_deb() { sudo_e -H apt-get -o Dpkg::Options::=--force-unsafe-io "$@" || { sudo apt-get update && sudo_e -H apt-get -o Dpkg::Options::=--force-unsafe-io "$@"; }; } # runners are ephemeral, dpkg does not need to fsync every unpacked file
-deb_file="$(sudo find /var/cache/apt/archives/ -maxdepth 1 -name 'opentelemetry-shell_*.deb' 2>/dev/null | sort -V | tail -n 1)"
+deb_file="$(sudo find /var/cache/opentelemetry_shell/packages/ -maxdepth 1 -name 'opentelemetry-shell_*.deb' 2>/dev/null | sort -V | tail -n 1)"
 if [ "$INPUT_CACHE" = "true" ] && [ -z "$deb_file" ]; then write_back_cache=TRUE; fi
 if ! type otel.sh && [ -n "$deb_file" ] && [ -r "$deb_file" ]; then
   echo "::debug::Cached debian file found ..."
@@ -238,19 +239,20 @@ if ! type otel.sh && [ -n "$deb_file" ] && [ -r "$deb_file" ]; then
 fi
 bash -e -o pipefail ../shared/install.sh perl curl wget jq sed unzip parallel 'node;nodejs' npm 'gcc;build-essential'
 if ! type otelcol-contrib; then
-  if ! [ -r /var/cache/apt/archives/otelcol-contrib.deb ]; then
+  if ! [ -r /var/cache/opentelemetry_shell/packages/otelcol-contrib.deb ]; then
+    sudo mkdir -p /var/cache/opentelemetry_shell/packages
     GITHUB_REPOSITORY=open-telemetry/opentelemetry-collector-releases gh_release v"$(cat Dockerfile | grep '^FROM ' | cut -d ' ' -f 2- | cut -d : -f 2)" | jq '.assets[] | select(.name | endswith(".deb")) | [ .name, .url ] | @tsv' -r | grep contrib | grep linux | grep "$(arch | sed 's/x86_64/amd64/g' | sed 's/aarch64/arm64/g' | sed 's/le$/el/g')" | head -n 1 | cut -d $'\t' -f 2 |
-      xargs -I '{}' wget -q --header "Authorization: Bearer $INPUT_GITHUB_TOKEN" --header "Accept: application/octet-stream" '{}' -O - | sudo tee /var/cache/apt/archives/otelcol-contrib.deb >/dev/null
+      xargs -I '{}' wget -q --header "Authorization: Bearer $INPUT_GITHUB_TOKEN" --header "Accept: application/octet-stream" '{}' -O - | sudo tee /var/cache/opentelemetry_shell/packages/otelcol-contrib.deb >/dev/null
   fi
   if [ "${FAST_DEB_INSTALL:-FALSE}" = TRUE ]; then # lets assume no install scripts or dependencies or triggers
     extract_dir="$(mktemp -d)"
-    run eval dpkg-deb --extract /var/cache/apt/archives/otelcol-contrib.deb "$extract_dir" '&&' sudo mv "$extract_dir"/usr/bin/otelcol-contrib /usr/bin '&&' rm -rf "$extract_dir"
+    run eval dpkg-deb --extract /var/cache/opentelemetry_shell/packages/otelcol-contrib.deb "$extract_dir" '&&' sudo mv "$extract_dir"/usr/bin/otelcol-contrib /usr/bin '&&' rm -rf "$extract_dir"
   else
-    run eval install_deb install -y /var/cache/apt/archives/otelcol-contrib.deb '&&' '(' sudo systemctl stop otelcol-contrib.service '&&' sudo systemctl disable otelcol-contrib.service '||' true ')'
+    run eval install_deb install -y /var/cache/opentelemetry_shell/packages/otelcol-contrib.deb '&&' '(' sudo systemctl stop otelcol-contrib.service '&&' sudo systemctl disable otelcol-contrib.service '||' true ')'
   fi
 fi
 if [ "${write_back_cache:-FALSE}" = TRUE ] && [ -n "${cache_key:-}" ]; then
-  run cache_save "$cache_key" '/var/cache/apt/archives/*.deb' /root/.cache/pip /root/.cache/uv '/var/cache/opentelemetry_shell/wheels/*.whl' || echo "::debug::Dependency cache save was unavailable."
+  run cache_save "$cache_key" '/var/cache/apt/archives/*.deb' '/var/cache/opentelemetry_shell/packages/*.deb' /root/.cache/pip /root/.cache/uv '/var/cache/opentelemetry_shell/wheels/*.whl' || echo "::debug::Dependency cache save was unavailable."
 fi
 echo "::endgroup::"
 
@@ -445,6 +447,7 @@ if [ -n "$repo_property_attributes" ]; then
   export OTEL_RESOURCE_ATTRIBUTES="${OTEL_RESOURCE_ATTRIBUTES},${repo_property_attributes}"
 fi
 wait
+[ ! -f /etc/apt/apt.conf.d/docker-clean.disabled ] || sudo mv /etc/apt/apt.conf.d/docker-clean.disabled /etc/apt/apt.conf.d/docker-clean
 if [ "${OTEL_PRECOMPUTE_RESOURCE_ATTRIBUTES:-TRUE}" = TRUE ]; then
   resource_attributes_file="$(mktemp)"
   printf 'INIT\nDUMP_RESOURCE_ATTRIBUTES %s\n' "$resource_attributes_file" | /opt/opentelemetry_shell/venv/bin/python /usr/share/opentelemetry_shell/sdk.py shell "$(cat ../../../VERSION)"
