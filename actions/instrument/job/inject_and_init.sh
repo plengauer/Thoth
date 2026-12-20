@@ -235,7 +235,7 @@ if ! type otelcol-contrib; then
   fi
 fi
 if [ "${write_back_cache:-FALSE}" = TRUE ] && [ -n "${cache_key:-}" ]; then
-  run cache_save "$cache_key" '/var/cache/apt/archives/*.deb' '/var/cache/opentelemetry_shell/packages/*.deb' /root/.cache/pip /root/.cache/uv '/var/cache/opentelemetry_shell/wheels/*.whl' || echo "::debug::Dependency cache save was unavailable."
+  run cache_save_privileged "$cache_key" '/var/cache/apt/archives/*.deb' '/var/cache/opentelemetry_shell/packages/*.deb' /root/.cache/pip /root/.cache/uv '/var/cache/opentelemetry_shell/wheels/*.whl' || echo "::debug::Dependency cache save was unavailable."
 fi
 echo "::endgroup::"
 
@@ -620,7 +620,7 @@ root4job_end() {
   exec 1>/tmp/opentelemetry_shell.github.debug.log
   exec 2>/tmp/opentelemetry_shell.github.debug.log
   rm /tmp/opentelemetry_shell.github.observe_rate_limits
-  [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || cache_save "$INSTRUMENTATION_CACHE_KEY" '/tmp/*.aliases' &>/dev/null &
+  [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || cache_save_privileged "$INSTRUMENTATION_CACHE_KEY" '/tmp/*.aliases' &>/dev/null &
 
   if [ -f /tmp/opentelemetry_shell.github.error ]; then local conclusion=failure; else local conclusion=success; fi
   otel_span_attribute_typed "$span_handle" string github.actions.conclusion="$conclusion"

@@ -189,7 +189,7 @@ export -f cache_restore
 # template: https://github.com/actions/toolkit/blob/main/packages/cache/src/cache.ts
 cache_save() {
   local key="$1" version="$(printf '%s' "${*:2}" | sha256sum | cut -d ' ' -f 1)" archive="$(mktemp)" url
-  printf '%s\n' "${@:2}" | while read -r pattern; do sudo bash -c 'compgen -G "$1"' _ "$pattern"; done | sudo xargs -d '\n' -r tar -C / -P --use-compress-program='zstd -T0 --long=30' -cf "$archive"
+  printf '%s\n' "${@:2}" | while read -r pattern; do compgen -G "$pattern"; done | xargs -d '\n' -r tar -C / -P --use-compress-program='zstd -T0 --long=30' -cf "$archive"
   url="$(jq -cn --arg key "$key" --arg version "$version" '{ key: $key, version: $version }' | _gh_results_call CacheService/CreateCacheEntry | jq -r 'select(.ok) | .signed_upload_url // .signedUploadUrl // empty')"
   local status=1
   [ -s "$archive" ] && [ -n "$url" ] && _gh_results_upload "$url" "$archive" && jq -cn --arg key "$key" --arg version "$version" --arg size "$(stat -c %s "$archive")" '{ key: $key, version: $version, size_bytes: $size }' | _gh_results_call CacheService/FinalizeCacheEntryUpload | jq -e '.ok' >/dev/null && status=0
@@ -197,3 +197,9 @@ cache_save() {
   return $status
 }
 export -f cache_save
+
+# like cache_save, but able to read root-owned paths (cache_save itself never uses sudo, so it works for unprivileged users and in containers without sudo)
+cache_save_privileged() {
+  sudo -E bash -c "$(declare -f _gh_results_call _gh_results_upload cache_save); cache_save \"\$@\"" bash "$@"
+}
+export -f cache_save_privileged
