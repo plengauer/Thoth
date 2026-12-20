@@ -155,11 +155,19 @@ runs:
         INPUT_GITHUB_TOKEN: ${{ inputs.github_token }}
         ACTION_VERSION: ${{ steps.determine-instrumentation-version.outputs.version }}
       run: |
+        dbg() { /usr/bin/env true "ZZDBG $*"; } # TEMP-DEBUG
+        trap 'dbg "ERR line=$LINENO rc=$? cmd=$BASH_COMMAND"' ERR # TEMP-DEBUG
+        trap 'dbg "EXIT rc=$?"' EXIT # TEMP-DEBUG
+        dbg "start gap=$GITHUB_ACTION_PATH repo=$GITHUB_REPOSITORY av=$ACTION_VERSION bash=$BASH_VERSION opts=$-" # TEMP-DEBUG
         case "$GITHUB_REPOSITORY" in .|./*) exit 0 ;; esac
         [ -n "$ACTION_VERSION" ] || exit 0
+        dbg "before-source exists=$(ls -la "$GITHUB_ACTION_PATH/../shared/github.sh" 2>&1)" # TEMP-DEBUG
         . "$GITHUB_ACTION_PATH/../shared/github.sh"
+        dbg "after-source" # TEMP-DEBUG
         ref="$(printf '%s' "$ACTION_VERSION" | jq -sRr @uri)"
+        dbg "after-ref ref=$ref" # TEMP-DEBUG
         version="$(gh_curl "/contents/VERSION?ref=$ref" | jq -r '.content | @base64d' || true)"
+        dbg "after-curl version=$version" # TEMP-DEBUG
         if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
           echo "version=v$version" >> "$GITHUB_OUTPUT"
         fi
