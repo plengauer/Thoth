@@ -38,7 +38,6 @@ public final class SubprocessInjectionAgent {
             .installOn(instrumentation);
     }
 
-    // Maps propagation header names (traceparent, tracestate, baggage) to environment variables
     public static final class EnvironmentSetter implements TextMapSetter<Map<String, String>> {
         @Override
         public void set(Map<String, String> environment, String key, String value) {
@@ -79,9 +78,7 @@ public final class SubprocessInjectionAgent {
                 SpanContext spanContext = Span.current().getSpanContext();
                 String propagators = System.getenv("OTEL_PROPAGATORS");
                 for (String propagator : (propagators == null || propagators.isEmpty() ? "tracecontext,baggage" : propagators).split(",")) {
-                    // an invalid span context (no active span) must not be injected, it would overwrite an inherited valid one
                     if ("tracecontext".equals(propagator)) {
-                        // injects TRACEPARENT and TRACESTATE, and skips invalid span contexts
                         W3CTraceContextPropagator.getInstance().inject(Context.current(), environment, new EnvironmentSetter());
                     } else if ("b3".equals(propagator) && spanContext.isValid()) {
                         environment.put("B3", String.format("%s-%s-%s", spanContext.getTraceId(), spanContext.getSpanId(), spanContext.isSampled() ? "1" : "0"));
