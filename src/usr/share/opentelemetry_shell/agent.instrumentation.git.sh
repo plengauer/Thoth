@@ -98,6 +98,7 @@ _otel_github_context_save() {
     # the upload must never block the push for long, e.g. if the cache service is not reachable (the timeout is not available everywhere, then there is none)
     local timeout_command=
     \command -v timeout 1>/dev/null 2>/dev/null && timeout_command=timeout # SKIP_DEPENDENCY_CHECK
+    # shellcheck disable=SC2016 # the script is meant to be expanded by the inner shell
     if \[ -n "$timeout_command" ]; then
       \timeout 60 bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "$key" "$context_dir" 1>/dev/null 2>/dev/null || \true # SKIP_DEPENDENCY_CHECK
     else
