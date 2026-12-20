@@ -96,7 +96,9 @@ _otel_github_context_save() {
     { \[ -z "$b3" ] || \printf '%s\n' "$b3" >"$context_dir"/b3; } 2>/dev/null &&
     { \[ -z "$baggage" ] || \printf '%s\n' "$baggage" >"$context_dir"/baggage; } 2>/dev/null; then
     # the upload must never block the push for long, e.g. if the cache service is not reachable (the timeout is not available everywhere, then there is none)
-    if \command -v timeout 1>/dev/null 2>/dev/null; then # SKIP_DEPENDENCY_CHECK
+    local timeout_command=
+    \command -v timeout 1>/dev/null 2>/dev/null && timeout_command=timeout # SKIP_DEPENDENCY_CHECK
+    if \[ -n "$timeout_command" ]; then
       \timeout 60 bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "$key" "$context_dir" 1>/dev/null 2>/dev/null || \true # SKIP_DEPENDENCY_CHECK
     else
       \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "$key" "$context_dir" 1>/dev/null 2>/dev/null || \true # SKIP_DEPENDENCY_CHECK
