@@ -175,7 +175,10 @@ function register_ref(path, text, carrier) {
     if (process.env.GITHUB_REPOSITORY && (match[1] + '/' + match[2]).toLowerCase() != process.env.GITHUB_REPOSITORY.toLowerCase()) return;
     const json = JSON.parse(text) || {};
     if (typeof json.sha != 'string' || !/^[0-9a-f]{40}([0-9a-f]{24})?$/i.test(json.sha)) return;
-    save_context(carrier, 'content', 'push', json.sha);
+    // the context is registered for the ref and the commit, like the shell instrumentation does it for git push
+    const ref = match[3] ? 'refs' + decodeURIComponent(match[3]) : json.ref;
+    if (typeof ref != 'string' || !ref.startsWith('refs/')) return;
+    save_context(carrier, 'content', 'push', ref, json.sha);
   } catch (err) {
   }
 }

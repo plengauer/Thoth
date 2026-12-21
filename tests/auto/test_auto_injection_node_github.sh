@@ -119,11 +119,11 @@ for deep in FALSE TRUE; do
     'opentelemetry context pr review_requested 7 alice' | sort)" "$(cut -d ' ' -f 1-6 "$dir"/keys | sed 's/ 00-.*//' | sort)"
 done
 
-# the sha of a ref that is created or moved via the API is the one of the push, the registered key is only the sha
+# the sha of a ref that is created or moved via the API is the one of the push, the registered key is the ref and the sha
 for deep in FALSE TRUE; do
   export OTEL_SHELL_CONFIG_INJECT_DEEP="$deep"
   : >"$dir"/keys
   rm -f "$dir"/requests
   node "$dir"/refs.js
-  assert_equals "$(\printf '%s\n' "opentelemetry context content push $(\printf 'a%.0s' $(seq 40))" "opentelemetry context content push $(\printf 'b%.0s' $(seq 40))" | sort)" "$(sed 's/ 00-.*//' "$dir"/keys | sort)"
+  assert_equals "$(\printf '%s\n' "opentelemetry context content push refs/heads/new $(\printf 'a%.0s' $(seq 40))" "opentelemetry context content push refs/heads/existing $(\printf 'b%.0s' $(seq 40))" | sort)" "$(sed 's/ 00-.*//' "$dir"/keys | sort)"
 done

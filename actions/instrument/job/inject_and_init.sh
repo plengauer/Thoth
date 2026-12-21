@@ -468,12 +468,12 @@ resolve_caller_context() {
       rm -rf "$triggering_run_dir"
       ;;
     push)
-      # an instrumented git push in github actions saves its context under the pushed commit, see the git instrumentation
-      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then cache_keys="$(context_cache_key content push "$GITHUB_SHA")"; fi
+      # an instrumented git push in github actions saves its context under the pushed ref and commit, see the git instrumentation
+      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then cache_keys="$(context_cache_key content push "$GITHUB_REF" "$GITHUB_SHA")"; fi
       ;;
     check_suite)
       # actions only runs workflows when a check suite of another app completes, which ran for a pushed commit
-      cache_keys="$(context_cache_key content push "$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"
+      cache_keys="$(context_cache_key content push "refs/heads/$(jq -r '.check_suite.head_branch // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" "$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"
       ;;
     repository_dispatch | workflow_dispatch)
       caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
@@ -490,7 +490,7 @@ resolve_caller_context() {
       body_path=.pull_request.body actions='opened edited' event_thing=pr
       event_number="$(jq -r '.pull_request.number // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
       # a synchronize is caused by a push to the head branch, so its context is the one of the pushed head commit (GITHUB_SHA is the merge commit)
-      if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then cache_keys="$(context_cache_key content push "$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"; fi
+      if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then cache_keys="$(context_cache_key content push "refs/heads/$(jq -r '.pull_request.head.ref // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" "$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"; fi
       ;;
     pull_request_review) body_path=.review.body actions='submitted edited' ;;
     release) body_path=.release.body actions='published created released prereleased edited' ;;

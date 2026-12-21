@@ -27,14 +27,14 @@ export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
 
 registered_context() {
-  local key="opentelemetry context content push $1"
+  local key="opentelemetry context content push $1 $2"
   local hash="$(\printf '%s' "$key" | \sha256sum | \cut -d ' ' -f 1)"
-  \zstd -q -d --long=30 -c "$dir/blobs/$hash" | \tar -P -xOf - /tmp/opentelemetry_shell.github.context/"$hash"/"$2"
+  \zstd -q -d --long=30 -c "$dir/blobs/$hash" | \tar -P -xOf - /tmp/opentelemetry_shell.github.context/"$hash"/"$3"
 }
 
 assert_registered() {
   local span="$(resolve_span ".name == \"$1\"")"
-  assert_equals "00-$(\echo "$span" | jq -r '.context.trace_id' | cut -d x -f 2)-$(\echo "$span" | jq -r '.context.span_id' | cut -d x -f 2)" "$(registered_context "$2" traceparent | cut -d - -f 1-3)"
+  assert_equals "00-$(\echo "$span" | jq -r '.context.trace_id' | cut -d x -f 2)-$(\echo "$span" | jq -r '.context.span_id' | cut -d x -f 2)" "$(registered_context "$2" "$3" traceparent | cut -d - -f 1-3)"
 }
 
 # outside of github actions, without the runtime token, or without the cache functions of the job-level instrumentation, nothing is registered
@@ -54,17 +54,29 @@ $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" :refs/heads/a
 $TEST_SHELL auto/git.sh -C "$dir/local" push -q --tags "$dir/remote.git"
 assert_equals "" "$(\cat "$dir/keys")"
 
-# the source of a refspec is registered, the context is the one of the push
+# the source of a refspec is registered for the destination ref, the context is the one of the push
 $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD~1:refs/heads/d
-assert_equals "opentelemetry context content push $first" "$(\cat "$dir/keys")"
-assert_registered "git -C $dir/local push -q $dir/remote.git HEAD~1:refs/heads/d" "$first"
+assert_equals "opentelemetry context content push refs/heads/d $first" "$(\cat "$dir/keys")"
+assert_registered "git -C $dir/local push -q $dir/remote.git HEAD~1:refs/heads/d" refs/heads/d "$first"
+: >"$dir/keys"
+
+# the same commit pushed to another ref is registered for that ref, and a short destination of a branch is a branch
+$TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD~1:refs/heads/d2 +HEAD:short
+assert_equals "opentelemetry context content push refs/heads/d2 $first
+opentelemetry context content push refs/heads/short $second" "$(\cat "$dir/keys")"
+: >"$dir/keys"
+
+# a tag is registered for its ref
+$TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" v1
+assert_equals "opentelemetry context content push refs/tags/v1 $second" "$(\cat "$dir/keys")"
 : >"$dir/keys"
 
 # without a refspec, the current branch is pushed
-\git -C "$dir/local" push -q -u "$dir/remote.git" HEAD:refs/heads/"$(\git -C "$dir/local" symbolic-ref --short HEAD)"
+branch="$(\git -C "$dir/local" symbolic-ref --short HEAD)"
+\git -C "$dir/local" push -q -u "$dir/remote.git" HEAD:refs/heads/"$branch"
 $TEST_SHELL auto/git.sh -C "$dir/local" push -q
-assert_equals "opentelemetry context content push $second" "$(\cat "$dir/keys")"
-assert_registered "git -C $dir/local push -q" "$second"
+assert_equals "opentelemetry context content push refs/heads/$branch $second" "$(\cat "$dir/keys")"
+assert_registered "git -C $dir/local push -q" refs/heads/"$branch" "$second"
 : >"$dir/keys"
 
 OTEL_PROPAGATORS=none $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/e
