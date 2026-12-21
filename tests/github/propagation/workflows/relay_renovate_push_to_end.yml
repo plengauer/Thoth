@@ -1,0 +1,17 @@
+name: Relay renovate push to end
+on:
+  push:
+    branches:
+      - renovate/**
+    paths:
+      - package.json
+jobs:
+  push-observe:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
+        run: |
+          echo "cache_restored=$CACHE_RESTORED"
+          [ "$CACHE_RESTORED" = true ]
+      - run: echo renovate pushed

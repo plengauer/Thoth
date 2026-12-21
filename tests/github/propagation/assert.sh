@@ -42,7 +42,6 @@ problems="$(jq -r --arg level "$level" '
   | (reduce $S[] as $s ({}; .[$s.id] = $s)) as $by
   # spans of other workflows of the repository (e.g. copilot-setup-steps) are not subject of the assertions
   | [
-      { name: "Relay renovate to push",                           event: "workflow_dispatch",   jobs: ["renovate"] },
       { name: "Relay push to repository dispatch",                event: "push",                jobs: ["prepare", "dispatch-repository"] },
       { name: "Relay repository dispatch to workflow dispatch",   event: "repository_dispatch", jobs: ["dispatch-workflow"] },
       { name: "Relay workflow dispatch to workflow run",          event: "workflow_dispatch",   jobs: ["work"] },
@@ -54,6 +53,10 @@ problems="$(jq -r --arg level "$level" '
       { name: "Relay pr open to pr comment",                      event: "pull_request",        jobs: ["comment-pr"] },
       { name: "Relay pr comment to pr close",                     event: "pull_request_review", jobs: ["close-pr"] },
       { name: "Relay pr close to end",                            event: "pull_request",        jobs: ["observe"] },
+      { name: "Relay issue close to renovate",                    event: "issues",              jobs: ["renovate"] },
+      { name: "Relay renovate push to end",                       event: "push",                jobs: ["push-observe"] },
+      { name: "Relay renovate pr open to pr update",              event: "pull_request",        jobs: ["update-pr"] },
+      { name: "Relay renovate pr update to end",                  event: "pull_request",        jobs: ["observe-update"] },
       { name: "Relay push to api commit",                         event: "push",                jobs: ["commit"] },
       { name: "Relay api commit to end",                          event: "push",                jobs: ["finish"] }
     ] as $workflows
@@ -62,8 +65,6 @@ problems="$(jq -r --arg level "$level" '
   # the propagation points: the workflow span of "to" must descend from the job "job" of the workflow "from", from within the job (with
   # the exception of workflow runs, where the workflow span of the triggering run is the parent)
   | [
-      # renovate pushes to the default branch directly (branch automerge), from within a container
-      { from: "Relay renovate to push",                         to: "Relay push to repository dispatch",              job: "renovate",            exact: false },
       { from: "Relay push to repository dispatch",              to: "Relay repository dispatch to workflow dispatch", job: "dispatch-repository", exact: false },
       { from: "Relay repository dispatch to workflow dispatch", to: "Relay workflow dispatch to workflow run",        job: "dispatch-workflow",   exact: false },
       { from: "Relay workflow dispatch to workflow run",        to: "Relay workflow run to push",                     job: null,                  exact: true },
@@ -74,6 +75,12 @@ problems="$(jq -r --arg level "$level" '
       { from: "Relay issue close to pr open",                   to: "Relay pr open to pr comment",                    job: "open-pr",             exact: false },
       { from: "Relay pr open to pr comment",                    to: "Relay pr comment to pr close",                   job: "comment-pr",          exact: false },
       { from: "Relay pr comment to pr close",                   to: "Relay pr close to end",                          job: "close-pr",            exact: false },
+      # renovate runs in a container, it pushes a branch (continued by a workflow reacting to the push, keyed by ref and commit) and opens a pull
+      # request (continued via the body of the pull request). A workflow of the pull request pushes to the branch again (synchronize).
+      { from: "Relay issue comment to issue close",             to: "Relay issue close to renovate",                  job: "close-issue",         exact: false },
+      { from: "Relay issue close to renovate",                  to: "Relay renovate push to end",                     job: "renovate",            exact: false },
+      { from: "Relay issue close to renovate",                  to: "Relay renovate pr open to pr update",            job: "renovate",            exact: false },
+      { from: "Relay renovate pr open to pr update",            to: "Relay renovate pr update to end",                job: "update-pr",           exact: false },
       # the push of this one is a commit created via the api (tree, commit, ref update), not a git push
       { from: "Relay workflow run to push",                     to: "Relay push to api commit",                       job: "push",                exact: false },
       { from: "Relay push to api commit",                       to: "Relay api commit to end",                        job: "commit",              exact: false }
@@ -83,7 +90,7 @@ problems="$(jq -r --arg level "$level" '
   # triggering workflow span, no injection needed) is connected at low, which is expected and observed (9 traces for the 6 workflows).
   # Every other level must connect the whole chain.
   | ($level != "low") as $connected
-  | (if $connected then ($S | map(select(.type == "workflow" and .name == "Relay renovate to push")) | .[0].trace) else null end) as $trace
+  | (if $connected then ($S | map(select(.type == "workflow" and .name == "Relay push to repository dispatch")) | .[0].trace) else null end) as $trace
   # spans of commands within steps, i.e. the processes started by a step (curl, git, gh, ...), as opposed to workflow, job, and step spans
   | ($S | map(select(.type == null and ((ancestors($by; .parent) | any(.type == "step")) and (ancestors($by; .parent) | any(.type == "job" and ([.name] | inside($jobnames)))))))) as $commands
   | (
@@ -99,14 +106,14 @@ problems="$(jq -r --arg level "$level" '
             | (if $x.event != $w.event then "workflow span \"\($w.name)\": expected event \($w.event), found \($x.event)" else empty end),
               (if $x.conclusion != "success" then "workflow span \"\($w.name)\": expected conclusion success, found \($x.conclusion)" else empty end),
               (if $x.kind != "consumer" then "workflow span \"\($w.name)\": expected kind consumer, found \($x.kind)" else empty end),
-              (if $trace != null and $x.trace != $trace then "workflow span \"\($w.name)\": not in the trace of \"Relay renovate to push\" (\($x.trace) vs \($trace))" else empty end),
+              (if $trace != null and $x.trace != $trace then "workflow span \"\($w.name)\": not in the trace of \"Relay push to repository dispatch\" (\($x.trace) vs \($trace))" else empty end),
               ( $w.jobs[] as $jn
                 | ($S | map(select(.type == "job" and .name == $jn and .parent == $x.id))) as $js
                 | if ($js | length) != 1 then "job span \"\($w.name)\" / \"\($jn)\": expected exactly 1 child of the workflow span, found \($js | length)"
                   else
                     (if $js[0].conclusion != "success" then "job span \"\($w.name)\" / \"\($jn)\": expected conclusion success, found \($js[0].conclusion)" else empty end),
                     (if $js[0].kind != "server" then "job span \"\($w.name)\" / \"\($jn)\": expected kind server, found \($js[0].kind)" else empty end),
-                    (if $trace != null and $js[0].trace != $trace then "job span \"\($w.name)\" / \"\($jn)\": not in the trace of \"Relay renovate to push\"" else empty end)
+                    (if $trace != null and $js[0].trace != $trace then "job span \"\($w.name)\" / \"\($jn)\": not in the trace of \"Relay push to repository dispatch\"" else empty end)
                   end
               )
           end
@@ -126,7 +133,7 @@ problems="$(jq -r --arg level "$level" '
           ($S | map(select(.trace == $trace))) as $T
           | ($T | map(select(.parent == ""))) as $roots
           | ($T | map(select(.parent != "" and $by[.parent] == null))) as $orphans
-          | (if ($roots | length) != 1 or $roots[0].name != "Relay renovate to push" or $roots[0].type != "workflow" then "expected exactly 1 root span (workflow \"Relay renovate to push\"), found \($roots | map("\(.type // "span") \"\(.name)\"") | join(", "))" else empty end),
+          | (if ($roots | length) != 1 or $roots[0].name != "Relay push to repository dispatch" or $roots[0].type != "workflow" then "expected exactly 1 root span (workflow \"Relay push to repository dispatch\"), found \($roots | map("\(.type // "span") \"\(.name)\"") | join(", "))" else empty end),
             (if ($orphans | length) > 0 then "\($orphans | length) spans have a missing parent (e.g. \($orphans | .[0:5] | map("\(.type // "span") \"\(.name)\"") | join(", ")))" else empty end)
         end ),
 

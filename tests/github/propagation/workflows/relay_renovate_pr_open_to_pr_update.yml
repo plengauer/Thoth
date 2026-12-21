@@ -1,0 +1,25 @@
+name: Relay renovate pr open to pr update
+on:
+  pull_request:
+    paths:
+      - package.json
+    types:
+      - opened
+jobs:
+  update-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] credentials are needed to push
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+      - env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          mkdir -p trigger
+          echo "$GITHUB_RUN_ID" > trigger/sync.txt
+          git add trigger/sync.txt
+          git commit --message "relay pr update"
+          git push origin "HEAD:refs/heads/$BRANCH"
