@@ -364,8 +364,9 @@ jobs:
           DT_ENV_URL: ${{ vars.DYNATRACE_ENVIRONMENT_URL }}
           DT_API_TOKEN: ${{ secrets.DYNATRACE_MCP_TOKEN }}
         run: |
-          dtctl config set-credentials ci --token '${DT_API_TOKEN}'
           dtctl config set-context ci --environment "$DT_ENV_URL" --token-ref ci --safety-level readonly
+          # shellcheck disable=SC2016
+          dtctl config set-credentials ci --token '${DT_API_TOKEN}'
       - id: broker
         uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
