@@ -1,0 +1,26 @@
+name: Relay plain push to end
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/plain.txt
+jobs:
+  observe-latest:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
+        run: |
+          echo "cache_restored=$CACHE_RESTORED"
+          [ "$CACHE_RESTORED" = true ]
+      - run: echo plain push observed on ubuntu-latest
+  observe-slim:
+    runs-on: ubuntu-slim
+    steps:
+      - env:
+          CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
+        run: |
+          echo "cache_restored=$CACHE_RESTORED"
+          [ "$CACHE_RESTORED" = true ]
+      - run: echo plain push observed on ubuntu-slim

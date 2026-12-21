@@ -113,6 +113,8 @@ if ! jq . <<<"$INPUT_SECRETS_TO_REDACT" 1>/dev/null 2>/dev/null; then
 fi
 # the credentials for the actions results service are exported to all following steps (see shared/github.sh), they must never show up anywhere
 if [ -n "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ]; then
+  # masked directly, the masks below are escaped for patterns (tokens contain dots), which the runner would not recognize in logs
+  (set +x && echo "::add-mask::$OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN")
   export INPUT_SECRETS_TO_REDACT="$(printf '%s' "$INPUT_SECRETS_TO_REDACT" | jq --arg token "$OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN" 'if type == "array" then . + [$token] else . + { actions_results_token: $token } end')"
 fi
 echo "::endgroup::"

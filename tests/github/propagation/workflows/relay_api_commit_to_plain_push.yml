@@ -1,0 +1,24 @@
+name: Relay api commit to plain push
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/api.txt
+jobs:
+  plain-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] credentials are needed to push
+        with:
+          token: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+      # nothing but plain git commands typed into a run step, no script, no wrapper, no api
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          mkdir -p trigger
+          echo "$GITHUB_RUN_ID" > trigger/plain.txt
+          git add trigger/plain.txt
+          git commit --message "relay plain"
+          git pull --rebase
+          git push
