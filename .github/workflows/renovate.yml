@@ -36,6 +36,7 @@ jobs:
       - uses: renovatebot/github-action@1376d90bcd3a4d4e7393ae762eea56ac684aee38 # v48.0.0
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_IGNORE_PR_AUTHOR: 'true'
         with:
           token: ${{ steps.broker.outputs.token }}
 
