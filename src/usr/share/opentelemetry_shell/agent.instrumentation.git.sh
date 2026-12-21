@@ -66,7 +66,7 @@ _otel_github_context_key() {
 }
 
 _otel_github_context_registrable() {
-  \[ "${GITHUB_ACTIONS:-}" = true ] && \[ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${ACTIONS_RESULTS_URL:-}" ] || \return 1
+  \[ "${GITHUB_ACTIONS:-}" = true ] && \[ -n "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${OTEL_GITHUB_ACTIONS_RESULTS_URL:-}" ] || \return 1
   \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ] || \return 1
   \bash -c : 1>/dev/null 2>/dev/null || \return 1 # SKIP_DEPENDENCY_CHECK
   \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext && \return 0

@@ -22,7 +22,7 @@ trap '\kill "$server_pid" 2>/dev/null; \rm -rf "$dir"' EXIT
 while ! [ -s "$dir/port" ]; do \sleep 0.1; done
 \touch "$dir/keys"
 
-unset ACTIONS_RUNTIME_TOKEN ACTIONS_RESULTS_URL GITHUB_ACTIONS
+unset OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN OTEL_GITHUB_ACTIONS_RESULTS_URL GITHUB_ACTIONS
 export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
 
@@ -38,14 +38,14 @@ assert_registered() {
 }
 
 # outside of github actions, without the runtime token, or without the cache functions of the job-level instrumentation, nothing is registered
-ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/a
-GITHUB_ACTIONS=true ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/b
-GITHUB_ACTIONS=true ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL="$results_url" OTEL_SHELL_GITHUB_FUNCTIONS="$dir/missing.sh" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/b2
+OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/a
+GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/b
+GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" OTEL_SHELL_GITHUB_FUNCTIONS="$dir/missing.sh" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/b2
 assert_equals "" "$(\cat "$dir/keys")"
 
 export GITHUB_ACTIONS=true
-export ACTIONS_RUNTIME_TOKEN=token
-export ACTIONS_RESULTS_URL="$results_url"
+export OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token
+export OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url"
 
 # dry runs, deletions, and only tags push no commit
 $TEST_SHELL auto/git.sh -C "$dir/local" push -q --dry-run "$dir/remote.git" HEAD:refs/heads/c

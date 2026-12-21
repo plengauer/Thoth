@@ -137,16 +137,16 @@ _otel_inject_docker_args() {
     _otel_escape_args --mount type=bind,source=/usr/share/opentelemetry_shell,target=/usr/share/opentelemetry_shell
     \echo -n ' '
     _otel_escape_args --mount type=bind,source=/opt/opentelemetry_shell,target=/opt/opentelemetry_shell
-    for kvp in $(\printenv | \grep '^OTEL_' | \cut -d = -f 1); do
+    for kvp in $(\printenv | \grep '^OTEL_' | \grep -v '^OTEL_GITHUB_ACTIONS_' | \cut -d = -f 1); do
       \echo -n ' '
       _otel_escape_args --env "$kvp"
     done
     # contexts of pushes and pull requests are saved to the cache of the run (see the github instrumentations), which needs the cache functions and credentials of the job;
     # the values are inherited from the environment of docker, so they never show up in the command line
-    if \[ "$GITHUB_ACTIONS" = true ] && \[ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${ACTIONS_RESULTS_URL:-}" ] && \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ]; then
+    if \[ "$GITHUB_ACTIONS" = true ] && \[ -n "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${OTEL_GITHUB_ACTIONS_RESULTS_URL:-}" ] && \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ]; then
       \echo -n ' '
       _otel_escape_args --mount type=bind,source="$OTEL_SHELL_GITHUB_FUNCTIONS",target="$OTEL_SHELL_GITHUB_FUNCTIONS",readonly
-      for name in GITHUB_ACTIONS ACTIONS_RUNTIME_TOKEN ACTIONS_RESULTS_URL GITHUB_REPOSITORY GITHUB_API_URL; do
+      for name in GITHUB_ACTIONS GITHUB_REPOSITORY GITHUB_API_URL OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN OTEL_GITHUB_ACTIONS_RESULTS_URL; do
         if \[ -n "$(\printenv "$name")" ]; then
           \echo -n ' '
           _otel_escape_args --env "$name"

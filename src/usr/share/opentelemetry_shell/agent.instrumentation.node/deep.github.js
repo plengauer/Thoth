@@ -110,7 +110,7 @@ function context_id(value) {
 
 function save_context(carrier, thing, action, ...ids) {
   const functions = process.env.OTEL_SHELL_GITHUB_FUNCTIONS;
-  if (process.env.GITHUB_ACTIONS != 'true' || !process.env.ACTIONS_RUNTIME_TOKEN || !process.env.ACTIONS_RESULTS_URL || !functions) return;
+  if (process.env.GITHUB_ACTIONS != 'true' || !process.env.OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN || !process.env.OTEL_GITHUB_ACTIONS_RESULTS_URL || !functions) return;
   const { traceparent, tracestate, b3, baggage } = context_values(carrier);
   if (!traceparent && !b3 && !baggage) return;
   const key = [ 'opentelemetry context', thing, action, ...ids.map(context_id) ].join(' ');

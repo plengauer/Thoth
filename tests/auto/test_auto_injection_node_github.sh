@@ -103,7 +103,7 @@ for deep in FALSE TRUE; do
   assert_equals 'from http' "$(last_body /repos/octocat/hello-world/issues/42/comments)"
 done
 
-export GITHUB_ACTIONS=true ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL=http://127.0.0.1:1/ GITHUB_REPOSITORY=octocat/hello-world
+export GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token OTEL_GITHUB_ACTIONS_RESULTS_URL=http://127.0.0.1:1/ GITHUB_REPOSITORY=octocat/hello-world
 export OTEL_SHELL_GITHUB_FUNCTIONS="$dir"/functions.sh KEYS_FILE="$dir"/keys
 for deep in FALSE TRUE; do
   export OTEL_SHELL_CONFIG_INJECT_DEEP="$deep"

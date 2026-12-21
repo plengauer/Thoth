@@ -22,9 +22,9 @@ gh_keys() {
 }
 
 assert_equals "" "$(GITHUB_REPOSITORY=octocat/hello-world gh_keys issue close 42)"
-export GITHUB_ACTIONS=true GITHUB_REPOSITORY=octocat/hello-world ACTIONS_RESULTS_URL=http://127.0.0.1:1/
+export GITHUB_ACTIONS=true GITHUB_REPOSITORY=octocat/hello-world OTEL_GITHUB_ACTIONS_RESULTS_URL=http://127.0.0.1:1/
 assert_equals "" "$(gh_keys issue close 42)"
-export ACTIONS_RUNTIME_TOKEN=token
+export OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token
 
 assert_equals "opentelemetry context issue closed 42 00" "$(gh_keys issue close 42 --comment finished)"
 assert_equals "opentelemetry context pr reopened 7 00" "$(gh_keys pr reopen https://github.com/octocat/hello-world/pull/7)"

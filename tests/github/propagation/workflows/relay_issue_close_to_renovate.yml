@@ -7,12 +7,6 @@ jobs:
   renovate:
     runs-on: ubuntu-latest
     steps:
-      # exports the credentials of the runner for the container, otherwise the context of the pushes and pull requests of renovate cannot be registered
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN)
-            core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL)
       # self hosted renovate with an otherwise default configuration, it bumps the intentionally outdated dependency of package.json. The token is the same
       # personal access token that the other workflows of the chain use, so the resulting push and pull request trigger the next workflows of the chain.
       # Renovate pushes a branch (renovate/lodash-4.x) and opens a pull request, it never pushes to the default branch.

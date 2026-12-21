@@ -22,7 +22,7 @@ trap '\kill "$server_pid" 2>/dev/null; \rm -rf "$dir"' EXIT
 while ! [ -s "$dir/port" ]; do \sleep 0.1; done
 \touch "$dir/keys"
 
-unset ACTIONS_RUNTIME_TOKEN ACTIONS_RESULTS_URL GITHUB_ACTIONS GH_REPO
+unset OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN OTEL_GITHUB_ACTIONS_RESULTS_URL GITHUB_ACTIONS GH_REPO
 export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 export GITHUB_REPOSITORY=owner/project
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
@@ -52,14 +52,14 @@ assert_keys() {
 }
 
 # outside of github actions, without the runtime token, or without the cache functions of the job-level instrumentation, nothing is registered
-ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
-GITHUB_ACTIONS=true ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
-GITHUB_ACTIONS=true ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL="$results_url" OTEL_SHELL_GITHUB_FUNCTIONS="$dir/missing.sh" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
+OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
+GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
+GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" OTEL_SHELL_GITHUB_FUNCTIONS="$dir/missing.sh" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
 assert_keys
 
 export GITHUB_ACTIONS=true
-export ACTIONS_RUNTIME_TOKEN=token
-export ACTIONS_RESULTS_URL="$results_url"
+export OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token
+export OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url"
 
 # labels are compared in lower case, several can be given at once, and @me cannot be resolved
 $TEST_SHELL auto/gh.sh issue edit 42 --add-label Bug,good\ first\ issue --add-assignee @me,Alice
