@@ -146,7 +146,7 @@ jobs:
           is_latest=$(gh release list --json tagName --jq '.[].tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) | ltrimstr("v")' --limit 1000 | awk -F. -v maj="$major" -v min="$minor" -v pat="$patch" 'BEGIN{r="true"} ($1+0>maj+0) || ($1+0==maj+0 && $2+0>min+0) || ($1+0==maj+0 && $2+0==min+0 && $3+0>pat+0) {r="false"; exit} END{print r}')
           echo "is_latest=$is_latest" >> "$GITHUB_OUTPUT"
 
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           token: ${{ steps.broker.outputs.token }}
           target_commitish: ${{ matrix.ref }}
