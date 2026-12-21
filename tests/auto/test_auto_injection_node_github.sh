@@ -125,5 +125,5 @@ for deep in FALSE TRUE; do
   : >"$dir"/keys
   rm -f "$dir"/requests
   node "$dir"/refs.js
-  assert_equals "$(\printf '%s\n' "opentelemetry context content push $(\printf 'a%.0s' $(seq 40))" "opentelemetry context content push $(\printf 'b%.0s' $(seq 40))" | sort)" "$(cut -d ' ' -f 1-6 "$dir"/keys | sort)"
+  assert_equals "$(\printf '%s\n' "opentelemetry context content push $(\printf 'a%.0s' $(seq 40))" "opentelemetry context content push $(\printf 'b%.0s' $(seq 40))" | sort)" "$(sed 's/ 00-.*//' "$dir"/keys | sort)"
 done
