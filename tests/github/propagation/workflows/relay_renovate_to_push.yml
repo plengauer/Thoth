@@ -7,9 +7,10 @@ jobs:
     steps:
       # self hosted renovate with an otherwise default configuration, it bumps the intentionally outdated dependency of package.json. The token is the same
       # personal access token that the other workflows of the chain use, so the resulting push triggers the next workflow of the chain. Automerging the
-      # branch makes renovate push to the default branch directly (git merge and push), instead of opening a pull request.
+      # branch makes renovate push to the default branch directly (git merge and push), instead of opening a pull request. Status checks are ignored, because
+      # the workflows of the test repository run on the branch of renovate, and renovate would only merge it in a later run, after they are done.
       - env:
           RENOVATE_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
-          RENOVATE_CONFIG: '{ "onboarding": false, "requireConfig": "optional", "dependencyDashboard": false, "enabledManagers": ["npm"], "automerge": true, "automergeType": "branch", "platformAutomerge": false }'
+          RENOVATE_CONFIG: '{ "onboarding": false, "requireConfig": "optional", "dependencyDashboard": false, "enabledManagers": ["npm"], "automerge": true, "automergeType": "branch", "platformAutomerge": false, "requiredStatusChecks": null }'
         run: docker run --rm --network host --env RENOVATE_TOKEN --env RENOVATE_REPOSITORIES --env RENOVATE_CONFIG renovate/renovate:45.44.5

@@ -1817,6 +1817,13 @@ jobs:
             sleep 30
           done
           [ "$complete" = true ] && exit 0
+          # diagnostics, the test repository is deleted afterwards
+          gh api "repos/$repository/branches" --jq '.[].name' || true
+          gh run list --repo "$repository" --workflow relay_renovate_to_push.yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+            echo "::group::relay_renovate_to_push.yml ($run_id)"
+            gh run view "$run_id" --repo "$repository" --log 2>&1 | grep -vE 'Z   [A-Za-z_]+: ' | tail -n 150 || true
+            echo "::endgroup::"
+          done
           exit 1
       - id: print-chain-diagnostics
         name: print-chain-diagnostics
