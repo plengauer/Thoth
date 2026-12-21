@@ -376,7 +376,7 @@ jobs:
           persist-credentials: false
       - run: |
           dtctl get dashboard --output json | jq '.[] | select(.name | startswith("GitHub ")) | [ .id, .name ] | @tsv' -r | while IFS=$'\t' read -r id name; do
-            dtctl get dashboard "$id" | jq .content >dashboards/dynatrace/"$name".json
+            dtctl get dashboard "$id" --output json | jq .content >dashboards/dynatrace/"$name".json
           done
       - id: open-pr
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
