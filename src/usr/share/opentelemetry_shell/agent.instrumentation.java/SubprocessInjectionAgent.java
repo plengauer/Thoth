@@ -8,6 +8,7 @@ import io.opentelemetry.javaagent.shaded.io.opentelemetry.api.baggage.propagatio
 import java.lang.reflect.Method;
 import java.lang.reflect.InvocationTargetException;
 import io.opentelemetry.javaagent.shaded.io.opentelemetry.api.trace.Span;
+import io.opentelemetry.javaagent.shaded.io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.javaagent.shaded.io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.javaagent.shaded.io.opentelemetry.context.Context;
 import io.opentelemetry.javaagent.shaded.io.opentelemetry.context.propagation.TextMapSetter;
@@ -37,10 +38,10 @@ public final class SubprocessInjectionAgent {
             .installOn(instrumentation);
     }
 
-    public static final class BaggageSetter implements TextMapSetter<Map<String, String>> {
+    public static final class EnvironmentSetter implements TextMapSetter<Map<String, String>> {
         @Override
         public void set(Map<String, String> environment, String key, String value) {
-            environment.put("BAGGAGE", value);
+            environment.put(key.toUpperCase(java.util.Locale.ROOT), value);
         }
     }
 
@@ -78,11 +79,11 @@ public final class SubprocessInjectionAgent {
                 String propagators = System.getenv("OTEL_PROPAGATORS");
                 for (String propagator : (propagators == null || propagators.isEmpty() ? "tracecontext,baggage" : propagators).split(",")) {
                     if ("tracecontext".equals(propagator)) {
-                        environment.put("TRACEPARENT", String.format("%s-%s-%s-%s", "00", spanContext.getTraceId(), spanContext.getSpanId(), spanContext.getTraceFlags().asHex()));
-                    } else if ("b3".equals(propagator)) {
+                        W3CTraceContextPropagator.getInstance().inject(Context.current(), environment, new EnvironmentSetter());
+                    } else if ("b3".equals(propagator) && spanContext.isValid()) {
                         environment.put("B3", String.format("%s-%s-%s", spanContext.getTraceId(), spanContext.getSpanId(), spanContext.isSampled() ? "1" : "0"));
                     } else if ("baggage".equals(propagator)) {
-                        W3CBaggagePropagator.getInstance().inject(Context.current(), environment, new BaggageSetter());
+                        W3CBaggagePropagator.getInstance().inject(Context.current(), environment, new EnvironmentSetter());
                     }
                 }
                 environment.put("OTEL_SHELL_AUTO_INSTRUMENTATION_HINT", cmdarray[0]);
