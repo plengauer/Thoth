@@ -1,15 +1,13 @@
 #!/bin/sh
 set -e
 
-echo "${INPUT___JOB_STATUS:-success}" >/tmp/opentelemetry_shell.github.finally_job.status # root4job only knows the status at the time of the pre step
-
 if [ -n "${STATE_disabled:-}" ] || [ -z "${STATE_pid:-}" ]; then
-  if [ "${INPUT_IS_FINALLY_JOB:-${INPUT_ONLY_JOB:-false}}" = true ]; then bash ./finally.sh; fi # there is no root4job which could run it
   exit 0
 fi
 if [ "$INPUT___JOB_STATUS" = failure ]; then
   touch /tmp/opentelemetry_shell.github.error
 fi
+echo "${INPUT___JOB_STATUS:-success}" >/tmp/opentelemetry_shell.github.finally_job.status # root4job only knows the status at the time of the pre step
 root_pid="$STATE_pid"
 debug_log_file=/tmp/opentelemetry_shell.github.debug.log
 shutdown_timeout="${OTEL_GITHUB_JOB_SHUTDOWN_TIMEOUT:-600}"

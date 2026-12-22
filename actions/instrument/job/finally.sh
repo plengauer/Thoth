@@ -15,7 +15,7 @@ run() {
 
 cd "$(dirname "$0")" || exit 1
 # the context of the job must not become the context of the workflow
-[ -z "${INTERNAL_OTEL_FINALLY_JOB_ENVIRONMENT+set}" ] || unset OTEL_RESOURCE_ATTRIBUTES TRACEPARENT TRACESTATE B3 BAGGAGE
+unset OTEL_RESOURCE_ATTRIBUTES TRACEPARENT TRACESTATE B3 BAGGAGE
 export -f run
 # its own session, because the workflow-level instrumentation waits for all SDK processes of its session
 if ! setsid --wait timeout "${OTEL_GITHUB_JOB_SHUTDOWN_TIMEOUT:-600}" bash -c run; then
