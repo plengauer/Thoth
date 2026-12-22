@@ -903,7 +903,7 @@ jobs:
           OTEL_LOGS_EXPORTER: console
           OTEL_TRACES_EXPORTER: console
           OTEL_SHELL_SDK_OUTPUT_REDIRECT: /dev/null
-      - run: '[ -z "${OTEL_EXPORTER_OTLP_HEADERS:-}" ] && [ -z "${OTEL_EXPORTER_OTLP_ENDPOINT:-}" ]'
+      - run: '[ -z "${OTEL_EXPORTER_OTLP_HEADERS:-}" ] && [ "${OTEL_EXPORTER_OTLP_ENDPOINT:-}" = http://localhost:4318 ]'
   job-selfmonitoring:
     needs: job-smoke
     runs-on: ubuntu-26.04
