@@ -7,20 +7,8 @@ FAST_DEB_INSTALL="${FAST_DEB_INSTALL:-TRUE}"
 ASYNC_INIT="${ASYNC_INIT:-TRUE}"
 [ -z "$INPUT_DEBUG" ] || ASYNC_INIT=FALSE
 
-if [ "${INPUT_IS_FINALLY_JOB:-${INPUT_ONLY_JOB:-false}}" = true ]; then # the workflow-level instrumentation runs at the end of this job (see shutdown.sh) and needs the original environment, so lets fork it now before anything is changed below
-  finally_job_run() {
-    cd ../workflow
-    . ../shared/github.sh
-    export INPUT_REPOSITORY="$GITHUB_REPOSITORY" INPUT_WORKFLOW_RUN_ID="$GITHUB_RUN_ID" INPUT_WORKFLOW_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" INPUT___FINALLY_JOB_STATUS="$(cat /tmp/opentelemetry_shell.github.finally_job.status)" OTEL_SHELL_SDK_OUTPUT_REDIRECT=/dev/null
-    export GITHUB_EVENT_PATH="$(mktemp)"
-    # the run is still in progress (this job is part of it), so derive its conclusion from this job and all other jobs, which are all completed already
-    conclusion="$({ gh_jobs "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" || true; } | jq -s -r --arg own "$INPUT___FINALLY_JOB_STATUS" '[.[].jobs[]?.conclusion] + [$own] | if any(.[]; . == "failure" or . == "timed_out" or . == "startup_failure") then "failure" elif any(.[]; . == "cancelled") then "cancelled" else "success" end')"
-    gh_workflow_run "$INPUT_WORKFLOW_RUN_ID" "$INPUT_WORKFLOW_RUN_ATTEMPT" | jq --arg conclusion "${conclusion:-$INPUT___FINALLY_JOB_STATUS}" '{ workflow_run: (.status = "completed" | .conclusion = (.conclusion // $conclusion)) }' >"$GITHUB_EVENT_PATH"
-    bash -e ./main.sh
-  }
-  export -f finally_job_run
-  # shellcheck disable=SC2016 # the expressions are expanded by the inner shell
-  (nohup setsid bash -c 'echo "finally_job_pid=$$" >>"$GITHUB_STATE"; trap "finally_job_run &>/tmp/opentelemetry_shell.github.finally_job.log; echo \$? >/tmp/opentelemetry_shell.github.finally_job.exit_code; exit 0" SIGUSR1; while true; do sleep 1; done' &>/dev/null &)
+if [ "${INPUT_IS_FINALLY_JOB:-${INPUT_ONLY_JOB:-false}}" = true ]; then # the workflow-level instrumentation runs at the end of this job (see finally.sh) and must not see what is changed below
+  export INTERNAL_OTEL_FINALLY_JOB_ENVIRONMENT="$(for name in OTEL_RESOURCE_ATTRIBUTES TRACEPARENT TRACESTATE B3 BAGGAGE; do [ -z "${!name+set}" ] || printf 'export %s=%q\n' "$name" "${!name}"; done)"
 fi
 
 if [ "${ASYNC_INIT:-FALSE}" = TRUE ]; then
@@ -258,6 +246,7 @@ echo "::endgroup::"
 
 echo "::group::Build Collector Configuration and Reconfigure"
 backup_otel_exporter_otlp_traces_endpoint="${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-${OTEL_EXPORTER_OTLP_ENDPOINT:-}}"
+export INTERNAL_OTEL_TRACE_LINK_ENDPOINT="$backup_otel_exporter_otlp_traces_endpoint" # everything below points at the local collector
 case "${OTEL_LOGS_EXPORTER:-otlp}" in
   otlp) if [ "${OTEL_EXPORTER_OTLP_LOGS_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}}" = http/protobuf ] || [ "${OTEL_EXPORTER_OTLP_LOGS_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}}" = http/json ]; then collector_logs_exporter=otlp_http/logs; else collector_logs_exporter=otlp/logs; fi ;;
   console) collector_logs_exporter=debug ;;
@@ -797,6 +786,9 @@ root4job_end() {
     rm -rf /tmp/otel_shell
   fi
   timeout 5s sh -c 'while grep -qaE "sdk(_factory)?[.]py" /proc/[0-9]*/cmdline 2>/dev/null; do sleep 1; done; true' &>/dev/null || echo "Found leaked SDK processes (this may be due to leaked processes that are still being observed)."
+
+  # after the SDK factory is gone and before the collector stops, the workflow-level instrumentation exports through it
+  if [ "${INPUT_IS_FINALLY_JOB:-${INPUT_ONLY_JOB:-false}}" = true ]; then bash "$GITHUB_ACTION_PATH"/finally.sh; fi
 
   kill -SIGINT "$OTEL_COLLECTOR_PID" || INPUT_DEBUG=1
   wait "$OTEL_COLLECTOR_PID"
