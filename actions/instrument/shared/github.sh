@@ -78,7 +78,10 @@ gh_deployment_environment() {
     response="$(jq -cn --arg owner "${GITHUB_REPOSITORY%/*}" --arg name "${GITHUB_REPOSITORY#*/}" --arg sha "$1" --argjson cursor "$cursor" '{ query: "query($owner: String!, $name: String!, $sha: GitObjectID!, $cursor: String) { repository(owner: $owner, name: $name) { object(oid: $sha) { ... on Commit { deployments(first: 100, after: $cursor, orderBy: { field: CREATED_AT, direction: DESC }) { pageInfo { hasNextPage endCursor } nodes { environment statuses(first: 100) { nodes { logUrl } } } } } } } }", variables: { owner: $owner, name: $name, sha: $sha, cursor: $cursor } }' |
       curl --no-progress-meter --fail --retry 16 -H "Authorization: Bearer $INPUT_GITHUB_TOKEN" -d @- "${GITHUB_GRAPHQL_URL:-https://api.github.com/graphql}")" || return 1
     environment="$(printf '%s' "$response" | jq -r --arg job "$2" 'first(.data.repository.object.deployments.nodes[]? | select(any(.statuses.nodes[]; (.logUrl // "") | endswith("/job/" + $job))) | .environment) // empty')"
-    [ -z "$environment" ] || { echo "$environment"; return 0; }
+    if [ -n "$environment" ]; then
+      echo "$environment"
+      return 0
+    fi
     cursor="$(printf '%s' "$response" | jq -c '.data.repository.object.deployments.pageInfo | select(.hasNextPage) | .endCursor')"
   done
 }
