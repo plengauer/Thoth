@@ -530,8 +530,6 @@ runs:
       if: ${{ inputs.job_level_instrumentation == 'true' }}
       shell: bash
       run: |
-        # Env vars that all job-level instrumentation steps of a workflow set to the same value are moved to the workflow-level env block.
-        # inject_and_init.sh blanks the exporter headers and endpoints again for all steps following the instrumentation.
         uses=${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@
         steps=".jobs[].steps[] | select(.uses == \"$uses*\")"
         (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
