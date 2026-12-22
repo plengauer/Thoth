@@ -59,13 +59,8 @@ else
   else echo ::warning ::Could not guess GitHub job id.; fi
 fi
 if [ -n "${GITHUB_JOB_ID:-}" ]; then
-  for deployment_id in $(gh_deployments "$GITHUB_SHA" 2>/dev/null | jq -r '.[].id' 2>/dev/null); do
-    environment="$(gh_deployment_statuses "$deployment_id" 2>/dev/null | jq -r --arg job "$GITHUB_JOB_ID" '.[] | select((.log_url // "") | endswith("/job/" + $job)) | .environment' 2>/dev/null | head -n 1)"
-    if [ -n "$environment" ]; then
-      GITHUB_JOB_ENVIRONMENT="$environment"
-      break
-    fi
-  done
+  environment="$(gh_deployment_environment "$GITHUB_SHA" "$GITHUB_JOB_ID" 2>/dev/null || true)"
+  [ -z "$environment" ] || GITHUB_JOB_ENVIRONMENT="$environment"
 fi
 export GITHUB_JOB_ENVIRONMENT="${GITHUB_JOB_ENVIRONMENT:-}"
 echo "::endgroup::"
