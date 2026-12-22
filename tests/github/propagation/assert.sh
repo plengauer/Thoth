@@ -97,7 +97,8 @@ problems="$(jq -r --arg level "$level" '
   | ($level != "low") as $connected
   | (if $connected then ($S | map(select(.type == "workflow" and .name == "Relay push to repository dispatch")) | .[0].trace) else null end) as $trace
   # spans of commands within steps, i.e. the processes started by a step (curl, git, gh, ...), as opposed to workflow, job, and step spans
-  | ($S | map(select(.type == null and ((ancestors($by; .parent) | any(.type == "step")) and (ancestors($by; .parent) | any(.type == "job" and ([.name] | inside($jobnames)))))))) as $commands
+  # (not the ones of renovate, which runs a whole application with all of its own processes in a container, which has nothing to do with the detail level of the steps)
+  | ($S | map(select(.type == null and ((ancestors($by; .parent) | any(.type == "step")) and (ancestors($by; .parent) | any(.type == "job" and ([.name] | inside($jobnames)))) and (ancestors($by; .parent) | any(.type == "job" and .name == "renovate") | not))))) as $commands
   | (
       if ($S | length) == 0 then "no spans found for the repository"
       else empty end,

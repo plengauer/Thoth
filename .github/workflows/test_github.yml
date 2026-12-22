@@ -1840,6 +1840,11 @@ jobs:
             gh run view "$run_id" --repo "$repository" --log 2>&1 | grep -E 'github_actions=|pushed commit|opentelemetry context' || true
             echo "::endgroup::"
           done
+          gh run list --repo "$repository" --workflow relay_issue_close_to_renovate.yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
+            echo "::group::relay_issue_close_to_renovate.yml pushes of renovate ($run_id)"
+            gh run view "$run_id" --repo "$repository" --log 2>&1 | grep -aiE 'git push|pushing|push |branch (created|updated)|opentelemetry context|missing |^.{0,80}(curl|jq|tar|zstd|sha256sum|timeout|mktemp)$|UTC' | tail -n 120 || true
+            echo "::endgroup::"
+          done
           for workflow in relay_push_to_issue_open relay_api_commit_to_plain_push relay_plain_push_to_end relay_issue_comment_to_issue_close relay_issue_close_to_pr_open relay_issue_close_to_renovate relay_renovate_push_to_end relay_renovate_pr_open_to_pr_update relay_renovate_pr_update_to_end relay_pr_comment_to_pr_close relay_pr_close_to_end; do
             gh run list --repo "$repository" --workflow "$workflow".yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do
               echo "::group::$workflow.yml ($run_id)"

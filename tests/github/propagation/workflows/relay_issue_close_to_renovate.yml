@@ -13,5 +13,14 @@ jobs:
       - env:
           RENOVATE_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
+          LOG_LEVEL: debug
           RENOVATE_CONFIG: '{ "onboarding": false, "requireConfig": "optional", "dependencyDashboard": false, "enabledManagers": ["npm"] }'
-        run: docker run --rm --network host --env RENOVATE_TOKEN --env RENOVATE_REPOSITORIES --env RENOVATE_CONFIG renovate/renovate:45.44.5
+        run: docker run --rm --network host --env RENOVATE_TOKEN --env RENOVATE_REPOSITORIES --env RENOVATE_CONFIG --env LOG_LEVEL renovate/renovate:45.44.5
+      # diagnostics: when the context of the push of renovate is registered, and whether the tools that registering needs exist in the image
+      - if: always()
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+        run: |
+          date -u
+          gh cache list --repo "$GITHUB_REPOSITORY" --key "opentelemetry context content push refs/heads/renovate" || true
+          docker run --rm --entrypoint bash renovate/renovate:45.44.5 -c 'for command in curl jq tar zstd sha256sum timeout mktemp; do command -v $command || echo "missing $command"; done' || true
