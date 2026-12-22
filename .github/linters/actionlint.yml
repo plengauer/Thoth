@@ -38,3 +38,11 @@ paths:
     # bundled in MegaLinter knows the key.
     ignore:
       - 'unexpected key "cache-mode" for "job" section'
+  .github/workflows/renovate.yml:
+    # Why (#4945): GitHub's `permissions` accepts `vulnerability-alerts: read`,
+    # which the schema of actionlint 1.7.12 does not know yet
+    # (https://github.com/rhysd/actionlint/issues/713). The job running Renovate
+    # declares it so that the broker token gets it. Remove this entry once the
+    # actionlint bundled in MegaLinter knows the scope.
+    ignore:
+      - 'unknown permission scope "vulnerability-alerts"'
