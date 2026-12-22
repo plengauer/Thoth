@@ -60,7 +60,7 @@ problems="$(jq -r --arg level "$level" '
       { name: "Relay push to api commit",                         event: "push",                jobs: ["commit"] },
       { name: "Relay api commit to end",                          event: "push",                jobs: ["finish"] },
       { name: "Relay api commit to plain push",                   event: "push",                jobs: ["plain-push"] },
-      { name: "Relay plain push to end",                          event: "push",                jobs: ["observe-latest", "observe-slim"] }
+      { name: "Relay plain push to end",                          event: "push",                jobs: ["observe-latest", "warm-slim", "observe-slim"] }
     ] as $workflows
   | ($workflows | map(.jobs[]) | unique) as $jobnames
   | ($S | map(select((.type == "workflow" and (.name | startswith("Relay "))) or (.type == "job" and ([.name] | inside($jobnames)))))) as $R
