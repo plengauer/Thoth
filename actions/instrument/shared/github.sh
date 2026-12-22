@@ -7,16 +7,12 @@ gh_curl() {
 export -f gh_curl
 
 gh_curl_paginated() {
-  local headers="$(mktemp)" status=0
-  gh_curl "$*"'&page=1' --dump-header "$headers" || status=$?
   {
-    grep '^link: ' "$headers" | cut -d ' ' -f 2- | tr -d ' <>' | tr ',' '\n' |
+    gh_curl "$@" --head | grep '^link: ' | cut -d ' ' -f 2- | tr -d ' <>' | tr ',' '\n' |
       grep 'rel="last"' | cut -d ';' -f1 | cut -d '?' -f 2- | tr '&' '\n' |
       grep '^page=' | cut -d = -f 2 |
-      xargs -r seq 2 || true
-  } | while read -r page; do echo "$*"'&page='"$page"; done | xargs -r -n 1 bash -ec 'gh_curl "$@"' bash || status=$?
-  rm "$headers"
-  return $status
+      xargs seq 1 || true
+  } | while read -r page; do echo "$*"'&page='"$page"; done | xargs -r -n 1 bash -ec 'gh_curl "$@"' bash
 }
 export -f gh_curl_paginated
 
