@@ -526,6 +526,37 @@ runs:
             yq -i "del(.jobs.$job_name.steps[] | select(.env | length == 0) | .env)" "$workflow_file"
           done
         done
+    - name: "Minimize job-level instrumentation env"
+      if: ${{ inputs.job_level_instrumentation == 'true' }}
+      shell: bash
+      run: |
+        # Env vars that all job-level instrumentation steps of a workflow set to the same value are moved to the workflow-level env block.
+        # inject_and_init.sh blanks the exporter headers and endpoints again for all steps following the instrumentation.
+        uses=${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@
+        steps=".jobs[].steps[] | select(.uses == \"$uses*\")"
+        (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
+          [ "${workflow_file##*/}" != copilot-setup-steps.yml ] || continue # only its steps are embedded into a dynamic workflow, the workflow-level env would be lost
+          cat "$workflow_file" | yq -o=json . | jq -r --arg uses "$uses" '
+            # the workflow-level env only supports a subset of the contexts that step-level env supports
+            def is_workflow_level_expression: [ scan("(?<![A-Za-z0-9_.-])[A-Za-z_][A-Za-z0-9_-]*") | ascii_downcase ]
+              - ["github", "secrets", "inputs", "vars", "true", "false", "null", "contains", "startswith", "endswith", "format", "join", "tojson", "fromjson"] == [];
+            def is_workflow_level_value: [ tostring | scan("\\$\\{\\{((?:\u0027[^\u0027]*\u0027|[^\u0027}]|\\}(?!\\}))*)\\}\\}") | .[0] | gsub("\u0027[^\u0027]*\u0027"; " ") ]
+              | all(is_workflow_level_expression);
+            [ .env, .jobs[].env ] as $taken
+            | [ .jobs[].steps // [] | .[] | select((.uses // "") | startswith($uses)) | .env // {} ] as $envs
+            | select($taken | all(. == null or type == "object")) # an env block given as an expression cannot be inspected
+            | $envs[0] // {} | objects | to_entries[] | .key as $key | .value as $value
+            | select($taken | all(. == null or (has($key) | not)))
+            | select($envs | all(type == "object" and has($key) and .[$key] == $value))
+            | select($value | is_workflow_level_value)
+            | $key
+          ' | while read -r key; do
+            [ "$(cat "$workflow_file" | yq .env)" != null ] || yq -i '.env = {} | .env style="" | pick((keys - ["jobs", "env"]) + ["env", "jobs"])' "$workflow_file" # keep env above jobs
+            KEY="$key" yq -i ".env[strenv(KEY)] = ([$steps | .env[strenv(KEY)]] | .[0])" "$workflow_file"
+            KEY="$key" yq -i "del($steps | .env[strenv(KEY)])" "$workflow_file"
+            yq -i "del($steps | select(.env | length == 0) | .env)" "$workflow_file"
+          done
+        done
     - name: "Add trace context inputs to dispatchable workflows"
       shell: bash
       run: |
