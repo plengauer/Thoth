@@ -38,3 +38,6 @@ paths:
     # bundled in MegaLinter knows the key.
     ignore:
       - 'unexpected key "cache-mode" for "job" section'
+      # Why: job-integration-superlinter is disabled on purpose with `if: false` (d6e358a), which actionlint
+      # reports as a constant condition. Remove this entry once that job is enabled again.
+      - 'constant expression "false" in condition'
