@@ -20,6 +20,9 @@ jobs:
       pull-requests: write
       issues: write
       security-events: write
+      statuses: write
+      checks: write
+      vulnerability-alerts: read
       actions: read
       id-token: write
     steps:
@@ -362,7 +365,6 @@ jobs:
           echo "$DTCTL_INSTALL_DIR" >"$GITHUB_PATH"
       - env:
           DT_ENV_URL: ${{ vars.DYNATRACE_ENVIRONMENT_URL }}
-          DT_API_TOKEN: ${{ secrets.DYNATRACE_MCP_TOKEN }}
         run: |
           dtctl config set-context ci --environment "$DT_ENV_URL" --token-ref ci --safety-level readonly
           # shellcheck disable=SC2016
@@ -374,7 +376,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: |
+      - env:
+          DT_API_TOKEN: ${{ secrets.DYNATRACE_MCP_TOKEN }}
+        run: |
           dtctl get dashboard --output json | jq '.[] | select(.name | startswith("GitHub ")) | [ .id, .name ] | @tsv' -r | while IFS=$'\t' read -r id name; do
             dtctl get dashboard "$id" --output json | jq .content >dashboards/dynatrace/"$name".json
           done
