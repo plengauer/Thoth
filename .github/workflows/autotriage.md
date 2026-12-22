@@ -25,6 +25,7 @@ jobs:
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
 safe-outputs:
+  id-token: write
   add-labels:
   add-comment:
   close-issue:
