@@ -356,6 +356,7 @@ jobs:
     runs-on: ubuntu-slim
     permissions:
       contents: write
+      pull-requests: write
       actions: read
       id-token: write
     steps:
