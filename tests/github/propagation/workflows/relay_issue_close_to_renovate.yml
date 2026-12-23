@@ -5,6 +5,8 @@ on:
       - closed
 jobs:
   renovate:
+    # github makes the cache read-only for this trigger, but the context of the push of renovate is handed over via the cache
+    cache-mode: write
     runs-on: ubuntu-latest
     steps:
       # self hosted renovate with an otherwise default configuration, it bumps the intentionally outdated dependency of package.json. The token is the same
