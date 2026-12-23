@@ -108,6 +108,7 @@ case "${INPUT_TRACE_DETAIL_LEVEL:-medium}" in
   *) echo "::error::Unsupported trace detail level: $INPUT_TRACE_DETAIL_LEVEL" && exit 1 ;;
 esac
 . ../shared/config_validation.sh
+[ -n "${INPUT_SECRETS_TO_REDACT//[[:space:]]/}" ] || export INPUT_SECRETS_TO_REDACT='[]'
 if ! jq . <<<"$INPUT_SECRETS_TO_REDACT" 1>/dev/null 2>/dev/null; then
   export INPUT_SECRETS_TO_REDACT="$(printf '%s' "$INPUT_SECRETS_TO_REDACT" | (grep -v '^$' || true) | jq -R | jq -s)"
 fi

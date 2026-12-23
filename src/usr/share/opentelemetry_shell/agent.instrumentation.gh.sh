@@ -94,7 +94,7 @@ _otel_gh_event_number() {
     '' | *[!0-9a-zA-Z/:.#_-]*) ;;
     http*://*/issues/* | http*://*/pull/*)
       local repository="$(\printf '%s' "$1" | \cut -d / -f 4-5)"
-      if \[ "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" = "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')" ]; then local number="$(\printf '%s' "$1" | \cut -d / -f 7)"; fi
+      if \[ "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" = "$(\printf '%s' "${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}" | \tr '[:upper:]' '[:lower:]')" ]; then local number="$(\printf '%s' "$1" | \cut -d / -f 7)"; fi
       ;;
     '#'*) local number="${1#\#}" ;;
     *) local number="$1" ;;
@@ -192,7 +192,7 @@ _otel_gh_event_register() {
     local field=""
   done
   case "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" in
-    '' | "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')") ;;
+    '' | "$(\printf '%s' "${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}" | \tr '[:upper:]' '[:lower:]')") ;;
     *) return 0 ;;
   esac
   if \[ "$things" = api ]; then
@@ -203,7 +203,7 @@ _otel_gh_event_register() {
     local api_repository="$(\printf '%s' "$api_path" | \cut -d / -f 2-3)"
     case "$api_repository" in
       *\{* | *\}*) ;;
-      *) if \[ "$(\printf '%s' "$api_repository" | \tr '[:upper:]' '[:lower:]')" != "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')" ]; then return 0; fi ;;
+      *) if \[ "$(\printf '%s' "$api_repository" | \tr '[:upper:]' '[:lower:]')" != "$(\printf '%s' "${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}" | \tr '[:upper:]' '[:lower:]')" ]; then return 0; fi ;;
     esac
     local number="$(_otel_gh_event_number "$(\printf '%s' "$api_path" | \cut -d / -f 5)")"
     \[ -n "$number" ] || return 0

@@ -23,9 +23,10 @@ secret='secret-runtime-token-value'
 
 # the cache functions and the credentials to save contexts are handed to the container, but never as values
 OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN="$secret" injected_args >"$dir"/args
-for name in GITHUB_ACTIONS GITHUB_REPOSITORY OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN OTEL_GITHUB_ACTIONS_RESULTS_URL; do
+for name in OTEL_GITHUB_ACTIONS=true OTEL_GITHUB_REPOSITORY=octocat/hello-world OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN OTEL_GITHUB_ACTIONS_RESULTS_URL; do
   assert_equals 1 "$(grep -cx -- "$name" "$dir"/args)"
 done
+assert_equals 0 "$(grep -c -- "^GITHUB_" "$dir"/args)"
 assert_equals 1 "$(grep -c -- "source=$dir/github.sh,target=$dir/github.sh,readonly" "$dir"/args)"
 assert_equals 0 "$(grep -c -- "$secret" "$dir"/args)"
 

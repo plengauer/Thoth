@@ -15,10 +15,11 @@ const spawn_sync = child_process.spawnSync;
 
 let api_url;
 try {
-  api_url = new URL(process.env.GITHUB_API_URL || 'https://api.github.com');
+  api_url = new URL(process.env.GITHUB_API_URL || process.env.OTEL_GITHUB_API_URL || 'https://api.github.com');
 } catch (err) {
   return;
 }
+const job_repository = process.env.GITHUB_REPOSITORY || process.env.OTEL_GITHUB_REPOSITORY;
 const api_path_prefix = api_url.pathname.replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const body_path_pattern = new RegExp('^' + api_path_prefix + '/repos/[^/]+/[^/]+/(issues|pulls|releases|commits/[^/]+/comments|comments)(/|\\?|$)');
 
@@ -110,7 +111,7 @@ function context_id(value) {
 
 function save_context(carrier, thing, action, ...ids) {
   const functions = process.env.OTEL_SHELL_GITHUB_FUNCTIONS;
-  if (process.env.GITHUB_ACTIONS != 'true' || !process.env.OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN || !process.env.OTEL_GITHUB_ACTIONS_RESULTS_URL || !functions) return;
+  if ((process.env.GITHUB_ACTIONS || process.env.OTEL_GITHUB_ACTIONS) != 'true' || !process.env.OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN || !process.env.OTEL_GITHUB_ACTIONS_RESULTS_URL || !functions) return;
   const { traceparent, tracestate, b3, baggage } = context_values(carrier);
   if (!traceparent && !b3 && !baggage) return;
   const key = [ 'opentelemetry context', thing, action, ...ids.map(context_id) ].join(' ');
@@ -134,7 +135,7 @@ function names(value) {
 function register_event(method, path, text, carrier) {
   try {
     const match = event_path_pattern.exec(path || '');
-    if (!match || !process.env.GITHUB_REPOSITORY || (match[1] + '/' + match[2]).toLowerCase() != process.env.GITHUB_REPOSITORY.toLowerCase()) return;
+    if (!match || !job_repository || (match[1] + '/' + match[2]).toLowerCase() != job_repository.toLowerCase()) return;
     let json = {};
     try { json = JSON.parse(text) || {}; } catch (err) { /* DELETE requests have no body */ }
     const [ , , , kind, number, subject, name ] = match;
@@ -172,7 +173,7 @@ function register_ref(path, text, carrier) {
   try {
     const match = ref_path_pattern.exec(path || '');
     if (!match) return;
-    if (process.env.GITHUB_REPOSITORY && (match[1] + '/' + match[2]).toLowerCase() != process.env.GITHUB_REPOSITORY.toLowerCase()) return;
+    if (job_repository && (match[1] + '/' + match[2]).toLowerCase() != job_repository.toLowerCase()) return;
     const json = JSON.parse(text) || {};
     if (typeof json.sha != 'string' || !/^[0-9a-f]{40}([0-9a-f]{24})?$/i.test(json.sha)) return;
     // the context is registered for the ref and the commit, like the shell instrumentation does it for git push
