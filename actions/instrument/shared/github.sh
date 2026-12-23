@@ -72,15 +72,20 @@ gh_job() {
 }
 export -f gh_job
 
-gh_deployments() {
-  gh_curl_paginated /deployments'?sha='"$1"'&per_page=100'
+gh_deployment_environment() {
+  local cursor=null response environment
+  while [ -n "$cursor" ]; do
+    response="$(jq -cn --arg owner "${GITHUB_REPOSITORY%/*}" --arg name "${GITHUB_REPOSITORY#*/}" --arg sha "$1" --argjson cursor "$cursor" '{ query: "query($owner: String!, $name: String!, $sha: GitObjectID!, $cursor: String) { repository(owner: $owner, name: $name) { object(oid: $sha) { ... on Commit { deployments(first: 100, after: $cursor, orderBy: { field: CREATED_AT, direction: DESC }) { pageInfo { hasNextPage endCursor } nodes { environment statuses(first: 100) { nodes { logUrl } } } } } } } }", variables: { owner: $owner, name: $name, sha: $sha, cursor: $cursor } }' |
+      curl --no-progress-meter --fail --retry 16 -H "Authorization: Bearer $INPUT_GITHUB_TOKEN" -d @- "${GITHUB_GRAPHQL_URL:-https://api.github.com/graphql}")" || return 1
+    environment="$(printf '%s' "$response" | jq -r --arg job "$2" 'first(.data.repository.object.deployments.nodes[]? | select(any(.statuses.nodes[]; (.logUrl // "") | endswith("/job/" + $job))) | .environment) // empty')"
+    if [ -n "$environment" ]; then
+      echo "$environment"
+      return 0
+    fi
+    cursor="$(printf '%s' "$response" | jq -c '.data.repository.object.deployments.pageInfo | select(.hasNextPage) | .endCursor')"
+  done
 }
-export -f gh_deployments
-
-gh_deployment_statuses() {
-  gh_curl_paginated /deployments/"$1"/statuses'?per_page=100'
-}
-export -f gh_deployment_statuses
+export -f gh_deployment_environment
 
 gh_artifacts() {
   gh_curl_paginated /actions/runs/"$1"/artifacts'?per_page=100'
