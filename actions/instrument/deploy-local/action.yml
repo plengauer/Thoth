@@ -526,13 +526,17 @@ runs:
             yq -i "del(.jobs.$job_name.steps[] | select(.env | length == 0) | .env)" "$workflow_file"
           done
         done
-    - name: "Minimize job-level instrumentation env"
+    - name: "Minimize job-level instrumentation"
       if: ${{ inputs.job_level_instrumentation == 'true' }}
       shell: bash
       run: |
         uses=${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@
         steps=".jobs[].steps[] | select(.uses == \"$uses*\")"
+        token='\$\{\{github\.token\}\}'
+        export ONLY_GITHUB_TOKEN="^($token|\[\"$token\"\]|\{\"[^\"]*\":\"$token\"\})\$" # whitespace removed, the action redacts this one by default anyway
         (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
+          yq -i "del($steps | .with.secrets_to_redact | select(tostring | sub(\"\s\", \"\") | test(strenv(ONLY_GITHUB_TOKEN))))" "$workflow_file"
+          yq -i "del($steps | select(.with | length == 0) | .with) | del($steps | select(.env | length == 0) | .env)" "$workflow_file"
           [ "${workflow_file##*/}" != copilot-setup-steps.yml ] || continue # only its steps are embedded into a dynamic workflow, the workflow-level env would be lost
           cat "$workflow_file" | yq -o=json . | jq -r --arg uses "$uses" '
             # the workflow-level env only supports a subset of the contexts that step-level env supports

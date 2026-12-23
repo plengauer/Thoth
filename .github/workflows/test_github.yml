@@ -1416,6 +1416,7 @@ jobs:
           cat "$file"
           [ "$(yq '.env | keys | join(",")' "$file")" = OTEL_SAME ]
           [ "$(yq '[.jobs[].steps[0].env | keys | join(",")] | join(" ")' "$file")" = 'OTEL_DIFFERENT,OTEL_STEP_CONTEXT OTEL_DIFFERENT,OTEL_STEP_CONTEXT' ]
+          [ "$(yq '[.jobs[].steps[0] | has("with")] | any' "$file")" = false ] # secrets_to_redact with only github.token is dropped, and then the empty with
       - id: is-secret-available
         run: |
           [ -z '${{ secrets.TEST_GITHUB_TOKEN }}' ] || echo available=true >> "$GITHUB_OUTPUT"
@@ -1509,8 +1510,8 @@ jobs:
           MATRIX_SECRET_REDACTION_STRATEGY: ${{ matrix.secret_redaction_strategy }}
         run: |
           case "${MATRIX_SECRET_REDACTION_STRATEGY}" in
-            none) cat .github/workflows/test.yml | yq '.jobs.*.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.secrets_to_redact' | sort -u | grep -q null;;
-            list|all) ! cat .github/workflows/test.yml | yq '.jobs.*.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.secrets_to_redact' | sort -u | grep -q null;;
+            none|list) cat .github/workflows/test.yml | yq '.jobs.*.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.secrets_to_redact' | sort -u | grep -q null;; # list only finds github.token here, which is dropped
+            all) ! cat .github/workflows/test.yml | yq '.jobs.*.steps[] | select(.uses == "*/actions/instrument/job@*") | .with.secrets_to_redact' | sort -u | grep -q null;;
             *) false;;
           esac
       - run: |
