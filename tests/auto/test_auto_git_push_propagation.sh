@@ -37,13 +37,15 @@ assert_registered() {
   assert_equals "00-$(\echo "$span" | jq -r '.context.trace_id' | cut -d x -f 2)-$(\echo "$span" | jq -r '.context.span_id' | cut -d x -f 2)" "$(registered_context "$2" "$3" traceparent | cut -d - -f 1-3)"
 }
 
-# outside of github actions, without the runtime token, or without the cache functions of the job-level instrumentation, nothing is registered
-OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/a
+# without the runtime token, without the results url, or without the cache functions of the job-level instrumentation, nothing is registered
+OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/a
 GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/b
 GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" OTEL_SHELL_GITHUB_FUNCTIONS="$dir/missing.sh" $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/b2
 assert_equals "" "$(\cat "$dir/keys")"
 
-export GITHUB_ACTIONS=true
+# applications that run git with a reduced environment (renovate only passes on a short list of variables) do not have GITHUB_ACTIONS, only the OTEL_ variables of the instrumentation,
+# so everything below runs without it
+unset GITHUB_ACTIONS
 export OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token
 export OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url"
 

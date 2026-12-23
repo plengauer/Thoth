@@ -66,7 +66,9 @@ _otel_github_context_key() {
 }
 
 _otel_github_context_registrable() {
-  \[ "${GITHUB_ACTIONS:-}" = true ] && \[ -n "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${OTEL_GITHUB_ACTIONS_RESULTS_URL:-}" ] || \return 1
+  # the credentials only exist if the job-level instrumentation of a github actions job has taken them over, which is why GITHUB_ACTIONS is not checked here. Applications that
+  # run git with a reduced environment (renovate, for example, only passes on a short list of variables, plus whatever deep injection adds, which are OTEL_ variables) would never register otherwise.
+  \[ -n "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${OTEL_GITHUB_ACTIONS_RESULTS_URL:-}" ] || \return 1
   \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ] || \return 1
   \bash -c : 1>/dev/null 2>/dev/null || \return 1 # SKIP_DEPENDENCY_CHECK
   \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext && \return 0
