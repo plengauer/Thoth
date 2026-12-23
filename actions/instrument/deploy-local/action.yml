@@ -87,6 +87,8 @@ runs:
           key="${env%%=*}"
           value="${env#*=}"
           case "$key" in
+            # job-level instrumentation blanks the exporter headers for all following steps
+            OTEL_EXPORTER_OTLP_HEADERS | OTEL_EXPORTER_OTLP_*_HEADERS) [ -n "$value" ] || [ -n "${OTEL_SHELL_GITHUB_JOB:-}" ] || { echo "::error::Aborting deploy because configuration variable $key is empty!"; false; } ;;
             OTEL_*) [ -n "$value" ] || { echo "::error::Aborting deploy because configuration variable $key is empty!"; false; } ;;
             *) ;;
           esac
@@ -524,6 +526,39 @@ runs:
             done
             yq -i "del(.jobs.$job_name | select(.env | length == 0) | .env)" "$workflow_file"
             yq -i "del(.jobs.$job_name.steps[] | select(.env | length == 0) | .env)" "$workflow_file"
+          done
+        done
+    - name: "Minimize job-level instrumentation"
+      if: ${{ inputs.job_level_instrumentation == 'true' }}
+      shell: bash
+      run: |
+        uses=${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@
+        steps=".jobs[].steps[] | select(.uses == \"$uses*\")"
+        token='\$\{\{github\.token\}\}'
+        export ONLY_GITHUB_TOKEN="^($token|\[\"$token\"\]|\{\"[^\"]*\":\"$token\"\})\$" # whitespace removed, the action redacts this one by default anyway
+        (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
+          yq -i "del($steps | .with.secrets_to_redact | select(tostring | sub(\"\s\", \"\") | test(strenv(ONLY_GITHUB_TOKEN))))" "$workflow_file"
+          yq -i "del($steps | select(.with | length == 0) | .with) | del($steps | select(.env | length == 0) | .env)" "$workflow_file"
+          [ "${workflow_file##*/}" != copilot-setup-steps.yml ] || continue # only its steps are embedded into a dynamic workflow, the workflow-level env would be lost
+          cat "$workflow_file" | yq -o=json . | jq -r --arg uses "$uses" '
+            # the workflow-level env only supports a subset of the contexts that step-level env supports
+            def is_workflow_level_expression: [ scan("(?<![A-Za-z0-9_.-])[A-Za-z_][A-Za-z0-9_-]*") | ascii_downcase ]
+              - ["github", "secrets", "inputs", "vars", "true", "false", "null", "contains", "startswith", "endswith", "format", "join", "tojson", "fromjson"] == [];
+            def is_workflow_level_value: [ tostring | scan("\\$\\{\\{((?:\u0027[^\u0027]*\u0027|[^\u0027}]|\\}(?!\\}))*)\\}\\}") | .[0] | gsub("\u0027[^\u0027]*\u0027"; " ") ]
+              | all(is_workflow_level_expression);
+            [ .env, .jobs[].env ] as $taken
+            | [ .jobs[].steps // [] | .[] | select((.uses // "") | startswith($uses)) | .env // {} ] as $envs
+            | select($taken | all(. == null or type == "object")) # an env block given as an expression cannot be inspected
+            | $envs[0] // {} | objects | to_entries[] | .key as $key | .value as $value
+            | select($taken | all(. == null or (has($key) | not)))
+            | select($envs | all(type == "object" and has($key) and .[$key] == $value))
+            | select($value | is_workflow_level_value)
+            | $key
+          ' | while read -r key; do
+            [ "$(cat "$workflow_file" | yq .env)" != null ] || yq -i '.env = {} | .env style="" | pick((keys - ["jobs", "env"]) + ["env", "jobs"])' "$workflow_file" # keep env above jobs
+            KEY="$key" yq -i ".env[strenv(KEY)] = ([$steps | .env[strenv(KEY)]] | .[0])" "$workflow_file"
+            KEY="$key" yq -i "del($steps | .env[strenv(KEY)])" "$workflow_file"
+            yq -i "del($steps | select(.env | length == 0) | .env)" "$workflow_file"
           done
         done
     - name: "Add trace context inputs to dispatchable workflows"

@@ -392,7 +392,8 @@ export OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/protobuf
 export OTEL_TRACES_EXPORTER=otlp
 export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:4318/v1/traces
 export OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf
-unset OTEL_EXPORTER_OTLP_HEADERS OTEL_EXPORTER_OTLP_ENDPOINT OTEL_EXPORTER_OTLP_LOGS_HEADERS OTEL_EXPORTER_OTLP_METRICS_HEADERS OTEL_EXPORTER_OTLP_TRACES_HEADERS
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+unset OTEL_EXPORTER_OTLP_HEADERS OTEL_EXPORTER_OTLP_LOGS_HEADERS OTEL_EXPORTER_OTLP_METRICS_HEADERS OTEL_EXPORTER_OTLP_TRACES_HEADERS
 echo "::endgroup::"
 
 echo "::group::Instrument shell/javascript/docker actions"
@@ -919,6 +920,7 @@ if [ -r "$job_context_dir"/b3 ]; then export B3="$(cat "$job_context_dir"/b3)"; 
 if [ -r "$job_context_dir"/baggage ]; then export BAGGAGE="$(cat "$job_context_dir"/baggage)"; fi
 rm -rf "$job_context_dir"
 printenv | grep -E '^OTEL_|^TRACEPARENT=|^TRACESTATE=|^B3=|^BAGGAGE=|^COPILOT_OTEL_ENABLED=' >>"$GITHUB_ENV"
+for variable in OTEL_EXPORTER_OTLP_HEADERS OTEL_EXPORTER_OTLP_LOGS_HEADERS OTEL_EXPORTER_OTLP_METRICS_HEADERS OTEL_EXPORTER_OTLP_TRACES_HEADERS; do echo "$variable=" >>"$GITHUB_ENV"; done
 echo "::endgroup::"
 
 [ -n "${TRACEPARENT:-}" ] || TRACEPARENT="00-$(echo "${B3:-}" | cut -d - -f 1,2)-01"
