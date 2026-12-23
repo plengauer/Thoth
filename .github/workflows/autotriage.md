@@ -21,7 +21,7 @@ jobs:
   safe_outputs:
     pre-steps:
       - id: broker
-        uses: plengauer/github-token-broker@v0.0.0
+        uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
 safe-outputs:
