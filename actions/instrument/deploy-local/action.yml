@@ -87,6 +87,8 @@ runs:
           key="${env%%=*}"
           value="${env#*=}"
           case "$key" in
+            # job-level instrumentation blanks the exporter headers for all following steps
+            OTEL_EXPORTER_OTLP_HEADERS | OTEL_EXPORTER_OTLP_*_HEADERS) [ -n "$value" ] || [ -n "${OTEL_SHELL_GITHUB_JOB:-}" ] || { echo "::error::Aborting deploy because configuration variable $key is empty!"; false; } ;;
             OTEL_*) [ -n "$value" ] || { echo "::error::Aborting deploy because configuration variable $key is empty!"; false; } ;;
             *) ;;
           esac
