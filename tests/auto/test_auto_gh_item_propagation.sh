@@ -51,8 +51,8 @@ assert_keys() {
   : >"$dir/keys"
 }
 
-# outside of github actions, without the runtime token, or without the cache functions of the job-level instrumentation, nothing is registered
-OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
+# without the runtime token, without the results url, or without the cache functions of the job-level instrumentation, nothing is registered
+OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
 GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
 GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" OTEL_SHELL_GITHUB_FUNCTIONS="$dir/missing.sh" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
 assert_keys
