@@ -36,7 +36,10 @@ class CustomRootContextManager {
 
 function wrapAndSetGlobalContextManager(setGlobalContextManager, context_manager) {
   const MY_ROOT_CONTEXT = require('./deep.propagator.js').extract(opentelemetry_api.ROOT_CONTEXT, { traceparent: process.env.TRACEPARENT, tracestate: process.env.TRACESTATE, b3: process.env.B3, baggage: process.env.BAGGAGE }, opentelemetry_api.defaultTextMapGetter);
-  return setGlobalContextManager(new CustomRootContextManager(context_manager, MY_ROOT_CONTEXT));
+  const custom_context_manager = new CustomRootContextManager(context_manager, MY_ROOT_CONTEXT);
+  const success = setGlobalContextManager(custom_context_manager);
+  if (success) opentelemetry_api.context.active = function() { return custom_context_manager.active(); };
+  return success;
 }
 
 const _setGlobalContextManager = opentelemetry_api.context.setGlobalContextManager;

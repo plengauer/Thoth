@@ -56,9 +56,9 @@ _otel_inject_node_args() {
         if \[ "${next_is_code:-FALSE}" = TRUE ]; then
           _otel_escape_arg "$1"
           \echo -n ' '
-          local base_dir="$(\echo "$1" | \rev | \cut -d / -f 2- | \rev)"
-        else
           local base_dir="$(\pwd)"
+        else
+          local base_dir="$(if \[ "$1" = -- ]; then shift; fi; \readlink -f -- "${1:-}" || \pwd)"
         fi
         local dir="$base_dir"
         while [ -n "$dir" ] && ! \[ -d "$dir"/node_modules ] && ! \[ -f "$dir"/package.json ] && ! \[ -f "$dir"/package-lock.json ]; do
