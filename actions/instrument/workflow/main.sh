@@ -607,11 +607,12 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
   { read_log_file "$step_log_file" || [ "$step_conclusion" = skipped ] || echo "::warning ::Cannot resolve log for job $job_name step $step_number, log file is missing." >&2; } | while read -r line; do
     timestamp="${line%% *}"
     if ! [[ "$timestamp" =~ ^[0-9]{4}-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]\.[0-9]{7}Z$ ]]; then continue; fi
-    line="${line#* }"
+    line="${line#"$timestamp"}"
+    line="${line# }"
     case "$line" in
       '[command]'*)
         severity=trace
-        line="${line#[command]}"
+        line="${line#'[command]'}"
         ;;
       '##[group]'*)
         severity=unspecified
