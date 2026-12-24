@@ -265,11 +265,11 @@ _otel_curl_guess_api() {
         \echo llm_openai
         break
         ;;
-      'https://models.github.ai/inference/*')
+      'https://models.github.ai/inference/'*)
         \echo llm_openai
         break
         ;;
-      'https://models.github.ai/*/inference/*')
+      'https://models.github.ai/'*'/inference/'*)
         \echo llm_openai
         break
         ;;
