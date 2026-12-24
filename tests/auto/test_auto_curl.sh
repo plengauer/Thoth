@@ -78,3 +78,9 @@ assert_equals "200" "$(\echo "$span" | jq -r '.attributes."http.response.status_
 # assert_not_equals null "$(\echo "$span" | jq -r '.attributes."http.response.header.content-type"')" # bing often doesnt reply with content-type header
 assert_not_equals null "$(\echo "$span" | jq -r '.attributes."network.peer.address"')"
 assert_not_equals null "$(\echo "$span" | jq -r '.attributes."network.peer.port"')"
+
+for options in "-v" "--verbose" "-sv" "-vs"; do
+  assert_not_equals "0" "$($TEST_SHELL auto/curl.sh "$options" http://www.google.com/ 2>&1 >/dev/null | \grep -c '^< ')"
+  assert_not_equals "0" "$($TEST_SHELL auto/curl.sh http://www.google.com/ "$options" 2>&1 >/dev/null | \grep -c '^< ')"
+done
+assert_equals "0" "$($TEST_SHELL auto/curl.sh -s -H "x: -v " -o/dev/null http://www.google.com/ 2>&1 >/dev/null | \grep -c '^< ')"
