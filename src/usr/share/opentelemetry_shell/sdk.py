@@ -95,11 +95,11 @@ def guess_cloud_resource_detectors():
                         "cloud.provider": "oracle",
                         "cloud.region": metadata['region'],
                         "cloud.availability_zone": metadata['availabilityDomain'],
-                        "cloud.account_id": metadata['tenantId'],
+                        "cloud.account.id": metadata['tenantId'],
                         "host.type": metadata['shape'],
                         "host.name": metadata['hostname'],
                         "host.id": metadata['id'],
-                        "host.image_id": metadata['image']
+                        "host.image.id": metadata['image']
                     })
                     return resource
                 except Exception:
@@ -135,11 +135,11 @@ def guess_cloud_resource_detectors():
                         "cloud.provider": "oracle",
                         "cloud.region": metadata['region'],
                         "cloud.availability_zone": metadata['availabilityDomain'],
-                        "cloud.account_id": metadata['tenantId'],
+                        "cloud.account.id": metadata['tenantId'],
                         "host.type": metadata['shape'],
                         "host.name": metadata['hostname'],
                         "host.id": metadata['id'],
-                        "host.image_id": metadata['image']
+                        "host.image.id": metadata['image']
                     })
                     return resource
                 except Exception:
