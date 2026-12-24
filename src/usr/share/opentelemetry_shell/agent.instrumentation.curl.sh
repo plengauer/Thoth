@@ -115,14 +115,12 @@ _otel_pipe_curl_stderr() {
     fi
     if \[ -n "$span_handle" ] && (_otel_string_starts_with "$line" "* shutting down connection " || _otel_string_starts_with "$line" "* closing connection " || (_otel_string_starts_with "$line" "* Connection " && _otel_string_ends_with "$line" " left intact") || _otel_string_starts_with "$line" "* Connected to " || _otel_string_starts_with "$line" "* processing: " || (\[ "$is_receiving" = 1 ] && _otel_string_starts_with "$line" "> ") ); then
       local time_end="$(\date +%s.%N)"
-      if \[ -n "$response_code" ]; then
-        \echo "END" >"$span_handle_file_forward"
-        local terminated=1
-      else
-        \echo "TERMINATE" >"$span_handle_file_forward"
-        local terminated=1
-      fi
-      otel_span_end "$span_handle"
+      {
+        if \[ -n "$response_code" ]; then \echo "END"; else \echo "TERMINATE"; fi >"$span_handle_file_forward"
+        otel_span_end "$span_handle"
+      } &
+      local terminated=1
+      local span_handle_file_forward=/dev/null
       local span_handle=""
       local observation_handle="$(otel_observation_create "$(\python3 -c "print(str($time_end - $time_start))")")"
       otel_observation_attribute_typed "$observation_handle" string network.protocol.name="${protocol%s}"
@@ -256,6 +254,7 @@ _otel_pipe_curl_stderr() {
   done
   if \[ "$terminated" = 0 ]; then \echo "TERMINATE" >"$span_handle_file_forward"; fi
   if \[ -n "$span_handle" ]; then otel_span_end "$span_handle"; fi
+  \wait
 }
 
 _otel_curl_guess_api() {
@@ -568,10 +567,10 @@ _otel_curl_record_api_response_llm_openai() {
     fi
     local drain_pid=
     if \[ "$process_stdout" = 0 ]; then
-      \cat &
+      { \cat <&3 & } 3<&0
       drain_pid=$!
     fi
-    IFS= \read -r _ <"$span_handle_file"
+    until IFS= \read -r _ <"$span_handle_file"; do \true; done
     \[ -z "$drain_pid" ] || wait "$drain_pid"
     break
   done
