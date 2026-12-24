@@ -29,6 +29,9 @@ export OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token
 assert_equals "opentelemetry context issue closed 42 00" "$(gh_keys issue close 42 --comment finished)"
 assert_equals "opentelemetry context pr reopened 7 00" "$(gh_keys pr reopen https://github.com/octocat/hello-world/pull/7)"
 assert_equals "opentelemetry context pr closed 7 00" "$(gh_keys pr merge '#7' --squash)"
+assert_equals "opentelemetry context pr closed 7 00" "$(gh_keys pr merge -s 7)"
+assert_equals "opentelemetry context pr closed 7 00" "$(gh_keys pr merge -m 7)"
+assert_equals "opentelemetry context pr closed 7 00" "$(gh_keys pr merge -r 7)"
 assert_equals "opentelemetry context pr ready_for_review 7 00" "$(gh_keys pr ready 7)"
 assert_equals "opentelemetry context pr converted_to_draft 7 00" "$(gh_keys pr ready 7 --undo)"
 assert_equals "opentelemetry context issue assigned 42 copilot 00
