@@ -297,7 +297,7 @@ _otel_call_curl_api() {
   case "$request" in
     @-) \tee "$request_file" | { _otel_call "$@" || \echo "$?" >"$exit_code_file"; } ;;
     @*)
-      \cat <"${request#@}" >"$request_file"
+      if \[ -f "${request#@}" ]; then \cat <"${request#@}"; fi >"$request_file"
       { _otel_call "$@" || \echo "$?" >"$exit_code_file"; }
       ;;
     *)
@@ -316,8 +316,12 @@ _otel_call_curl_api() {
 _otel_curl_get_input_type() {
   while \[ "$#" -ge 2 ]; do
     case "$1" in
-      -d | --data | --data-*)
+      -d | --data | --data-* | --json)
         \echo "$2"
+        break
+        ;;
+      -d*)
+        \echo "${1#-d}"
         break
         ;;
     esac
