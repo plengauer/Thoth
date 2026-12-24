@@ -195,7 +195,8 @@ best_effort_caller_context() {
           | select([ "assigned", "unassigned", "labeled", "unlabeled", "review_requested", "review_request_removed", "closed", "reopened", "ready_for_review", "converted_to_draft" ] | index($action))
           | (if .issue.pull_request then "pr" else "issue" end) as $thing
           | select($things | index($thing))
-          | select(($numbers | length) == 0 or ($numbers | index(.issue.number)))
+          | .issue.number as $number
+          | select(($numbers | length) == 0 or ($numbers | index($number)))
           | (($created - (.created_at | fromdateiso8601))) as $delta
           | select($delta >= -10 and $delta <= 120)
           | { delta: (if $delta < 0 then -$delta else $delta end), thing: $thing, action: $action, number: .issue.number, id: (.assignee.login // .label.name // .requested_reviewer.login // "") }
