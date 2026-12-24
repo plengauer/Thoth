@@ -514,7 +514,7 @@ runs:
             elif [ "$(cat "$workflow_file" | yq ".permissions")" != null ]; then
               yq -i ".permissions.actions = \"read\"" "$workflow_file"
             else
-              yq -i ".jobs.$job_name.permissions.actions = \"read\"" "$workflow_file"
+              echo "::notice::Job $job_name in $workflow_file declares no permissions, leaving it on the defaults of the repository. If the repository is private and its default permissions are restricted, declare all permissions the job needs, including 'actions: read'."
             fi
           done
         done
