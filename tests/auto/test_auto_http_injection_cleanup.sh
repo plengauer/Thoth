@@ -23,3 +23,16 @@ if ! wget --version 2>/dev/null | grep -q Wget2; then
   wget -q -O - "$url" 1>/dev/null
   assert_equals "$old_ld_preload" "${LD_PRELOAD:-}"
 fi
+
+\printf '%s\n' '#!/bin/sh' 'echo "libmissing.so => not found"' >"$tmp_dir"/ldd
+\chmod +x "$tmp_dir"/ldd
+export PATH="$tmp_dir:$PATH"
+export LD_PRELOAD=libc.so.6
+
+curl -fsSL "$url" 1>/dev/null
+assert_equals libc.so.6 "${LD_PRELOAD:-}"
+
+if ! wget --version 2>/dev/null | grep -q Wget2; then
+  wget -q -O - "$url" 1>/dev/null
+  assert_equals libc.so.6 "${LD_PRELOAD:-}"
+fi
