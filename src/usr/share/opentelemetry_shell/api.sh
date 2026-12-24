@@ -98,7 +98,7 @@ _otel_sdk_communicate() {
     local IFS=' '
     _otel_sdk_communicate "$(\printf '%s' "$*" | \tr '\n' ' ')"
   else
-    \echo "$@" >&7
+    \echo "$@" >&"$_otel_remote_sdk_fd"
   fi
 }
 
