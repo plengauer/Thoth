@@ -1,3 +1,7 @@
+// Preloaded into node.js applications to instrument the subprocesses they start.
+// It replaces the functions that create child processes, so that commands run in an instrumented shell
+// and receive the currently active trace context. It also loads the GitHub and Renovate specific extensions.
+
 const process = require('process');
 const child_process = require('child_process');
 const _spawn = child_process.spawn;

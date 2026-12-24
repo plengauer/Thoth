@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments the CodeQL action, which ships its own launcher scripts and java runtime.
+# When it detects that it runs as part of the action, it patches the launcher to load the agent
+# and to inject into the java process.
+
 if \[ "${GITHUB_ACTIONS:-false}" = true ] && \[ "${GITHUB_ACTION_REPOSITORY:-}" = github/codeql-action ] && \[ -x "$0" ] && _otel_string_ends_with "$0" /codeql && ! \cat "$0" | \grep -q _otel_inject; then
   \sudo sed -i 's~#!/bin/sh~#!/bin/sh\n. otel.sh~g' "$0"     # SKIP_DEPENDENCY_CHECK
   \sudo sed -i 's~#!/bin/bash~#!/bin/bash\n. otel.sh~g' "$0" # SKIP_DEPENDENCY_CHECK

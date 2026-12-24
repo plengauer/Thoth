@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments containers started with docker.
+# It passes the trace context and configuration into the container. If the image is supported, it also mounts the agent
+# and wraps the entrypoint, so that everything inside the container is instrumented and reports to the SDK outside.
+
 # /usr/bin/docker run --rm --privileged tonistiigi/binfmt:latest --install all
 
 _otel_is_boolean_docker_option() {

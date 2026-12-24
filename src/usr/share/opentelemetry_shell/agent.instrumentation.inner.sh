@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments commands whose job is to run another command, like sudo, xargs, time, timeout, or env.
+# It finds the inner command within the arguments and replaces it with an instrumented shell that runs the original,
+# so that the inner command gets its own spans and its children are instrumented too.
+
 # time cat ./file.txt => time sh -c '. /otel.sh; cat ./file.txt "$@"' 'time'
 # timeout 10s cat ./file.txt => timeout 10s time.output sh -c '. /otel.sh; cat ./file.txt "$@"' 'time'
 # flock .lock npm install package => flock .lock sh -c '. /otel.sh; npm install package "$@"' 'flock'

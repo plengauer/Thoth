@@ -1,3 +1,7 @@
+// A java agent that connects a java application to the trace of the shell that started it.
+// It reads the trace context from the environment and makes it the root context of the application,
+// so that spans without any other parent end up in the same trace.
+
 import java.lang.instrument.Instrumentation;
 import java.util.Locale;
 import java.util.Map;

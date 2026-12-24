@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments redis-cli by creating a client span for every call.
+# It finds out about server, database, and command from the arguments. Only the name of the command is recorded,
+# so that no keys or values end up in the telemetry. Errors are extracted from the output of the client.
+
 # ERR unknown command 'FOO', with args beginning with: 'bar'
 # WRONGTYPE Operation against a key holding the wrong kind of value
 

@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments python applications, no matter if started as script, module, command, or via stdin.
+# It puts additional code in front of the application that continues the trace and instruments subprocesses.
+# If deep injection is enabled, it also starts the application with the auto-instrumentation of OpenTelemetry.
+
 _otel_python_call_resources() {
   if \[ "${OTEL_DISABLE_RESOURCE_DETECTION:-FALSE}" = TRUE ]; then
     OTEL_EXPERIMENTAL_RESOURCE_DETECTORS="${OTEL_EXPERIMENTAL_RESOURCE_DETECTORS:-otel,process,host,os,aws_ec2,aws_ecs,aws_eks,aws_elastic_beanstalk,aws_lambda,azure_aks,azure_app_service,azure_functions,azure_vm,gcp}" _otel_call "$@" # docker and kubernetes cant be loaded like that

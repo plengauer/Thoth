@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments node.js applications by preloading additional JavaScript via the command line.
+# The preloaded code continues the trace and instruments subprocesses. If deep injection is enabled, it also loads
+# the auto-instrumentation of OpenTelemetry, or links up with the SDK an application already brings along.
+
 _otel_is_node_injected() {
   local dir="$dir"
   if \[ -f "$dir"/package-lock.json ]; then

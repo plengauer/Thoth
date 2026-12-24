@@ -1,3 +1,7 @@
+// A tiny executable that takes the place of another one, like a shell or node.
+// It remembers the original command line in the environment, and then forwards
+// all arguments to the step decorator. The target is defined at compile time.
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

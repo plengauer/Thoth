@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments the GitHub CLI by creating client spans and metrics for its HTTP requests.
+# It also propagates context to the workflows a command triggers: as input of dispatched workflows, as invisible comment
+# in the body of issues, pull requests, comments, and releases, and via the GitHub Actions cache for everything else.
+
 _otel_gh_workflow_file() {
   local ref="${3:-$(\gh api repos/"$1" --jq .default_branch 2>/dev/null)}"         # SKIP_DEPENDENCY_CHECK
   local path="$(\gh api repos/"$1"/actions/workflows/"$2" --jq .path 2>/dev/null)" # SKIP_DEPENDENCY_CHECK

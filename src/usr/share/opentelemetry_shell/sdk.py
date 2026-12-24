@@ -1,3 +1,8 @@
+# The SDK process, the bridge between shell scripts and the OpenTelemetry Python SDK.
+# It reads simple line-based commands from a named pipe (written by the shell API) and executes them against the SDK
+# to manage spans, metrics, and logs, and to extract and inject context.
+# It also detects the resource (host, cloud, container, CI, ...) and sets up samplers, propagators, and exporters.
+
 import sys
 import os
 import time

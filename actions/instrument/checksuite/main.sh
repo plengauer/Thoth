@@ -1,4 +1,9 @@
 #!/bin/bash
+
+# The check suite-level instrumentation, makes the checks of external apps visible.
+# It runs once a check suite is completed, reads the suite and its check runs from the GitHub API,
+# and exports them as a trace and metrics. Check suites of GitHub Actions are skipped, they are covered by workflows.
+
 set -e
 export OTEL_PROPAGATORS=tracecontext
 

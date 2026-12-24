@@ -1,4 +1,8 @@
 #!/bin/sh -e
+# Runs before the package is removed or upgraded and cleans up what was created after the installation.
+# This includes the virtual environment of the SDK and all unpacked instrumentation packages.
+# The build reuses this script for the RPM and Alpine packages.
+
 if [ "$1" = 'remove' ] || [ "$1" = 'deconfigure' ] || [ "$1" = 'upgrade' ]; then
   rm -rf /opt/opentelemetry_shell/venv /usr/share/opentelemetry_shell/*/ /usr/share/opentelemetry_shell/agent.instrumentation.node/*/ /usr/share/opentelemetry_shell/agent.instrumentation.python/*/
 elif [ "$1" = 'failed-upgrade' ]; then

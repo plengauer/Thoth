@@ -1,6 +1,9 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments the connections sftp opens to transfer files.
+# It tells sftp to use an instrumented ssh, so that the ssh instrumentation takes care of spans and context.
+
 # sftp user@host.example.com => OTEL4SH_PREFIX_COMMAND=ssh sftp -S otel4sh user@host.example.com
 # sftp -S /opt/ssh host => OTEL4SH_PREFIX_COMMAND=/opt/ssh sftp -S otel4sh host
 # sftp only accepts an executable (not a command string) via -S and has no environment variable to override it,

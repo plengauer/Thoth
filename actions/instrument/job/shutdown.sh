@@ -1,4 +1,9 @@
 #!/bin/sh
+
+# Finishes the job-level instrumentation after the last step of a job.
+# It tells the background process to end the span of the job and to flush all telemetry, and waits for it.
+# The waiting time is limited, so that a job never hangs because of its instrumentation.
+
 set -e
 
 if [ -n "${STATE_disabled:-}" ] || [ -z "${STATE_pid:-}" ]; then

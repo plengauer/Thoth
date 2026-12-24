@@ -1,6 +1,9 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments the connections rsync opens to synchronize with remote hosts.
+# It tells rsync to use an instrumented remote shell, so that the ssh instrumentation takes care of spans and context.
+
 # rsync -a ./dir user@host.example.com:/tmp/ => RSYNC_RSH='otel4sh ssh' rsync -a ./dir user@host.example.com:/tmp/
 # rsync -a -e 'ssh -p 2222' ./dir host:/tmp/ => RSYNC_RSH='otel4sh ssh' rsync -a -e 'otel4sh ssh -p 2222' ./dir host:/tmp/
 # rsync accepts a command string for the remote shell, either via RSYNC_RSH or via -e/--rsh (which takes precedence),

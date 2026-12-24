@@ -1,6 +1,9 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Observes the error output of a command as logs.
+# It runs the command, passes every line of stderr on untouched, and records each one as a log record of the current trace.
+
 _otel_call_and_record_logs() {
   local call_command="$1"
   shift

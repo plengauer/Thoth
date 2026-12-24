@@ -1,4 +1,10 @@
 #!/bin/bash
+
+# The workflow-level instrumentation, exports a completed workflow run from the outside.
+# It reads the run with its jobs, steps, logs, and artifacts from the GitHub API, and rebuilds it as trace, logs,
+# and metrics. Jobs with job-level instrumentation report on their own and are not duplicated. They share their context
+# as artifacts, so that everything ends up in one trace. Telemetry they could not export themselves is forwarded.
+
 set -e
 
 . ../shared/github.sh

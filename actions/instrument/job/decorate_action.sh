@@ -1,4 +1,9 @@
 #!/bin/bash
+
+# Runs a single step of a GitHub job with instrumentation.
+# It creates a span for the step with details like inputs, outputs, state, and conclusion, turns workflow commands
+# into logs, records metrics, and injects the agent into whatever the step actually executes.
+
 if [ -z "$GITHUB_RUN_ID" ] || [ "$(cat /proc/$PPID/cmdline | tr '\000-\037' ' ' | cut -d ' ' -f 1 | rev | cut -d / -f 1 | rev)" != "Runner.Worker" ]; then
   unset OTEL_SHELL_COMMAND_OVERRIDE
   exec "$@"

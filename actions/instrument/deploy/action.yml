@@ -1,3 +1,7 @@
+# Deploys the GitHub instrumentations to an entire repository and keeps them up to date.
+# It checks out the repository, lets the local deployment modify the workflow files,
+# and then either pushes the changes directly or opens a pull request with them.
+
 name: 'Deploy OpenTelemetry for GitHub Actions'
 description: 'Automatically Deploy OpenTelemetry for GitHub Actions to all workflows'
 branding:

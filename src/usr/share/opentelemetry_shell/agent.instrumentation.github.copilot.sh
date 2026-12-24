@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments the GitHub Copilot coding agent, which runs as its own runtime on GitHub Actions.
+# Once the runtime is available on the runner, it patches the scripts to load the agent
+# and the JavaScript code to continue the trace.
+
 if \[ "${GITHUB_ACTIONS:-false}" = true ] && \[ "${GITHUB_EVENT_NAME:-}" = dynamic ] && \[ -n "${COPILOT_AGENT_RUNTIME_VERSION:-}" ] && \[ -n "${GITHUB_COPILOT_ACTION_DOWNLOAD_URL:-}" ]; then
   _otel_instrument_copilot() {
     for script_file in "$1"/*/*.sh; do

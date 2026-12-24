@@ -1,4 +1,10 @@
 #!/bin/bash
+
+# Sets up the job-level instrumentation before the first step of a job.
+# It installs the package, starts a local collector that redacts secrets, finds the trace to join, and starts the span
+# of the job in the background. It then replaces the executables GitHub uses to run steps (shells, node, docker)
+# with small forwarders, so that every following step is decorated and instrumented.
+
 set -e
 sudo_e() { sudo --preserve-env="$(compgen -e | paste -sd, -)" "$@"; }
 export -f sudo_e

@@ -1,6 +1,11 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments psql, the PostgreSQL client, by creating a client span for every call.
+# It finds out about server and database from arguments, environment, connection strings, and service files,
+# and describes the executed SQL with a short summary and a sanitized text, so that no literals end up in the telemetry.
+# The parsing of SQL and connection settings is done by separate awk scripts.
+
 _otel_trace_psql() {
   case "$-" in
     *m*)

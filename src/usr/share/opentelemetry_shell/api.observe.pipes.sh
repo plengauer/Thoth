@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Observes the standard streams of a command.
+# It runs the command with its stdin, stdout, and stderr redirected through named pipes, counts the bytes and lines
+# flowing through them, and stores the results as attributes on the span of the command.
+
 _otel_call_and_record_pipes() {
   local IFS=' 
 '

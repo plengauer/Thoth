@@ -1,3 +1,7 @@
+# Analyzes an SQL script for the psql instrumentation.
+# It splits the script into tokens and statements, replaces all literals with placeholders, and prints
+# the number of statements, the operation, the affected tables, a short summary, and the sanitized text.
+
 function space() { if (out != "" && substr(out, length(out), 1) != " ") out = out " " }
 function add(text, type) {
   if (length(out) < 2048) out = out text

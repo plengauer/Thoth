@@ -183,7 +183,8 @@ When writing instrumentation code:
 
 ### Comments
 
-- Use comments sparingly and only when necessary to explain complex logic
+- Start every file with a short intro comment (3-5 lines) on what it does, without naming specific functions or line numbers, and adjust it whenever the file changes
+- Use other comments sparingly and only when necessary to explain complex logic
 - Follow the existing style in the file you're editing
 
 ### Dependencies

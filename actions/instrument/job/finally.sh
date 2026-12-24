@@ -1,5 +1,8 @@
 #!/bin/bash
-# runs the workflow-level instrumentation at the end of the last job of a workflow run, see is_finally_job
+
+# Runs the workflow-level instrumentation as part of the very last job of a workflow run.
+# This saves an extra workflow, but the run is still in progress at this point,
+# so its conclusion is derived from all other jobs. A failure here never affects the job itself.
 
 run() {
   eval "${INTERNAL_OTEL_FINALLY_JOB_ENVIRONMENT-}"

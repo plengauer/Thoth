@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments ssh by creating a client span for the connection.
+# It reads the debug log of ssh to fill in details about the remote host,
+# and sends the trace context as environment variables, so that instrumented scripts on the remote host continue the trace.
+
 # ssh user@host.example.com uptime => ssh -E /tmp/pipe -v -o 'SetEnv=TRACEPARENT=00-XXXXXX-01 TRACESTATE=""' user@host.example.com uptime
 
 _otel_propagate_ssh() {

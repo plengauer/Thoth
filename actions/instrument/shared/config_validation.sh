@@ -1,5 +1,10 @@
 # shellcheck shell=bash
 #/bin/false
+
+# Validates and completes the configuration, used by all GitHub instrumentations.
+# It respects the kill switches, rejects exporters that are not supported, disables signals without a destination,
+# and sets sensible defaults for everything that is not configured.
+
 if [ -n "${INPUT___KILL_SWITCH:-}" ]; then
   echo "::warning ::OpenTelemetry for GitHub actions disabled by kill switch!" && exit 0
 fi

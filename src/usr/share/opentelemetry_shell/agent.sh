@@ -1,11 +1,11 @@
 #!/bin/false
 # shellcheck shell=bash
-################################################################################################################
-# This file is doing auto-instrumentation, auto-injection and auto-context-propagation.                        #
-# It should be sourced at the very top of any shell script that should be observed.                            #
-# Only use the "otel_instrument" and "otel_outstrument" functions directly.                                    #
-# All other functions and variables are for internal use only and therefore subject to change without notice!  #
-################################################################################################################
+
+# The agent, automatically instruments a shell script by sourcing this file at its very top.
+# It aliases all commands, builtins, and scripts it can find to create an internal span with useful attributes per call,
+# and loads the special instrumentations that know individual commands better or inject the agent into child processes.
+# Shell features that change the script itself (like sourcing, exec, traps, or new aliases) get special treatment.
+# It also creates the root span of the script, or joins the trace of whoever called it.
 
 if \[ "${_otel_shell_injected:-FALSE}" = "TRUE" ]; then
   return 0

@@ -1,6 +1,11 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments sqlcmd, the Microsoft SQL Server client, by creating a client span for every call.
+# It finds out about server and database from arguments and environment, and describes the executed SQL
+# with a short summary and a sanitized text, so that no literals end up in the telemetry.
+# Errors and the number of rows are extracted from the output of the client.
+
 # sqlcmd -S tcp:db.example.com\inst1,1433 -d prod -Q "SELECT * FROM users WHERE id = 5" => span "SELECT users" (db.namespace=inst1|prod, db.query.text="SELECT * FROM users WHERE id = ?")
 
 _otel_sqlcmd_parse_arguments() {

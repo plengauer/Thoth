@@ -1,5 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
+
+# Helpers to talk to GitHub, used by all GitHub instrumentations.
+# They cover the REST API (runs, jobs, logs, artifacts, checks, deployments, ...) including pagination and rate limits,
+# as well as the GitHub Actions cache to store and look up small entries like trace contexts.
+
 # The credentials for the actions results service (cache) are only provided to node actions, not to run steps. The job instrumentation (a node action)
 # takes them over under these names and exports them for all following steps, containers, and actions. Everything uses these names only.
 if [ -z "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ] && [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ]; then export OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN="$ACTIONS_RUNTIME_TOKEN"; fi

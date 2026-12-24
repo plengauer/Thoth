@@ -1,3 +1,7 @@
+// Preloaded into node.js applications that have no OpenTelemetry on their own.
+// It starts the OpenTelemetry SDK with all available auto-instrumentations and resource detectors,
+// uses the trace context of the calling shell as root, and makes sure that everything is flushed at the end.
+
 const opentelemetry_api = require('@opentelemetry/api');
 const opentelemetry_sdk = require('@opentelemetry/sdk-node');
 const opentelemetry_resources = require('@opentelemetry/resources');

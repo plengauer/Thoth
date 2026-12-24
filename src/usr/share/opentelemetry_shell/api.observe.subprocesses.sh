@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Observes the subprocesses of a command that cannot be instrumented from within.
+# It runs the command with strace attached and translates the system calls it reports on the fly:
+# new processes become spans, and signals become events on the span of the affected process.
+
 _otel_call_and_record_subprocesses() {
   local span_handle="$1"
   shift

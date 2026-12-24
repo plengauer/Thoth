@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments sqlite3 by creating a span for every call.
+# It finds out about the database file from the arguments, and describes the executed SQL
+# with a short summary and a sanitized text, so that no literals end up in the telemetry.
+
 # sqlite3 test.db 'SELECT * FROM users WHERE id = 42' => span "SELECT users" with db.system.name=sqlite, db.namespace=test.db, db.query.text="SELECT * FROM users WHERE id = ?"
 
 _otel_instrument_sqlite3() {

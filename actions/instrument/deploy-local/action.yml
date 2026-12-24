@@ -1,3 +1,7 @@
+# Deploys the GitHub instrumentations into the workflow files on disk, without committing anything.
+# It adds the workflows for the workflow, check suite, and repository level if they are missing, adds the job-level
+# instrumentation as first step to all jobs, and updates versions, permissions, and secrets to redact of existing ones.
+
 name: 'Deploy OpenTelemetry for GitHub Actions (local)'
 description: 'Modify workflow files on disk to deploy OpenTelemetry instrumentation. Requires the repository to be already checked out.'
 branding:

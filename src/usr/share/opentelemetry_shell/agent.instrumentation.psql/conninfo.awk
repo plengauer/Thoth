@@ -1,3 +1,6 @@
+# Reads a single setting from a PostgreSQL connection string for the psql instrumentation.
+# It understands the key/value format, including quotes and escapes, and prints the value if the setting is present.
+
 { text = text $0 " " }
 END {
   n = length(text); i = 1

@@ -1,6 +1,11 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments the MySQL and MariaDB clients by creating client spans for the SQL they execute.
+# It finds out about server and database from arguments and configuration, and describes the executed SQL
+# with a short summary and a sanitized text, so that no literals end up in the telemetry.
+# Errors are extracted from the output of the client.
+
 # mysql -h db.example.com -P 3307 -e 'SELECT * FROM users WHERE id = 1' => span "SELECT users" with db.query.text "SELECT * FROM users WHERE id = ?", db.namespace, server.address, server.port, ...
 
 _otel_instrument_mysql() {

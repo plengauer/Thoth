@@ -1,11 +1,11 @@
-// Renovate compares the body of a pull request it generates with the one stored on GitHub, and updates the pull request if they differ.
-// The context comment that deep.github.js appends to bodies written via the GitHub API (see there) is part of the stored one,
-// so Renovate would rewrite every pull request it created on every run (which appends a new comment again).
-// So for Renovate, the context comment is hidden again when pull requests are read: Renovate sees the body as it wrote it,
-// while the pull request on GitHub (and therefore the event payload that starts workflows) keeps the comment.
+// Preloaded into Renovate to hide the invisible trace context comments in pull requests from it.
+// Renovate updates a pull request whenever its body differs from what it generated, so it would do so on every run.
+// Therefore, the comments are removed when Renovate reads pull requests, while they stay in place on GitHub.
+// If anything is unexpected, it does nothing, which only causes superfluous updates but never breaks Renovate.
+
 // The seam is HttpBase.requestJsonUnsafe of renovate, every JSON request goes through it (GithubHttp calls it via super),
 // and it returns the already parsed body. Renovate is ESM and its exports cannot be replaced, but methods of a class can.
-// Anything unexpected makes this do nothing, which only brings back the extra updates, but never breaks Renovate.
+
 const path = require('path');
 const fs = require('fs');
 const url = require('url');

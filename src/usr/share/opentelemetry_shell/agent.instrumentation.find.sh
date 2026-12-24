@@ -1,6 +1,9 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments commands that find executes for the files it finds.
+# It rewrites the arguments so that these commands run within an instrumented shell. Every other use of find stays as is.
+
 # find . => find .
 # find . -iname "*.txt" => find . -iname "*.txt"
 # find . -exec rm {} ';' -iname "*.txt" => find . -exec sh -c '. /otel.sh; rm "$@"' find {} ';' -iname "*.txt"

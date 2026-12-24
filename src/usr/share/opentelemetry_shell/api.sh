@@ -1,10 +1,11 @@
 #!/bin/false
 # shellcheck shell=bash
-##################################################################################################
-# This file is providing an API for creating and managing open telemetry spans.                  #
-# It should be sourced at the very top of any shell script where the functions are to be used.   #
-# All variables are for internal use only and therefore subject to change without notice!        #
-##################################################################################################
+
+# The user-facing API to create telemetry from shell scripts, used manually, by the agent, and by all instrumentations.
+# It offers operations to start, end, and activate spans, to set attributes, to record events, links, metrics, and logs,
+# to observe entire commands, and to propagate context. Every operation is just a message to a background SDK process.
+# Source it at the very top of a script. Only functions starting with otel_ are public, everything else (including all
+# variables) is internal and may change without notice.
 
 # translate legacy config
 if \[ -n "${OTEL_SHELL_TRACES_ENABLE:-}" ] || \[ -n "${OTEL_SHELL_METRICS_ENABLE:-}" ] || \[ -n "${OTEL_SHELL_LOGS_ENABLE:-}" ]; then

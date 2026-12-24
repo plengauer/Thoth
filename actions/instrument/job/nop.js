@@ -1,3 +1,7 @@
+// The main phase of the job-level instrumentation, which usually has nothing to do.
+// All the work happens before the first and after the last step of a job. Only when the action could not run that early,
+// because it is checked out as part of the job, the setup is done here instead.
+
 const process = require('process');
 const fs = require('fs');
 if (process.env['OTEL_SHELL_CONFIG_GITHUB_INJECT_ON_MAIN'] == 'TRUE') {

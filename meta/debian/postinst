@@ -1,4 +1,8 @@
 #!/bin/sh -e
+# Runs after the package is installed and finishes the installation on the actual machine.
+# It creates the virtual environment for the SDK, and unpacks the instrumentation packages for node.js and python
+# that fit the versions available. The build reuses this script for the RPM and Alpine packages.
+
 rm -rf /opt/opentelemetry_bash 1>/dev/null 2>/dev/null || true # clean the old install directory
 if [ "$1" = 'abort-configure' ] || [ "$1" = 'abort-upgrade' ] || [ "$1" = 'abort-remove' ] || [ "$1" = 'abort-deconfigure' ]; then
   true

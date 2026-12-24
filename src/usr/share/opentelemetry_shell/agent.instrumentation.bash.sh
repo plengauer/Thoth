@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments bash scripts and commands started as child processes.
+# It rewrites the call so that the new bash loads the agent first and then runs the original script, command, or stdin,
+# while keeping options, arguments, and the visible command line as they were.
+
 # bash => bash
 # bash -E => bash -E
 # bash -x ./script.sh foo bar => bash -x -c '. /otel.sh; . ./script.sh "$@"' ./my_script.sh foo bar

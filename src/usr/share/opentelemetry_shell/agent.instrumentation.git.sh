@@ -1,6 +1,11 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments git by creating client spans for its HTTP requests, and by instrumenting the ssh connections
+# and submodule commands it starts.
+# On GitHub Actions, it additionally uses the actions cache to register the trace context of pushed commits,
+# so that workflows triggered by a push can continue the trace.
+
 # git submodule [--quiet] foreach [--recursive] <command>
 
 _otel_inject_git_arguments() {

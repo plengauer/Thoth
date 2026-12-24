@@ -1,3 +1,9 @@
+// A library preloaded into curl and wget to give every request its own span.
+// The command line only allows the same headers for all requests of a call.
+// So this intercepts outgoing data (plain, encrypted, HTTP/2), starts a span
+// per request, replaces the propagation headers, and hands the span
+// over to the shell instrumentation, which completes it.
+
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>

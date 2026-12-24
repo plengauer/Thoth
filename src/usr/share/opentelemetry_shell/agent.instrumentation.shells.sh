@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments scripts and commands started as child processes with a POSIX shell (sh, ash, dash, ...).
+# These shells offer no convenient hook, so it writes a temporary script that loads the agent and then runs
+# the original script or command, and starts the shell with that instead.
+
 # sh => sh
 # sh -E => sh -E
 # sh -x ./script.sh foo bar => ... its complicated ...

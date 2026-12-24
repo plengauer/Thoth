@@ -26,7 +26,7 @@ Key files:
 
 1. **POSIX compliance**: All code MUST work on bash, dash, ash, and busybox. No bash-specific features (no arrays, no `[[`, no `+=`, no `${var,,}`, no process substitution `<()`) unless the file is bash-specific (`.bash` extension).
 2. **Backslash prefix**: Every command used internally MUST use `\command` to avoid alias recursion (e.g., `\echo`, `\cat`, `\sed`, `\grep`, `\printf`, `\jq`, `\readlink`).
-3. **No comments**: Keep code minimal and self-explanatory. Do not add comments.
+3. **Comments**: Keep code minimal and self-explanatory. Every file starts with a short intro comment (3-5 lines, no specific functions or line numbers), keep it up to date with every change (see `.github/copilot-instructions.md`). Avoid any other comments.
 4. **Naming conventions**: Use `_otel_` prefix for internal functions, `otel_` for public API functions. Variables use lowercase with underscores.
 5. **Variable safety**: Always use `${var:-}` for potentially unset variables to avoid errors under `set -u`.
 6. **Dependencies**: If your code uses a new external command, it MUST be declared in `meta/debian/control` (Depends/Pre-Depends) and `meta/rpm/opentelemetry-shell.spec` (Requires).

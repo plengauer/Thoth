@@ -1,9 +1,9 @@
-// Appends the active trace context as an invisible HTML comment to the body of issues, pull requests, reviews, comments, and releases
-// that are written via the GitHub REST API, so that workflows triggered by them can continue the trace (see the job-level instrumentation).
-// The same is done for the gh CLI by the shell instrumentation, this covers everything that talks to the API from node.js directly,
-// like actions/github-script or any action using octokit. Actions are bundled, so their http clients cannot be patched via require.
-// Instead, this hooks into node.js core: the diagnostics channel that every copy of undici (including the one behind the global fetch) publishes to,
-// and the http/https modules for all clients built on them.
+// Preloaded into node.js applications to propagate trace context via GitHub.
+// Whenever the application writes to the GitHub REST API, it appends the context as invisible comment to issues, pull
+// requests, reviews, comments, and releases, or registers it in the GitHub Actions cache, so that triggered workflows can
+// continue the trace. It hooks into the HTTP core of node.js, because actions are bundled and libraries cannot be patched.
+// The GitHub CLI instrumentation does the same for shell scripts.
+
 const process = require('process');
 const diagnostics_channel = require('diagnostics_channel');
 const http = require('http');
