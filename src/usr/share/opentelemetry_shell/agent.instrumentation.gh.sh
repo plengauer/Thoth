@@ -360,8 +360,8 @@ _otel_propagate_gh() {
     if \[ -z "$request_span_handle" ]; then local request_url_pattern=""; fi
   fi
   local comment_span_handle=""
-  case "${3:-}" in
-    close | reopen) if \[ -n "$request_span_handle" ] && \[ "$has_comment" = 1 ]; then local comment_span_handle="$(otel_span_start CLIENT POST)"; fi ;;
+  case "${2:-} ${3:-}" in
+    'issue close' | 'issue reopen' | 'pr close' | 'pr reopen') if \[ -n "$request_span_handle" ] && \[ "$has_comment" = 1 ]; then local comment_span_handle="$(otel_span_start CLIENT POST)"; fi ;;
   esac
   local stderr_pipe="$(\mktemp -u)_opentelemetry_shell_$$.stderr.gh.pipe"
   \mkfifo "$stderr_pipe"
