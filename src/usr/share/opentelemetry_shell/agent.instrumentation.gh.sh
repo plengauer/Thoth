@@ -94,7 +94,7 @@ _otel_gh_event_number() {
     '' | *[!0-9a-zA-Z/:.#_-]*) ;;
     http*://*/issues/* | http*://*/pull/*)
       local repository="$(\printf '%s' "$1" | \cut -d / -f 4-5)"
-      if \[ "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" = "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')" ]; then local number="$(\printf '%s' "$1" | \cut -d / -f 7)"; fi
+      if \[ "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" = "$(\printf '%s' "${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}" | \tr '[:upper:]' '[:lower:]')" ]; then local number="$(\printf '%s' "$1" | \cut -d / -f 7)"; fi
       ;;
     '#'*) local number="${1#\#}" ;;
     *) local number="$1" ;;
@@ -192,7 +192,7 @@ _otel_gh_event_register() {
     local field=""
   done
   case "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" in
-    '' | "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')") ;;
+    '' | "$(\printf '%s' "${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}" | \tr '[:upper:]' '[:lower:]')") ;;
     *) return 0 ;;
   esac
   if \[ "$things" = api ]; then
@@ -203,7 +203,7 @@ _otel_gh_event_register() {
     local api_repository="$(\printf '%s' "$api_path" | \cut -d / -f 2-3)"
     case "$api_repository" in
       *\{* | *\}*) ;;
-      *) if \[ "$(\printf '%s' "$api_repository" | \tr '[:upper:]' '[:lower:]')" != "$(\printf '%s' "${GITHUB_REPOSITORY:-}" | \tr '[:upper:]' '[:lower:]')" ]; then return 0; fi ;;
+      *) if \[ "$(\printf '%s' "$api_repository" | \tr '[:upper:]' '[:lower:]')" != "$(\printf '%s' "${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}" | \tr '[:upper:]' '[:lower:]')" ]; then return 0; fi ;;
     esac
     local number="$(_otel_gh_event_number "$(\printf '%s' "$api_path" | \cut -d / -f 5)")"
     \[ -n "$number" ] || return 0
@@ -278,9 +278,11 @@ _otel_propagate_gh() {
   local api_keys=""
   local is_json=0
   local stdin_file=""
+  local has_comment=0
   local arg
   for arg in "$@"; do
     case "$arg" in
+      --comment | --comment=* | -c*) local has_comment=1 ;;
       repos/*/actions/workflows/*/dispatches | /repos/*/actions/workflows/*/dispatches)
         local workflow_path="${arg#/}"
         local request_url_pattern="*/repos/*/actions/workflows/*/dispatches"
@@ -326,8 +328,11 @@ _otel_propagate_gh() {
   done
   # The context that is injected into a dispatch must be the one of the HTTP request that performs the dispatch.
   # That request is only known once gh logged it (after it was sent), so a span is created up front, injected, and then claimed by the first request that looks like the dispatch.
-  # The same goes for the context comment in a body that is written via the REST API (gh api, gh release). The other commands that write bodies use GraphQL,
-  # where the request that writes the body cannot be told apart from other queries by its URL, so they inject the context of the gh command instead.
+  # The same goes for the context comment in a body that is written via the REST API (gh api, gh release), and for contexts that are registered for events.
+  # The issue and pull request commands use GraphQL, where all requests have the same URL, so the span is claimed by the first request with a mutation of one of the given fields.
+  # Closing and reopening with a comment are two mutations that trigger workflows on their own, so the comment gets its own span.
+  # Editing sends any number of mutations concurrently, it injects the context of the gh command instead.
+  local request_fields=""
   case "${2:-} ${3:-}" in
     'workflow run') local request_url_pattern="*/repos/*/actions/workflows/*/dispatches" ;;
     'release create') local request_url_pattern="*/repos/*/releases" ;; # not .../releases/generate-notes, which gh may call first
@@ -336,16 +341,31 @@ _otel_propagate_gh() {
       local request_methods=PATCH
       ;;
     'api '* | 'workflow '*) ;;
+    'issue create') local request_fields=createIssue ;;
+    'issue close') local request_fields="closeIssue closePullRequest" ;; # gh issue also takes pull requests
+    'issue reopen') local request_fields="reopenIssue reopenPullRequest" ;;
+    'issue comment' | 'pr comment') local request_fields="addComment updateIssueComment" ;;
+    'pr create') local request_fields=createPullRequest ;;
+    'pr close') local request_fields=closePullRequest ;;
+    'pr reopen') local request_fields=reopenPullRequest ;;
+    'pr review') local request_fields=addPullRequestReview ;;
+    'pr merge') local request_fields="mergePullRequest enablePullRequestAutoMerge" ;;
+    'pr ready') local request_fields="markPullRequestReadyForReview convertPullRequestToDraft" ;;
     *) local request_url_pattern="" ;;
   esac
+  if \[ -n "$request_fields" ]; then local request_url_pattern="*/graphql"; fi
   local request_span_handle=""
   if \[ -n "$request_url_pattern" ] && \[ -n "${TRACEPARENT:-}${B3:-}" ]; then
     local request_span_handle="$(otel_span_start CLIENT POST)"
     if \[ -z "$request_span_handle" ]; then local request_url_pattern=""; fi
   fi
+  local comment_span_handle=""
+  case "${2:-} ${3:-}" in
+    'issue close' | 'issue reopen' | 'pr close' | 'pr reopen') if \[ -n "$request_span_handle" ] && \[ "$has_comment" = 1 ]; then local comment_span_handle="$(otel_span_start CLIENT POST)"; fi ;;
+  esac
   local stderr_pipe="$(\mktemp -u)_opentelemetry_shell_$$.stderr.gh.pipe"
   \mkfifo "$stderr_pipe"
-  _otel_pipe_gh_stderr "$request_span_handle" "$request_url_pattern" "$request_methods" <"$stderr_pipe" >&2 &
+  _otel_pipe_gh_stderr "$request_span_handle" "$request_url_pattern" "$request_methods" "$request_fields" "$comment_span_handle" <"$stderr_pipe" >&2 &
   local stderr_pid="$!"
   if \[ -n "$request_span_handle" ]; then otel_span_activate "$request_span_handle"; fi
   if \[ "${2:-}" = api ] && \[ "$is_dispatch" = 1 ] && \[ -n "${TRACEPARENT:-}${B3:-}${BAGGAGE:-}" ]; then
@@ -448,7 +468,10 @@ _otel_propagate_gh() {
     'issue close' | 'issue reopen' | 'pr close' | 'pr reopen') local text_flag=--comment text_short=-c ;;
     'release create' | 'release edit') local text_flag=--notes text_short=-n file_flag=--notes-file ;;
   esac
-  if \[ -n "$text_flag" ] && context_comment="$(_otel_gh_context_comment)"; then
+  if \[ -n "$comment_span_handle" ]; then otel_span_activate "$comment_span_handle"; fi
+  if \[ -n "$text_flag" ]; then local context_comment="$(_otel_gh_context_comment)"; fi
+  if \[ -n "$comment_span_handle" ]; then otel_span_deactivate; fi
+  if \[ -n "$context_comment" ]; then
     local body_mode=""
     local body_value=""
     local is_generated=0
@@ -580,10 +603,61 @@ _otel_propagate_gh() {
 # < X-Ratelimit-Used: 130
 # < X-Xss-Protection: 0
 
+_otel_gh_request_attributes() {
+  local span_handle="$1"
+  local protocol="$2"
+  local version="$3"
+  local ip="$4"
+  local host="$5"
+  local port="$6"
+  local method="$7"
+  local path_and_query="$8"
+  otel_span_attribute_typed "$span_handle" string network.transport=tcp
+  otel_span_attribute_typed "$span_handle" string network.protocol.name="${protocol%s}"
+  otel_span_attribute_typed "$span_handle" string network.protocol.version="$version"
+  otel_span_attribute_typed "$span_handle" string network.peer.address="$ip"
+  otel_span_attribute_typed "$span_handle" int network.peer.port="$port"
+  otel_span_attribute_typed "$span_handle" string server.address="$host"
+  otel_span_attribute_typed "$span_handle" int server.port="$port"
+  otel_span_attribute_typed "$span_handle" string url.full="$protocol://$host:$port$path_and_query"
+  otel_span_attribute_typed "$span_handle" string url.path="$(\printf '%s' "$path_and_query" | \cut -d '?' -f 1)"
+  otel_span_attribute_typed "$span_handle" string url.query="$(\printf '%s' "$path_and_query" | \cut -sd '?' -f 2-)"
+  otel_span_attribute_typed "$span_handle" string url.scheme="$protocol"
+  otel_span_attribute_typed "$span_handle" string http.request.method="$method"
+  otel_span_attribute_typed "$span_handle" string user_agent.original=curl
+}
+
+_otel_gh_request_header() {
+  local span_handle="$1"
+  local line="$2"
+  local name="$(\printf '%s' "$line" | \cut -d ' ' -f 2 | \tr '[:upper:]' '[:lower:]')"
+  local value="$(\printf '%s' "$line" | \cut -d ' ' -f 3-)"
+  otel_span_attribute_typed "$span_handle" +string[1] http.request.header."${name%:}"="$value"
+  case "$name" in
+    user-agent:) otel_span_attribute_typed "$span_handle" string user_agent.original="$value" ;;
+    content-length:) otel_span_attribute_typed "$span_handle" int http.request.body.size="$value" ;;
+  esac
+}
+
+_otel_gh_is_mutation() {
+  local query="$1"
+  local field
+  if ! _otel_string_starts_with "$query" mutation; then return 1; fi
+  for field in $2; do
+    if _otel_string_contains "$query" "$field("; then return 0; fi
+  done
+  return 1
+}
+
 _otel_pipe_gh_stderr() {
   local request_span_handle="${1:-}"
   local request_url_pattern="${2:-}"
   local request_methods="${3:-POST}"
+  local request_fields="${4:-}"
+  local comment_span_handle="${5:-}"
+  local request_headers=""
+  local query=""
+  local is_query=0
   case "${GH_DEBUG:-false}" in
     true) is_verbose=1 ;;
     yes) is_verbose=1 ;;
@@ -672,7 +746,7 @@ _otel_pipe_gh_stderr() {
       otel_observation_attribute_typed "$observation_handle" string url.scheme="$protocol"
       otel_observation_attribute_typed "$observation_handle" string http.request.method="$method"
       otel_counter_observe "$http_client_active_requests_handle" "$observation_handle"
-      if \[ -n "$request_span_handle" ] && _otel_string_contains " $request_methods " " $method " && _otel_gh_url_matches "${path_and_query%%\?*}" "$request_url_pattern"; then
+      if \[ -n "$request_span_handle" ] && \[ -z "$request_fields" ] && _otel_string_contains " $request_methods " " $method " && _otel_gh_url_matches "${path_and_query%%\?*}" "$request_url_pattern"; then
         local span_handle="$request_span_handle"
         local request_span_handle=""
         otel_span_restart "$span_handle"
@@ -681,29 +755,50 @@ _otel_pipe_gh_stderr() {
         local span_handle="$(otel_span_start CLIENT "$method")"
       fi
       local time_start="$(\date +%s.%N)"
-      otel_span_attribute_typed "$span_handle" string network.transport=tcp
-      otel_span_attribute_typed "$span_handle" string network.protocol.name="${protocol%s}"
-      otel_span_attribute_typed "$span_handle" string network.protocol.version="$version"
-      otel_span_attribute_typed "$span_handle" string network.peer.address="$ip"
-      otel_span_attribute_typed "$span_handle" int network.peer.port="$port"
-      otel_span_attribute_typed "$span_handle" string server.address="$host"
-      otel_span_attribute_typed "$span_handle" int server.port="$port"
-      otel_span_attribute_typed "$span_handle" string url.full="$protocol://$host:$port$path_and_query"
-      otel_span_attribute_typed "$span_handle" string url.path="$(\printf '%s' "$path_and_query" | \cut -d '?' -f 1)"
-      otel_span_attribute_typed "$span_handle" string url.query="$(\printf '%s' "$path_and_query" | \cut -sd '?' -f 2-)"
-      otel_span_attribute_typed "$span_handle" string url.scheme="$protocol"
-      otel_span_attribute_typed "$span_handle" string http.request.method="$method"
-      otel_span_attribute_typed "$span_handle" string user_agent.original=curl
+      _otel_gh_request_attributes "$span_handle" "$protocol" "$version" "$ip" "$host" "$port" "$method" "$path_and_query"
+      local request_headers=""
+      local query=""
+      local is_query=0
+    fi
+    # which GraphQL request it is, is only known once its query was logged, after the headers, so the span moves over to the one created up front only then
+    if \[ -n "$request_fields" ] && \[ -n "$span_handle" ] && \[ "$is_receiving" = 0 ]; then
+      if \[ "$line" = "GraphQL query:" ]; then
+        local is_query=1
+      elif \[ "$is_query" = 1 ]; then
+        case "$line" in
+          "GraphQL variables:"* | "< "* | "* "*)
+            local is_query=0
+            local claimed_span_handle=""
+            if \[ -n "$comment_span_handle" ] && _otel_gh_is_mutation "$query" addComment; then
+              local claimed_span_handle="$comment_span_handle"
+              local comment_span_handle=""
+            elif \[ -n "$request_span_handle" ] && _otel_gh_is_mutation "$query" "$request_fields"; then
+              local claimed_span_handle="$request_span_handle"
+              local request_span_handle=""
+            fi
+            if \[ -n "$claimed_span_handle" ]; then
+              otel_span_cancel "$span_handle"
+              local span_handle="$claimed_span_handle"
+              otel_span_restart "$span_handle" @"$time_start"
+              otel_span_name "$span_handle" "$method"
+              _otel_gh_request_attributes "$span_handle" "$protocol" "$version" "$ip" "$host" "$port" "$method" "$path_and_query"
+              while \read -r header; do
+                if \[ -n "$header" ]; then _otel_gh_request_header "$span_handle" "$header"; fi
+              done <<_otel_gh_end_of_input
+$request_headers
+_otel_gh_end_of_input
+            fi
+            ;;
+          *) local query="$query$line" ;;
+        esac
+      fi
     fi
     if \[ -n "$span_handle" ]; then
       if _otel_string_starts_with "$line" "< HTTP/"; then
         local response_code="$(\printf '%s' "$line" | \cut -d ' ' -f 3)"
         otel_span_attribute_typed "$span_handle" int http.response.status_code="$response_code"
         if \[ "$response_code" -ge 400 ]; then otel_span_error "$span_handle"; fi
-      elif _otel_string_starts_with "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "> user-agent: "; then
-        otel_span_attribute_typed "$span_handle" string user_agent.original="$(\printf '%s' "$line" | \cut -d ' ' -f 3-)"
       elif _otel_string_starts_with "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "> content-length: "; then
-        otel_span_attribute_typed "$span_handle" int http.request.body.size="$(\printf '%s' "$line" | \cut -d ' ' -f 3)"
         local observation_handle="$(otel_observation_create "$(\printf '%s' "$line" | \cut -d ' ' -f 3)")"
         otel_observation_attribute_typed "$observation_handle" string network.protocol.name="${protocol%s}"
         otel_observation_attribute_typed "$observation_handle" string network.protocol.version="$version"
@@ -726,7 +821,11 @@ _otel_pipe_gh_stderr() {
         otel_counter_observe "$http_client_response_body_size_handle" "$observation_handle"
       fi
       if _otel_string_starts_with "$line" "> " && _otel_string_contains "$line" ": " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "authorization: " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "token: " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "key: "; then
-        otel_span_attribute_typed "$span_handle" +string[1] http.request.header."$(\printf '%s' "$line" | \cut -d ' ' -f 2 | \tr -d ':' | \tr '[:upper:]' '[:lower:]')"="$(\printf '%s' "$line" | \cut -d ' ' -f 3-)"
+        _otel_gh_request_header "$span_handle" "$line"
+        if \[ -n "$request_fields" ]; then
+          local request_headers="$request_headers$line
+"
+        fi
       elif _otel_string_starts_with "$line" "< " && _otel_string_contains "$line" ": "; then
         otel_span_attribute_typed "$span_handle" +string[1] http.response.header."$(\printf '%s' "$line" | \cut -d ' ' -f 2 | \tr -d ':' | \tr '[:upper:]' '[:lower:]')"="$(\printf '%s' "$line" | \cut -d ' ' -f 3-)"
       fi
@@ -776,6 +875,7 @@ _otel_pipe_gh_stderr() {
   fi
   # jscpd:ignore-end
   if \[ -n "$request_span_handle" ]; then otel_span_cancel "$request_span_handle"; fi
+  if \[ -n "$comment_span_handle" ]; then otel_span_cancel "$comment_span_handle"; fi
 }
 
 _otel_alias_prepend gh _otel_propagate_gh

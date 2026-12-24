@@ -36,7 +36,9 @@ problems="$(jq -r --arg level "$level" '
         kind: ((f("span.kind") // "") | tostring | ascii_downcase),
         type: f("github.actions.type"),
         event: f("github.actions.event.name"),
-        conclusion: f("github.actions.conclusion")
+        conclusion: f("github.actions.conclusion"),
+        method: (f("http.request.method") // ""),
+        path: (f("url.path") // "")
       })
     | map(select(.id != null and .trace != null))) as $S
   | (reduce $S[] as $s ({}; .[$s.id] = $s)) as $by
@@ -52,23 +54,46 @@ problems="$(jq -r --arg level "$level" '
       { name: "Relay issue close to pr open",                     event: "issues",              jobs: ["open-pr"] },
       { name: "Relay pr open to pr comment",                      event: "pull_request",        jobs: ["comment-pr"] },
       { name: "Relay pr comment to pr close",                     event: "pull_request_review", jobs: ["close-pr"] },
-      { name: "Relay pr close to end",                            event: "pull_request",        jobs: ["observe"] }
+      { name: "Relay pr close to end",                            event: "pull_request",        jobs: ["observe"] },
+      { name: "Relay issue close to renovate",                    event: "issues",              jobs: ["renovate"] },
+      { name: "Relay renovate push to end",                       event: "push",                jobs: ["push-observe"] },
+      { name: "Relay renovate pr open to pr update",              event: "pull_request",        jobs: ["update-pr"] },
+      { name: "Relay renovate pr update to end",                  event: "pull_request",        jobs: ["observe-update"] },
+      { name: "Relay push to api commit",                         event: "push",                jobs: ["commit"] },
+      { name: "Relay api commit to end",                          event: "push",                jobs: ["finish"] },
+      { name: "Relay api commit to plain push",                   event: "push",                jobs: ["plain-push"] },
+      { name: "Relay plain push to end",                          event: "push",                jobs: ["observe-latest", "warm-slim", "observe-slim"] }
     ] as $workflows
   | ($workflows | map(.jobs[]) | unique) as $jobnames
   | ($S | map(select((.type == "workflow" and (.name | startswith("Relay "))) or (.type == "job" and ([.name] | inside($jobnames)))))) as $R
   # the propagation points: the workflow span of "to" must descend from the job "job" of the workflow "from", from within the job (with
-  # the exception of workflow runs, where the workflow span of the triggering run is the parent)
+  # the exception of workflow runs, where the workflow span of the triggering run is the parent).
+  # If "request" is given, the direct parent must be the very http request that triggered the workflow ("<method> <path below the repository>", a
+  # regular expression). Without it, any span within the job is accepted, which is right for git push only (one push is several requests).
+  # The issue and pull request commands of gh use GraphQL, where all requests have the same path.
   | [
-      { from: "Relay push to repository dispatch",              to: "Relay repository dispatch to workflow dispatch", job: "dispatch-repository", exact: false },
-      { from: "Relay repository dispatch to workflow dispatch", to: "Relay workflow dispatch to workflow run",        job: "dispatch-workflow",   exact: false },
+      { from: "Relay push to repository dispatch",              to: "Relay repository dispatch to workflow dispatch", job: "dispatch-repository", exact: false, request: "POST /dispatches" },
+      { from: "Relay repository dispatch to workflow dispatch", to: "Relay workflow dispatch to workflow run",        job: "dispatch-workflow",   exact: false, request: "POST /actions/workflows/[^/]+/dispatches" },
       { from: "Relay workflow dispatch to workflow run",        to: "Relay workflow run to push",                     job: null,                  exact: true },
       { from: "Relay workflow run to push",                     to: "Relay push to issue open",                       job: "push",                exact: false },
-      { from: "Relay push to issue open",                       to: "Relay issue open to issue comment",              job: "create-issue",        exact: false },
-      { from: "Relay issue open to issue comment",              to: "Relay issue comment to issue close",             job: "comment-issue",       exact: false },
-      { from: "Relay issue comment to issue close",             to: "Relay issue close to pr open",                   job: "close-issue",         exact: false },
-      { from: "Relay issue close to pr open",                   to: "Relay pr open to pr comment",                    job: "open-pr",             exact: false },
-      { from: "Relay pr open to pr comment",                    to: "Relay pr comment to pr close",                   job: "comment-pr",          exact: false },
-      { from: "Relay pr comment to pr close",                   to: "Relay pr close to end",                          job: "close-pr",            exact: false }
+      { from: "Relay push to issue open",                       to: "Relay issue open to issue comment",              job: "create-issue",        exact: false, request: "POST /graphql" },
+      { from: "Relay issue open to issue comment",              to: "Relay issue comment to issue close",             job: "comment-issue",       exact: false, request: "POST /graphql" },
+      { from: "Relay issue comment to issue close",             to: "Relay issue close to pr open",                   job: "close-issue",         exact: false, request: "POST /graphql" },
+      { from: "Relay issue close to pr open",                   to: "Relay pr open to pr comment",                    job: "open-pr",             exact: false, request: "POST /graphql" },
+      { from: "Relay pr open to pr comment",                    to: "Relay pr comment to pr close",                   job: "comment-pr",          exact: false, request: "POST /graphql" },
+      { from: "Relay pr comment to pr close",                   to: "Relay pr close to end",                          job: "close-pr",            exact: false, request: "POST /graphql" },
+      # renovate runs in a container, it pushes a branch (continued by a workflow reacting to the push, keyed by ref and commit) and opens a pull
+      # request (continued via the body of the pull request). A workflow of the pull request pushes to the branch again (synchronize).
+      { from: "Relay issue comment to issue close",             to: "Relay issue close to renovate",                  job: "close-issue",         exact: false, request: "POST /graphql" },
+      { from: "Relay issue close to renovate",                  to: "Relay renovate push to end",                     job: "renovate",            exact: false },
+      { from: "Relay issue close to renovate",                  to: "Relay renovate pr open to pr update",            job: "renovate",            exact: false, request: "POST /pulls" },
+      { from: "Relay renovate pr open to pr update",            to: "Relay renovate pr update to end",                job: "update-pr",           exact: false },
+      # the push of this one is a commit created via the api (tree, commit, ref update), not a git push
+      { from: "Relay workflow run to push",                     to: "Relay push to api commit",                       job: "push",                exact: false },
+      { from: "Relay push to api commit",                       to: "Relay api commit to end",                        job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
+      # nothing but plain git commands in a run step (the credentials for the cache come from the job level instrumentation), the end has one job per runner type
+      { from: "Relay push to api commit",                       to: "Relay api commit to plain push",                 job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
+      { from: "Relay api commit to plain push",                 to: "Relay plain push to end",                        job: "plain-push",          exact: false }
     ] as $edges
   # at the level low the steps are not instrumented (OTEL_GITHUB_INJECT_STEP=FALSE, decorate_action.sh runs the step bare), and the context
   # is injected by the instrumented gh/git/curl calls within the steps. So only the workflow run hop (the workflow span parents to the
@@ -77,7 +102,8 @@ problems="$(jq -r --arg level "$level" '
   | ($level != "low") as $connected
   | (if $connected then ($S | map(select(.type == "workflow" and .name == "Relay push to repository dispatch")) | .[0].trace) else null end) as $trace
   # spans of commands within steps, i.e. the processes started by a step (curl, git, gh, ...), as opposed to workflow, job, and step spans
-  | ($S | map(select(.type == null and ((ancestors($by; .parent) | any(.type == "step")) and (ancestors($by; .parent) | any(.type == "job" and ([.name] | inside($jobnames)))))))) as $commands
+  # (not the ones of renovate, which runs a whole application with all of its own processes in a container, which has nothing to do with the detail level of the steps)
+  | ($S | map(select(.type == null and ((ancestors($by; .parent) | any(.type == "step")) and (ancestors($by; .parent) | any(.type == "job" and ([.name] | inside($jobnames)))) and (ancestors($by; .parent) | any(.type == "job" and .name == "renovate") | not))))) as $commands
   | (
       if ($S | length) == 0 then "no spans found for the repository"
       else empty end,
@@ -152,7 +178,10 @@ problems="$(jq -r --arg level "$level" '
                 ancestors($by; $t.parent) as $a
                 | (if $t.parent == $f.id or $by[$t.parent].type == "job" then "\($label): parent must be a span within the job \"\($e.job)\", not the workflow or job span itself" else empty end),
                   (if any($a[]; .type == "job" and .name == $e.job and .parent == $f.id) | not then "\($label): parent span does not descend from job \"\($e.job)\" of \"\($e.from)\"" else empty end),
-                  (if any($a[]; .id == $f.id) | not then "\($label): parent span does not descend from the workflow span of \"\($e.from)\"" else empty end)
+                  (if any($a[]; .id == $f.id) | not then "\($label): parent span does not descend from the workflow span of \"\($e.from)\"" else empty end),
+                  ( $by[$t.parent] as $p
+                    | if $e.request != null and ($p.kind != "client" or ("\($p.method) \($p.path)" | test("^" + ($e.request | if endswith("/graphql") then . else sub(" "; " (/api/v3)?/repos/[^/]+/[^/]+") end) + "$") | not))
+                      then "\($label): expected the request \"\($e.request)\" as direct parent, found \($p.kind) \"\($p.name)\" \($p.path)" else empty end )
               end
           end
       )

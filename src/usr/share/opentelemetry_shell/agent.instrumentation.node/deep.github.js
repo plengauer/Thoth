@@ -15,14 +15,26 @@ const spawn_sync = child_process.spawnSync;
 
 let api_url;
 try {
-  api_url = new URL(process.env.GITHUB_API_URL || 'https://api.github.com');
+  api_url = new URL(process.env.GITHUB_API_URL || process.env.OTEL_GITHUB_API_URL || 'https://api.github.com');
 } catch (err) {
   return;
 }
+const job_repository = process.env.GITHUB_REPOSITORY || process.env.OTEL_GITHUB_REPOSITORY;
 const api_path_prefix = api_url.pathname.replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const body_path_pattern = new RegExp('^' + api_path_prefix + '/repos/[^/]+/[^/]+/(issues|pulls|releases|commits/[^/]+/comments|comments)(/|\\?|$)');
 
 const event_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/(issues|pulls)/([0-9]+)(?:/(labels|assignees|requested_reviewers)(?:/([^/?]+))?)?(?:\\?.*)?$');
+
+// creating or moving a ref is the actual push for clients that commit via the API (like renovate), the sha in the body is the one that workflows run for
+const ref_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/git/refs(/[^?]+)?(?:\\?.*)?$');
+
+function is_ref_request(method, host, path) {
+  method = String(method).toUpperCase();
+  if (method != 'POST' && method != 'PATCH') return false;
+  if (host != api_url.host && !(api_url.port == '' && host == api_url.hostname)) return false;
+  const match = ref_path_pattern.exec(path || '');
+  return !!match && (method == 'POST') == !match[3];
+}
 
 function is_event_request(method, host, path) {
   if (![ 'POST', 'PUT', 'PATCH', 'DELETE' ].includes(String(method).toUpperCase())) return false;
@@ -99,7 +111,7 @@ function context_id(value) {
 
 function save_context(carrier, thing, action, ...ids) {
   const functions = process.env.OTEL_SHELL_GITHUB_FUNCTIONS;
-  if (process.env.GITHUB_ACTIONS != 'true' || !process.env.ACTIONS_RUNTIME_TOKEN || !process.env.ACTIONS_RESULTS_URL || !functions) return;
+  if ((process.env.GITHUB_ACTIONS || process.env.OTEL_GITHUB_ACTIONS) != 'true' || !process.env.OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN || !process.env.OTEL_GITHUB_ACTIONS_RESULTS_URL || !functions) return;
   const { traceparent, tracestate, b3, baggage } = context_values(carrier);
   if (!traceparent && !b3 && !baggage) return;
   const key = [ 'opentelemetry context', thing, action, ...ids.map(context_id) ].join(' ');
@@ -123,7 +135,7 @@ function names(value) {
 function register_event(method, path, text, carrier) {
   try {
     const match = event_path_pattern.exec(path || '');
-    if (!match || !process.env.GITHUB_REPOSITORY || (match[1] + '/' + match[2]).toLowerCase() != process.env.GITHUB_REPOSITORY.toLowerCase()) return;
+    if (!match || !job_repository || (match[1] + '/' + match[2]).toLowerCase() != job_repository.toLowerCase()) return;
     let json = {};
     try { json = JSON.parse(text) || {}; } catch (err) { /* DELETE requests have no body */ }
     const [ , , , kind, number, subject, name ] = match;
@@ -151,6 +163,23 @@ function register_event(method, path, text, carrier) {
       save('assigned', names(json.assignees));
       save('labeled', names(json.labels));
     }
+  } catch (err) {
+  }
+}
+
+// registers the context of the request that moves a ref to a commit like the shell instrumentation does for git push, before the request is sent,
+// so it is available when the push workflows start; repositories other than the one of the job are skipped if the job is known
+function register_ref(path, text, carrier) {
+  try {
+    const match = ref_path_pattern.exec(path || '');
+    if (!match) return;
+    if (job_repository && (match[1] + '/' + match[2]).toLowerCase() != job_repository.toLowerCase()) return;
+    const json = JSON.parse(text) || {};
+    if (typeof json.sha != 'string' || !/^[0-9a-f]{40}([0-9a-f]{24})?$/i.test(json.sha)) return;
+    // the context is registered for the ref and the commit, like the shell instrumentation does it for git push
+    const ref = match[3] ? 'refs' + decodeURIComponent(match[3]) : json.ref;
+    if (typeof ref != 'string' || !ref.startsWith('refs/')) return;
+    save_context(carrier, 'content', 'push', ref, json.sha);
   } catch (err) {
   }
 }
@@ -186,8 +215,10 @@ function on_request_create({ request }) {
   try {
     const host = new URL(request.origin).host;
     const is_event = is_event_request(request.method, host, request.path);
-    if (!is_body_request(request.method, host, request.path) && !is_event) return;
+    const is_ref = is_ref_request(request.method, host, request.path);
+    if (!is_body_request(request.method, host, request.path) && !is_event && !is_ref) return;
     const body = request.body;
+    if (is_ref && (typeof body == 'string' || body instanceof Uint8Array)) register_ref(request.path, Buffer.from(body).toString(), header_carrier(request.headers));
     if (is_event && (typeof body == 'string' || body instanceof Uint8Array)) register_event(request.method, request.path, Buffer.from(body).toString(), header_carrier(request.headers));
     else if (is_event && !body) register_event(request.method, request.path, '', header_carrier(request.headers));
     if (typeof body == 'string' || body instanceof Uint8Array) {
@@ -206,6 +237,7 @@ function on_request_create({ request }) {
         const original = Buffer.concat(chunks);
         const headers = header_carrier(request.headers);
         if (is_event) register_event(request.method, request.path, original.toString(), headers.traceparent || headers.b3 ? headers : active);
+        if (is_ref) register_ref(request.path, original.toString(), headers.traceparent || headers.b3 ? headers : active);
         const comment = context_comment(headers.traceparent || headers.b3 ? headers : active);
         const rewritten = comment == null ? null : rewrite(original.toString(), comment);
         yield rewritten == null ? original : Buffer.from(rewritten);
@@ -231,16 +263,18 @@ for (const http_module of [ http, https ]) {
     let comment;
     let carrier;
     let is_event = false;
+    let is_ref = false;
     try {
       const host = request.getHeader('host') || request.host;
       is_event = is_event_request(request.method, host, request.path);
-      if (!is_body_request(request.method, host, request.path) && !is_event) return request;
+      is_ref = is_ref_request(request.method, host, request.path);
+      if (!is_body_request(request.method, host, request.path) && !is_event && !is_ref) return request;
       carrier = active_carrier();
       comment = context_comment(carrier);
     } catch (err) {
       return request;
     }
-    if (!comment && !is_event) return request;
+    if (!comment && !is_event && !is_ref) return request;
     // buffer the body until the request ends, then rewrite it and fix the content length before the headers are sent
     const chunks = [];
     const _write = request.write;
@@ -266,6 +300,7 @@ for (const http_module of [ http, https ]) {
       let body = Buffer.concat(chunks);
       try {
         if (is_event) register_event(request.method, request.path, body.toString(), carrier);
+        if (is_ref) register_ref(request.path, body.toString(), carrier);
         const rewritten = request.headersSent || !comment ? null : rewrite(body.toString(), comment);
         if (rewritten != null) {
           body = Buffer.from(rewritten);

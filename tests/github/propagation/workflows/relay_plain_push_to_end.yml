@@ -1,0 +1,33 @@
+name: Relay plain push to end
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/plain.txt
+jobs:
+  observe-latest:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
+        run: |
+          echo "cache_restored=$CACHE_RESTORED"
+          [ "$CACHE_RESTORED" = true ]
+      - run: echo plain push observed on ubuntu-latest
+  # the dependency cache is per runner image and the test repository is fresh, so the first job on ubuntu-slim installs the dependencies cold and saves the cache,
+  # only a job that runs after it can restore it
+  warm-slim:
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo warming the cache of ubuntu-slim
+  observe-slim:
+    needs: warm-slim
+    runs-on: ubuntu-slim
+    steps:
+      - env:
+          CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
+        run: |
+          echo "cache_restored=$CACHE_RESTORED"
+          [ "$CACHE_RESTORED" = true ]
+      - run: echo plain push observed on ubuntu-slim

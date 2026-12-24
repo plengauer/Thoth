@@ -153,9 +153,10 @@ best_effort_context_from_body() {
   best_effort_context_save "$(sed -n 's/^traceparent=//p' <<<"$body" | head -n 1)" "$(sed -n 's/^tracestate=//p' <<<"$body" | head -n 1)" "$(sed -n 's/^b3=//p' <<<"$body" | head -n 1)"
 }
 best_effort_caller_context() {
-  local event head_sha created_at pull_requests things keys context key
+  local event head_sha head_branch created_at pull_requests things keys context key
   event="$(jq <"$workflow_json" -r '.event // empty')"
   head_sha="$(jq <"$workflow_json" -r '.head_sha // empty')"
+  head_branch="$(jq <"$workflow_json" -r '.head_branch // empty')"
   created_at="$(jq <"$workflow_json" -r '.created_at // .run_started_at // empty')"
   pull_requests="$(jq <"$workflow_json" -r '[.pull_requests[]?.number | tostring] | join(" ")')"
   case "$event" in
@@ -201,7 +202,13 @@ best_effort_caller_context() {
     done >>"$keys" || true
   fi
   case "$event" in
-    push | pull_request | pull_request_target | dynamic) [ -z "$head_sha" ] || printf '%s\n' "$(best_effort_context_key content push "$head_sha")" >>"$keys" ;;
+    push | pull_request | pull_request_target | dynamic)
+      if [ -n "$head_sha" ] && [ -n "$head_branch" ]; then
+        printf '%s\n' "$(best_effort_context_key content push "refs/heads/$head_branch" "$head_sha")" >>"$keys"
+        # the name of a pushed tag is reported as the branch of the run
+        [ "$event" != push ] || printf '%s\n' "$(best_effort_context_key content push "refs/tags/$head_branch" "$head_sha")" >>"$keys"
+      fi
+      ;;
   esac
   local candidates
   candidates="$(cat "$keys")"

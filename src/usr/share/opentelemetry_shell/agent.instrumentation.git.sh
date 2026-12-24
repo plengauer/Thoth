@@ -66,7 +66,9 @@ _otel_github_context_key() {
 }
 
 _otel_github_context_registrable() {
-  \[ "${GITHUB_ACTIONS:-}" = true ] && \[ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${ACTIONS_RESULTS_URL:-}" ] || \return 1
+  # the credentials only exist if the job-level instrumentation of a github actions job has taken them over, which is why GITHUB_ACTIONS is not checked here. Applications that
+  # run git with a reduced environment (renovate, for example, only passes on a short list of variables, plus whatever deep injection adds, which are OTEL_ variables) would never register otherwise.
+  \[ -n "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${OTEL_GITHUB_ACTIONS_RESULTS_URL:-}" ] || \return 1
   \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ] || \return 1
   \bash -c : 1>/dev/null 2>/dev/null || \return 1 # SKIP_DEPENDENCY_CHECK
   \[ -n "${TRACEPARENT:-}" ] && _otel_propagator_enabled tracecontext && \return 0
@@ -95,7 +97,15 @@ _otel_github_context_save() {
     { \[ -z "$tracestate" ] || \printf '%s\n' "$tracestate" >"$context_dir"/tracestate; } 2>/dev/null &&
     { \[ -z "$b3" ] || \printf '%s\n' "$b3" >"$context_dir"/b3; } 2>/dev/null &&
     { \[ -z "$baggage" ] || \printf '%s\n' "$baggage" >"$context_dir"/baggage; } 2>/dev/null; then
-    \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "$key" "$context_dir" 1>/dev/null 2>/dev/null || \true # SKIP_DEPENDENCY_CHECK
+    # the upload must never block the push for long, e.g. if the cache service is not reachable (the timeout is not available everywhere, then there is none)
+    local timeout_command=
+    \command -v timeout 1>/dev/null 2>/dev/null && timeout_command=timeout # SKIP_DEPENDENCY_CHECK
+    # shellcheck disable=SC2016 # the script is meant to be expanded by the inner shell
+    if \[ -n "$timeout_command" ]; then
+      \timeout 60 bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "$key" "$context_dir" 1>/dev/null 2>/dev/null || \true # SKIP_DEPENDENCY_CHECK
+    else
+      \bash -c '. "$1" && cache_save "$2" "$3"' bash "$OTEL_SHELL_GITHUB_FUNCTIONS" "$key" "$context_dir" 1>/dev/null 2>/dev/null || \true # SKIP_DEPENDENCY_CHECK
+    fi
   fi
   \rm -rf "$context_dir" 2>/dev/null || \true
   \return 0
@@ -168,18 +178,18 @@ $1"; fi
     shift
   done
   if \[ "$all" = 1 ]; then
-    local revisions="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} for-each-ref --format='%(objectname)' refs/heads 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+    local revisions="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} for-each-ref --format='%(refname):%(refname)' refs/heads 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
   elif \[ -z "$refspecs" ]; then
     # without a refspec, the current branch is pushed, but not with --tags, which only pushes tags then (and a tag points at a commit pushed earlier)
     if \[ "$tags" = 1 ]; then return 0; fi
-    local revisions=HEAD
+    local revisions=HEAD:
   else
     local revisions=""
     while IFS= \read -r refspec; do
       if \[ "$is_tag" = 1 ]; then
         local is_tag=0
         local revisions="$revisions
-refs/tags/$refspec"
+refs/tags/$refspec:"
         continue
       fi
       case "$refspec" in
@@ -191,10 +201,12 @@ refs/tags/$refspec"
         :* | +:* | *'*'*) continue ;; # deletions and patterns
       esac
       local source="${refspec#+}"
+      local destination=""
+      case "$source" in *:*) local destination="${source#*:}" ;; esac
       local source="${source%%:*}"
       \[ -n "$source" ] || continue
       local revisions="$revisions
-$source"
+$source:$destination"
     done <<_otel_git_end_of_input
 $refspecs
 _otel_git_end_of_input
@@ -202,11 +214,29 @@ _otel_git_end_of_input
   if \[ -z "$(\printf '%s' "$revisions" | \tr -d '\n')" ]; then return 0; fi
   while IFS= \read -r revision; do
     \[ -n "$revision" ] || continue
-    local sha="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} rev-parse --verify --quiet "$revision^{commit}" 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+    local source="${revision%%:*}"
+    local destination="${revision#*:}"
+    local sha="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} rev-parse --verify --quiet "$source^{commit}" 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
     case "$sha" in
       '' | *[!0-9a-f]*) continue ;;
     esac
-    _otel_github_context_save content push "$sha" || true
+    # the context is registered for the pushed ref and commit, because the same commit can be pushed to many refs, and only the push to the ref that triggers a workflow is its cause
+    local source_ref="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} rev-parse --symbolic-full-name "$source" 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+    case "$destination" in
+      refs/*) ;;
+      '') local destination="$source_ref" ;;
+      *)
+        case "$source_ref" in
+          refs/tags/*) local destination="refs/tags/$destination" ;;
+          *) local destination="refs/heads/$destination" ;;
+        esac
+        ;;
+    esac
+    case "$destination" in
+      refs/*) ;;
+      *) continue ;; # a commit without a name and without a destination cannot be pushed
+    esac
+    _otel_github_context_save content push "$destination" "$sha" || true
   done <<_otel_git_end_of_input
 $revisions
 _otel_git_end_of_input

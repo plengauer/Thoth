@@ -1,5 +1,9 @@
 #!/bin/false
 # shellcheck shell=bash
+# The credentials for the actions results service (cache) are only provided to node actions, not to run steps. The job instrumentation (a node action)
+# takes them over under these names and exports them for all following steps, containers, and actions. Everything uses these names only.
+if [ -z "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ] && [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ]; then export OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN="$ACTIONS_RUNTIME_TOKEN"; fi
+if [ -z "${OTEL_GITHUB_ACTIONS_RESULTS_URL:-}" ] && [ -n "${ACTIONS_RESULTS_URL:-}" ]; then export OTEL_GITHUB_ACTIONS_RESULTS_URL="$ACTIONS_RESULTS_URL"; fi
 
 gh_curl() {
   curl -L --no-progress-meter --fail --retry 16 -H "Authorization: Bearer $INPUT_GITHUB_TOKEN" "${GITHUB_API_URL:-https://api.github.com}/repos/$GITHUB_REPOSITORY$1" "${@:2}"
@@ -108,12 +112,12 @@ export -f gh_artifact_download
 
 # template: https://github.com/actions/toolkit/blob/main/packages/artifact/src/internal/upload/upload-artifact.ts
 _gh_results_call() {
-  curl -s --fail -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" -H 'Content-Type: application/json' -d @- "${ACTIONS_RESULTS_URL%/}"/twirp/github.actions.results.api.v1."$1"
+  curl -s --fail -H "Authorization: Bearer $OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN" -H 'Content-Type: application/json' -d @- "${OTEL_GITHUB_ACTIONS_RESULTS_URL%/}"/twirp/github.actions.results.api.v1."$1"
 }
 export -f _gh_results_call
 
 _gh_results_backend_ids() {
-  printf '%s' "$ACTIONS_RUNTIME_TOKEN" | jq -rR 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson | .scp | split(" ")[] | select(startswith("Actions.Results:")) | ltrimstr("Actions.Results:")' | head -n 1
+  printf '%s' "$OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN" | jq -rR 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson | .scp | split(" ")[] | select(startswith("Actions.Results:")) | ltrimstr("Actions.Results:")' | head -n 1
 }
 export -f _gh_results_backend_ids
 
@@ -150,7 +154,7 @@ export -f gh_check_runs
 
 cache_restore() {
   local key="$1"
-  [ -n "${ACTIONS_RESULTS_URL:-}" ] && [ -n "${ACTIONS_RUNTIME_TOKEN:-}" ] || return 1
+  [ -n "${OTEL_GITHUB_ACTIONS_RESULTS_URL:-}" ] && [ -n "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ] || return 1
   local encoded_key version response ok url tmpfile
   encoded_key="$(printf '%s' "$key" | jq -Rr @uri)" || return 1
   version="$(curl -sf -H "Authorization: token $INPUT_GITHUB_TOKEN" \
@@ -158,10 +162,10 @@ cache_restore() {
     jq -r '.actions_caches[0].version // empty' 2>/dev/null)" || return 1
   [ -n "$version" ] || return 1
   response="$(curl -sf \
-    -H "Authorization: Bearer $ACTIONS_RUNTIME_TOKEN" \
+    -H "Authorization: Bearer $OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN" \
     -H "Content-Type: application/json" \
     -d "$(jq -cn --arg k "$key" --arg v "$version" '{"key":$k,"restore_keys":[],"version":$v}')" \
-    "${ACTIONS_RESULTS_URL%/}/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL" 2>/dev/null)" || return 1
+    "${OTEL_GITHUB_ACTIONS_RESULTS_URL%/}/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL" 2>/dev/null)" || return 1
   ok="$(printf '%s' "$response" | jq -r '.ok // false' 2>/dev/null)"
   [ "$ok" = "true" ] || return 1
   url="$(printf '%s' "$response" | jq -r '.signed_download_url // .signedDownloadUrl // empty' 2>/dev/null)"
@@ -189,7 +193,11 @@ export -f cache_restore
 # template: https://github.com/actions/toolkit/blob/main/packages/cache/src/cache.ts
 cache_save() {
   local key="$1" version="$(printf '%s' "${*:2}" | sha256sum | cut -d ' ' -f 1)" archive="$(mktemp)" url
-  printf '%s\n' "${@:2}" | while read -r pattern; do sudo bash -c 'compgen -G "$1"' _ "$pattern"; done | sudo xargs -d '\n' -r tar -C / -P --use-compress-program='zstd -T0 --long=30' -cf "$archive"
+  # only reading the files may need root (never the upload, which needs the runtime token that sudo does not necessarily preserve)
+  local privileged=
+  [ "${_GH_CACHE_SAVE_PRIVILEGED:-}" != true ] || privileged=sudo
+  # shellcheck disable=SC2016 # the script is meant to be expanded by the inner shell
+  printf '%s\n' "${@:2}" | while read -r pattern; do $privileged bash -c 'compgen -G "$1"' _ "$pattern"; done | $privileged xargs -d '\n' -r tar -C / -P --use-compress-program='zstd -T0 --long=30' -cf "$archive"
   url="$(jq -cn --arg key "$key" --arg version "$version" '{ key: $key, version: $version }' | _gh_results_call CacheService/CreateCacheEntry | jq -r 'select(.ok) | .signed_upload_url // .signedUploadUrl // empty')"
   local status=1
   [ -s "$archive" ] && [ -n "$url" ] && _gh_results_upload "$url" "$archive" && jq -cn --arg key "$key" --arg version "$version" --arg size "$(stat -c %s "$archive")" '{ key: $key, version: $version, size_bytes: $size }' | _gh_results_call CacheService/FinalizeCacheEntryUpload | jq -e '.ok' >/dev/null && status=0
@@ -197,3 +205,9 @@ cache_save() {
   return $status
 }
 export -f cache_save
+
+# like cache_save, but able to read root-owned paths (cache_save itself never uses sudo, so it works for unprivileged users and in containers without sudo)
+cache_save_privileged() {
+  _GH_CACHE_SAVE_PRIVILEGED=true cache_save "$@"
+}
+export -f cache_save_privileged

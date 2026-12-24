@@ -108,8 +108,15 @@ case "${INPUT_TRACE_DETAIL_LEVEL:-medium}" in
   *) echo "::error::Unsupported trace detail level: $INPUT_TRACE_DETAIL_LEVEL" && exit 1 ;;
 esac
 . ../shared/config_validation.sh
+[ -n "${INPUT_SECRETS_TO_REDACT//[[:space:]]/}" ] || export INPUT_SECRETS_TO_REDACT='[]'
 if ! jq . <<<"$INPUT_SECRETS_TO_REDACT" 1>/dev/null 2>/dev/null; then
   export INPUT_SECRETS_TO_REDACT="$(printf '%s' "$INPUT_SECRETS_TO_REDACT" | (grep -v '^$' || true) | jq -R | jq -s)"
+fi
+# the credentials for the actions results service are exported to all following steps (see shared/github.sh), they must never show up anywhere
+if [ -n "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ]; then
+  # masked directly, the masks below are escaped for patterns (tokens contain dots), which the runner would not recognize in logs
+  (set +x && echo "::add-mask::$OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN")
+  export INPUT_SECRETS_TO_REDACT="$(printf '%s' "$INPUT_SECRETS_TO_REDACT" | jq --arg token "$OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN" 'if type == "array" then . + [$token] else . + { actions_results_token: $token } end')"
 fi
 echo "::endgroup::"
 
@@ -235,7 +242,7 @@ if ! type otelcol-contrib; then
   fi
 fi
 if [ "${write_back_cache:-FALSE}" = TRUE ] && [ -n "${cache_key:-}" ]; then
-  run cache_save "$cache_key" '/var/cache/apt/archives/*.deb' '/var/cache/opentelemetry_shell/packages/*.deb' /root/.cache/pip /root/.cache/uv '/var/cache/opentelemetry_shell/wheels/*.whl' || echo "::debug::Dependency cache save was unavailable."
+  run cache_save_privileged "$cache_key" '/var/cache/apt/archives/*.deb' '/var/cache/opentelemetry_shell/packages/*.deb' /root/.cache/pip /root/.cache/uv '/var/cache/opentelemetry_shell/wheels/*.whl' || echo "::debug::Dependency cache save was unavailable."
 fi
 echo "::endgroup::"
 
@@ -468,12 +475,12 @@ resolve_caller_context() {
       rm -rf "$triggering_run_dir"
       ;;
     push)
-      # an instrumented git push in github actions saves its context under the pushed commit, see the git instrumentation
-      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then cache_keys="$(context_cache_key content push "$GITHUB_SHA")"; fi
+      # an instrumented git push in github actions saves its context under the pushed ref and commit, see the git instrumentation
+      if [ "$(jq -r '.deleted // false' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" != true ]; then cache_keys="$(context_cache_key content push "$GITHUB_REF" "$GITHUB_SHA")"; fi
       ;;
     check_suite)
       # actions only runs workflows when a check suite of another app completes, which ran for a pushed commit
-      cache_keys="$(context_cache_key content push "$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"
+      cache_keys="$(context_cache_key content push "refs/heads/$(jq -r '.check_suite.head_branch // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" "$(jq -r '.check_suite.head_sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"
       ;;
     repository_dispatch | workflow_dispatch)
       caller_traceparent="$(jq -r '(.client_payload // .inputs).traceparent // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
@@ -490,7 +497,7 @@ resolve_caller_context() {
       body_path=.pull_request.body actions='opened edited' event_thing=pr
       event_number="$(jq -r '.pull_request.number // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
       # a synchronize is caused by a push to the head branch, so its context is the one of the pushed head commit (GITHUB_SHA is the merge commit)
-      if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then cache_keys="$(context_cache_key content push "$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"; fi
+      if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then cache_keys="$(context_cache_key content push "refs/heads/$(jq -r '.pull_request.head.ref // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" "$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"; fi
       ;;
     pull_request_review) body_path=.review.body actions='submitted edited' ;;
     release) body_path=.release.body actions='published created released prereleased edited' ;;
@@ -620,7 +627,7 @@ root4job_end() {
   exec 1>/tmp/opentelemetry_shell.github.debug.log
   exec 2>/tmp/opentelemetry_shell.github.debug.log
   rm /tmp/opentelemetry_shell.github.observe_rate_limits
-  [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || cache_save "$INSTRUMENTATION_CACHE_KEY" '/tmp/*.aliases' &>/dev/null &
+  [ -z "${INSTRUMENTATION_CACHE_KEY:-}" ] || cache_save_privileged "$INSTRUMENTATION_CACHE_KEY" '/tmp/*.aliases' &>/dev/null &
 
   if [ -f /tmp/opentelemetry_shell.github.error ]; then local conclusion=failure; else local conclusion=success; fi
   otel_span_attribute_typed "$span_handle" string github.actions.conclusion="$conclusion"

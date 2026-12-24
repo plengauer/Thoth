@@ -64,13 +64,13 @@ _otel_is_docker_image_injected() {
 _otel_is_docker_image_github_input_injectable() {
   local executable="$1"
   local image="$2"
-  ! \[ "$GITHUB_ACTIONS" = true ] || ! \printenv | \cut -d = -f 1 | \grep -E '^INPUT_' | \grep -q - || "$executable" run --rm --entrypoint which "$image" bash 1>/dev/null 2>/dev/null
+  ! \[ "${GITHUB_ACTIONS:-${OTEL_GITHUB_ACTIONS:-}}" = true ] || ! \printenv | \cut -d = -f 1 | \grep -E '^INPUT_' | \grep -q - || "$executable" run --rm --entrypoint which "$image" bash 1>/dev/null 2>/dev/null
 }
 
 _otel_resolve_docker_image_shell() {
   local executable="$1"
   local image="$2"
-  \[ "$GITHUB_ACTIONS" = true ] && \printenv | \cut -d = -f 1 | \grep -E '^INPUT_' | \grep -q - && \echo bash || \echo sh
+  \[ "${GITHUB_ACTIONS:-${OTEL_GITHUB_ACTIONS:-}}" = true ] && \printenv | \cut -d = -f 1 | \grep -E '^INPUT_' | \grep -q - && \echo bash || \echo sh
 }
 
 _otel_inject_docker_args() {
@@ -137,10 +137,29 @@ _otel_inject_docker_args() {
     _otel_escape_args --mount type=bind,source=/usr/share/opentelemetry_shell,target=/usr/share/opentelemetry_shell
     \echo -n ' '
     _otel_escape_args --mount type=bind,source=/opt/opentelemetry_shell,target=/opt/opentelemetry_shell
-    for kvp in $(\printenv | \grep '^OTEL_' | \cut -d = -f 1); do
+    for kvp in $(\printenv | \grep '^OTEL_' | \grep -v '^OTEL_GITHUB_ACTIONS_' | \cut -d = -f 1); do
       \echo -n ' '
       _otel_escape_args --env "$kvp"
     done
+    # contexts of pushes and pull requests are saved to the cache of the run (see the github instrumentations), which needs the cache functions and credentials of the job;
+    # the values are inherited from the environment of docker, so they never show up in the command line
+    if \[ "${GITHUB_ACTIONS:-${OTEL_GITHUB_ACTIONS:-}}" = true ] && \[ -n "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${OTEL_GITHUB_ACTIONS_RESULTS_URL:-}" ] && \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ]; then
+      \echo -n ' '
+      _otel_escape_args --mount type=bind,source="$OTEL_SHELL_GITHUB_FUNCTIONS",target="$OTEL_SHELL_GITHUB_FUNCTIONS",readonly
+      for name in GITHUB_ACTIONS GITHUB_REPOSITORY GITHUB_API_URL; do
+        local value="$(\printenv "$name" || \printenv OTEL_"$name")"
+        if \[ -n "$value" ]; then
+          \echo -n ' '
+          _otel_escape_args --env OTEL_"$name"="$value"
+        fi
+      done
+      for name in OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN OTEL_GITHUB_ACTIONS_RESULTS_URL; do
+        if \[ -n "$(\printenv "$name")" ]; then
+          \echo -n ' '
+          _otel_escape_args --env "$name"
+        fi
+      done
+    fi
     # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
     \chmod 666 "$_otel_remote_sdk_pipe"
     \echo -n ' '
@@ -156,7 +175,7 @@ _otel_inject_docker_args() {
     _otel_escape_args --env OTEL_SHELL_PIPE_DIR="$pipes_dir"
     \echo -n ' '
     _otel_escape_args --env OTEL_SHELL_AUTO_INJECTED=TRUE --env OTEL_SHELL_CONFIG_OBSERVE_PIPES=FALSE --env OTEL_SHELL_CONFIG_LOADABLE_BUILTINS=FALSE
-    if \[ -z "${docker_network:-}" ] && \[ "$GITHUB_ACTIONS" = true ]; then
+    if \[ -z "${docker_network:-}" ] && \[ "${GITHUB_ACTIONS:-${OTEL_GITHUB_ACTIONS:-}}" = true ]; then
       \echo -n ' '
       _otel_escape_args --network host
     fi

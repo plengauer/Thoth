@@ -270,14 +270,7 @@ steps:
 
 Note that `otel-cli` defaults to gRPC and does not support the `http/json` protocol, so it needs a compatible endpoint and protocol configuration if the defaults of this project are overridden.
 
-Trace context is also propagated across workflow runs that are triggered by an instrumented `gh` command or by a request from node.js (for example by `actions/github-script`, Octokit, or `fetch`) to the GitHub REST API.
-- `gh workflow run` and dispatch requests: the context is added to the inputs (if the dispatched workflow declares `traceparent`, `tracestate`, `b3`, or `baggage` inputs) or to the client payload of a repository dispatch.
-- Anything that writes a body (`gh issue create|comment|edit`, `gh pr create|comment|edit|review`, `gh release create|edit`, and the same via `gh api` or node.js): the context is appended to the body as an invisible HTML comment like `<!-- traceparent=... -->`. Only bodies that are given explicitly are changed.
-- Events that carry no body (pushes, closing or reopening, assigning, labeling, requesting reviews): the context is passed via the GitHub Actions cache. This needs `ACTIONS_RUNTIME_TOKEN` and `ACTIONS_RESULTS_URL` in the environment of the command, which `run` steps do not have by default, and the issue or pull request must be given by number or URL and be in the repository of the job. GitHub makes the cache read-only for some triggers (for example `issue_comment`), jobs on these triggers need `cache-mode: write` to propagate the context. Pushes and changes with the default `GITHUB_TOKEN` do not trigger workflows at all.
-
-Job-level instrumentation picks the context up for dispatches, for the bodies of `issues`, `pull_request`, `pull_request_target`, `issue_comment`, `pull_request_review`, `pull_request_review_comment`, `commit_comment`, `discussion`, `discussion_comment`, and `release` events, for pushes, and for the events above that carry no body. A workflow run triggered by a `workflow_run` event continues the trace of the triggering workflow run if that run was instrumented at job level. Workflow runs that GitHub creates itself (for example the coding agent or code scanning) are connected on a best-effort basis by their timing, which can be wrong if several things happen to the same repository within a few seconds.
-
-Injection and extraction follow `OTEL_PROPAGATORS`. Extracted baggage is merged into a `BAGGAGE` set in the `env` of the workflow or job, entries that are set explicitly win on duplicate keys.
+Trace context is also transported from GitHub events (like opening a pull request, pushing with git, or closing an issue) to the workflows they trigger.
 
 Environment variables are visible to other processes, and to other users with sufficient permissions. This project copies the trace context into child processes, into containers started by instrumented `docker` commands, across `sudo`, and into `$GITHUB_ENV`. Trace context itself is not sensitive, but this is a reason not to place sensitive information into `TRACESTATE`.
 

@@ -10,6 +10,7 @@ dir="$(\mktemp -d)"
 # the fake has no shebang on purpose, so it is run like the real binary rather than rewritten into an injected shell script
 \cat >"$dir/gh" <<'FAKE'
 printf '* Request to https://api.github.com/graphql\n> POST /graphql HTTP/1.1\n> Host: api.github.com\n\n< HTTP/1.1 200 OK\n\n' >&2
+if [ "$1 $2" = 'issue close' ]; then printf '* Request to https://api.github.com/graphql\n> POST /graphql HTTP/1.1\n> Host: api.github.com\n> X-Test-Field: closeIssue\n\nGraphQL query:\nmutation IssueClose($input:CloseIssueInput!){closeIssue(input: $input){issue{id}}}\nGraphQL variables: {}\n\n< HTTP/1.1 200 OK\n\n' >&2; fi
 FAKE
 \chmod +x "$dir/gh"
 export PATH="$dir:$PATH"
@@ -22,7 +23,7 @@ trap '\kill "$server_pid" 2>/dev/null; \rm -rf "$dir"' EXIT
 while ! [ -s "$dir/port" ]; do \sleep 0.1; done
 \touch "$dir/keys"
 
-unset ACTIONS_RUNTIME_TOKEN ACTIONS_RESULTS_URL GITHUB_ACTIONS GH_REPO
+unset OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN OTEL_GITHUB_ACTIONS_RESULTS_URL GITHUB_ACTIONS GH_REPO
 export OTEL_SHELL_GITHUB_FUNCTIONS="$functions"
 export GITHUB_REPOSITORY=owner/project
 results_url="http://127.0.0.1:$(\cat "$dir/port")/"
@@ -42,7 +43,7 @@ registered_context() {
 }
 
 assert_registered() {
-  local span="$(resolve_span ".name == \"$1\"")"
+  local span="$(resolve_span "$1")"
   assert_equals "00-$(\echo "$span" | jq -r '.context.trace_id' | cut -d x -f 2)-$(\echo "$span" | jq -r '.context.span_id' | cut -d x -f 2)" "$(registered_context "$2" | cut -d - -f 1-3)"
 }
 
@@ -51,20 +52,20 @@ assert_keys() {
   : >"$dir/keys"
 }
 
-# outside of github actions, without the runtime token, or without the cache functions of the job-level instrumentation, nothing is registered
-ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
-GITHUB_ACTIONS=true ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
-GITHUB_ACTIONS=true ACTIONS_RUNTIME_TOKEN=token ACTIONS_RESULTS_URL="$results_url" OTEL_SHELL_GITHUB_FUNCTIONS="$dir/missing.sh" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
+# without the runtime token, without the results url, or without the cache functions of the job-level instrumentation, nothing is registered
+OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
+GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
+GITHUB_ACTIONS=true OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url" OTEL_SHELL_GITHUB_FUNCTIONS="$dir/missing.sh" $TEST_SHELL auto/gh.sh issue edit 1 --add-label bug
 assert_keys
 
 export GITHUB_ACTIONS=true
-export ACTIONS_RUNTIME_TOKEN=token
-export ACTIONS_RESULTS_URL="$results_url"
+export OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN=token
+export OTEL_GITHUB_ACTIONS_RESULTS_URL="$results_url"
 
 # labels are compared in lower case, several can be given at once, and @me cannot be resolved
 $TEST_SHELL auto/gh.sh issue edit 42 --add-label Bug,good\ first\ issue --add-assignee @me,Alice
 assert_keys "$(context_key issue assigned 42 alice)" "$(context_key issue labeled 42 bug)" "$(context_key issue labeled 42 'good first issue')"
-assert_registered "gh issue edit 42 --add-label Bug,good first issue --add-assignee @me,Alice" "$(context_key issue labeled 42 bug)"
+assert_registered '.name == "gh issue edit 42 --add-label Bug,good first issue --add-assignee @me,Alice"' "$(context_key issue labeled 42 bug)"
 
 $TEST_SHELL auto/gh.sh pr edit 7 --remove-label=bug --remove-assignee alice
 assert_keys "$(context_key pr unassigned 7 alice)" "$(context_key pr unlabeled 7 bug)"
@@ -81,6 +82,8 @@ assert_keys "$(both_keys unassigned 5 alice)"
 
 $TEST_SHELL auto/gh.sh issue close 9
 assert_keys "$(context_key issue closed 9 '')"
+# the context is the one of the request that closes the issue, not the one of the command
+assert_registered '.attributes."http.request.header.x-test-field"[0] == "closeIssue"' "$(context_key issue closed 9 '')"
 $TEST_SHELL auto/gh.sh pr ready 9 --undo
 $TEST_SHELL auto/gh.sh pr edit 9 --add-reviewer bob
 assert_keys "$(context_key pr converted_to_draft 9 '')" "$(context_key pr review_requested 9 bob)"
