@@ -62,7 +62,7 @@ assert_not_equals null "$(\echo "$span" | jq -r '.attributes."network.peer.addre
 assert_not_equals null "$(\echo "$span" | jq -r '.attributes."network.peer.port"')"
 
 exit_code=0
-timeout 60s $TEST_SHELL auto/wget.sh -t 1 http://127.0.0.1:1/refused || exit_code="$?"
+$TEST_SHELL auto/wget.sh -t 1 http://127.0.0.1:1/refused || exit_code="$?"
 assert_equals 4 "$exit_code"
 span="$(resolve_span '.attributes."url.path" == "/refused"')"
 assert_equals "GET" "$(\echo "$span" | jq -r '.name')"

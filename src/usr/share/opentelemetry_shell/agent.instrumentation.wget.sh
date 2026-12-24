@@ -29,7 +29,7 @@ _otel_propagate_wget() {
   fi
   local stderr_pipe="$(\mktemp -u)_opentelemetry_shell_$$.stderr.wget.pipe"
   \mkfifo "$stderr_pipe"
-  _otel_pipe_wget_stderr "${OTEL_SHELL_INJECT_HTTP_HANDLE_FILE:-}" "$stderr_pipe" <"$stderr_pipe" >&2 &
+  _otel_pipe_wget_stderr "${OTEL_SHELL_INJECT_HTTP_HANDLE_FILE:-}" <"$stderr_pipe" >&2 &
   local stderr_pid="$!"
   local exit_code=0
   if \[ -n "${TRACEPARENT:-}" ]; then \set -- "$@" --header="traceparent: $TRACEPARENT" --header="tracestate: ${TRACESTATE:-}"; fi
@@ -74,7 +74,6 @@ _otel_propagate_wget() {
 
 _otel_pipe_wget_stderr() {
   local span_handle_file="$1"
-  local stderr_pipe="$2"
   local span_handle=""
   local http_client_request_duration_handle="$(otel_counter_create histogram http.client.request.duration s '0.005,0.01,0.025,0.05,0.075,0.1,0.25,0.5,0.75,1,2.5,5,7.5,10' 'Duration of HTTP client requests')"
   local http_client_response_body_size_handle="$(otel_counter_create histogram http.client.response.body.size By '' 'Size of HTTP client response bodies')"
