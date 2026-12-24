@@ -108,6 +108,7 @@ else
   if [ "$(wc -c <"$logs_zip")" -ne 22 ] && [ -z "${INPUT___FINALLY_JOB_STATUS:-}" ]; then echo '::warning::Downloading logs failed, zip file was corrupt!'; fi
   rm -rf "$logs_zip"
 fi
+script_names="$(read_log_file '' | awk '/^[^ ]* ##\[group\]Run / { name = $0; sub(/^[^ ]* ##\[group\]Run /, "", name) } /^[^ ]* ##\[endgroup\]/ { name = "" } /^[0-9TZ:.-]+ shell: / && name != "" { print name }' | sort -u)"
 echo "::endgroup::"
 
 echo "::group::Determine Trace ID"
@@ -521,7 +522,7 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
     action_name="${action_name#* }"
     action_name="${action_name#Run }"
   fi
-  if echo "$action_name" | grep -qE '^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*(@[^[:space:]]+)?$'; then
+  if echo "$action_name" | grep -qE '^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*(@[^[:space:]]+)?$' && ! printf '%s\n' "$script_names" | grep -qxF -- "$action_name"; then
     if _otel_string_contains "$action_name" @; then
       action_tag="${action_name##*@}"
       action_name="${action_name%%@*}"
