@@ -2,6 +2,7 @@
 # It makes the trace context of the calling shell the current one, and replaces the functions that start processes,
 # so that commands run in an instrumented shell and receive the currently active trace context.
 
+import inspect
 import os
 # required to re-inject the environment into child processes
 import subprocess  # nosec B404
@@ -117,6 +118,9 @@ def inject_file(file):
 
 original_os_execve = os.execve
 original_subprocess_Popen___init__ = subprocess.Popen.__init__
+original_subprocess_Popen___init___signature = inspect.signature(
+    original_subprocess_Popen___init__
+)
 
 
 def observed_os_execv(file, args):
@@ -138,7 +142,13 @@ def observed_os_execve(file, args, env):
 
 
 def observed_subprocess_Popen___init__(self, *args, **kwargs):
-    args = list(args)
+    kwargs = dict(
+        original_subprocess_Popen___init___signature.bind(
+            self, *args, **kwargs
+        ).arguments
+    )
+    del kwargs["self"]
+    args = [kwargs.pop("args")]
     if len(args) > 0 and type(args[0]) is list:
         args = args[0]
     if len(args) > 0 and type(args[0]) is tuple:
@@ -146,9 +156,9 @@ def observed_subprocess_Popen___init__(self, *args, **kwargs):
     kwargs["env"] = kwargs.get("env", None)
     if not kwargs["env"]:
         kwargs["env"] = os.environ.copy()
-    kwargs["env"] = inject_env(kwargs["env"], kwargs.get("executable", args[0]), args)
-    args = [inject_file(kwargs.get("executable", args[0]))] + inject_arguments(
-        kwargs.get("executable", args[0]), args[1:], not kwargs.get("shell", False)
+    kwargs["env"] = inject_env(kwargs["env"], kwargs.get("executable") or args[0], args)
+    args = [inject_file(kwargs.get("executable") or args[0])] + inject_arguments(
+        kwargs.get("executable") or args[0], args[1:], not kwargs.get("shell", False)
     )
     if kwargs.get("executable"):
         kwargs["executable"] = inject_file(kwargs["executable"])

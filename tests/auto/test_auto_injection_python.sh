@@ -123,6 +123,34 @@ span="$(resolve_span '.name == "echo hello world 10" and .attributes."shell.comm
 assert_equals "SpanKind.INTERNAL" "$(\echo "$span" | \jq -r '.kind')"
 assert_not_equals null "$(\echo "$span" | \jq -r '.parent_id')"
 
+printf '%s' '
+import subprocess
+subprocess.run(args=["/bin/echo", "hello", "world", "11"])
+' | python3
+assert_equals 0 $?
+span="$(resolve_span '(.name | endswith("/echo hello world 11")) and .attributes."shell.command.type" == "file"')"
+assert_equals "SpanKind.INTERNAL" "$(\echo "$span" | \jq -r '.kind')"
+assert_not_equals null "$(\echo "$span" | \jq -r '.parent_id')"
+
+printf '%s' '
+import subprocess
+subprocess.Popen("echo hello world 12", 1, shell=True).wait()
+' | python3
+assert_equals 0 $?
+span="$(resolve_span '.name == "echo hello world 12" and .attributes."shell.command.type" == "builtin"')"
+assert_equals "SpanKind.INTERNAL" "$(\echo "$span" | \jq -r '.kind')"
+assert_not_equals null "$(\echo "$span" | \jq -r '.parent_id')"
+
+printf '%s' '
+import subprocess
+with subprocess.Popen(["/bin/echo", "hello", "world", "13"], -1, None, None, subprocess.PIPE) as proc:
+  assert proc.stdout.read() == b"hello world 13\n"
+' | python3
+assert_equals 0 $?
+span="$(resolve_span '(.name | endswith("/echo hello world 13")) and .attributes."shell.command.type" == "file"')"
+assert_equals "SpanKind.INTERNAL" "$(\echo "$span" | \jq -r '.kind')"
+assert_not_equals null "$(\echo "$span" | \jq -r '.parent_id')"
+
 export OTEL_SHELL_CONFIG_INJECT_DEEP=TRUE
 echo "$TRACEPARENT"
 
