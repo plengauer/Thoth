@@ -467,7 +467,7 @@ context_cache_key() {
 }
 resolve_caller_context() {
   unset caller_traceparent caller_tracestate caller_b3 caller_baggage
-  local body_path='' actions='' context_comment='' triggering_run_dir='' cache_keys='' cache_key='' cache_dir='' event_action='' event_number='' event_thing='' event_id=''
+  local body_path='' actions='' context_comment='' triggering_run_dir='' auto_merge_dir='' cache_keys='' cache_key='' cache_dir='' event_action='' event_number='' event_thing='' event_id=''
   case "$GITHUB_EVENT_NAME" in
     workflow_run)
       # the context in the artifact of the triggering run is the one of its workflow span (see the workflow-level instrumentation), which becomes the parent
@@ -537,6 +537,17 @@ resolve_caller_context() {
     sudo rmdir /tmp/opentelemetry_shell.github.context 2>/dev/null || true
     [ -z "${caller_traceparent:-}${caller_b3:-}" ] || break
   done <<<"$cache_keys"
+  if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$cache_keys" ] && [ -z "${caller_traceparent:-}${caller_b3:-}" ] && [[ "$GITHUB_REF" == refs/heads/* ]]; then
+    # nobody pushed the commit of an auto-merge, so the context is the one of whatever made the pull request mergeable
+    auto_merge_dir="$(mktemp -d)"
+    if gh_auto_merge_context "$GITHUB_SHA" "${GITHUB_REF#refs/heads/}" "$auto_merge_dir"; then
+      caller_traceparent="$(cat "$auto_merge_dir"/traceparent 2>/dev/null || true)"
+      caller_tracestate="$(cat "$auto_merge_dir"/tracestate 2>/dev/null || true)"
+      caller_b3="$(cat "$auto_merge_dir"/b3 2>/dev/null || true)"
+      caller_baggage="$(cat "$auto_merge_dir"/baggage 2>/dev/null || true)"
+    fi
+    rm -rf "$auto_merge_dir"
+  fi
   if [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
     # context comments are only ever appended, so the last one in the body is the most recent one, see the gh and node.js instrumentations
     # this is the last comment rather than the last line, because generated release notes are put after a given body, so there it comes first

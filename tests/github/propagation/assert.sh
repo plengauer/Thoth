@@ -62,7 +62,9 @@ problems="$(jq -r --arg level "$level" '
       { name: "Relay push to api commit",                         event: "push",                jobs: ["commit"] },
       { name: "Relay api commit to end",                          event: "push",                jobs: ["finish"] },
       { name: "Relay api commit to plain push",                   event: "push",                jobs: ["plain-push"] },
-      { name: "Relay plain push to end",                          event: "push",                jobs: ["observe-latest", "warm-slim", "observe-slim"] }
+      { name: "Relay plain push to end",                          event: "push",                jobs: ["observe-latest", "warm-slim", "observe-slim"] },
+      { name: "Relay plain push to auto merge",                 event: "push",                jobs: ["auto-merge"] },
+      { name: "Relay auto merge to end",                        event: "push",                jobs: ["observe-auto-merge"] }
     ] as $workflows
   | ($workflows | map(.jobs[]) | unique) as $jobnames
   | ($S | map(select((.type == "workflow" and (.name | startswith("Relay "))) or (.type == "job" and ([.name] | inside($jobnames)))))) as $R
@@ -93,11 +95,14 @@ problems="$(jq -r --arg level "$level" '
       { from: "Relay push to api commit",                       to: "Relay api commit to end",                        job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
       # nothing but plain git commands in a run step (the credentials for the cache come from the job level instrumentation), the end has one job per runner type
       { from: "Relay push to api commit",                       to: "Relay api commit to plain push",                 job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
-      { from: "Relay api commit to plain push",                 to: "Relay plain push to end",                        job: "plain-push",          exact: false }
+      { from: "Relay api commit to plain push",                 to: "Relay plain push to end",                        job: "plain-push",          exact: false },
+      # nobody pushes the commit of an auto-merge, it is caused by the status that made the pull request mergeable, so the parent is the workflow run that reported it
+      { from: "Relay api commit to plain push",                 to: "Relay plain push to auto merge",                 job: "plain-push",          exact: false },
+      { from: "Relay plain push to auto merge",                 to: "Relay auto merge to end",                        job: null,                  exact: true }
     ] as $edges
   # at the level low the steps are not instrumented (OTEL_GITHUB_INJECT_STEP=FALSE, decorate_action.sh runs the step bare), and the context
-  # is injected by the instrumented gh/git/curl calls within the steps. So only the workflow run hop (the workflow span parents to the
-  # triggering workflow span, no injection needed) is connected at low, which is expected and observed (9 traces for the 6 workflows).
+  # is injected by the instrumented gh/git/curl calls within the steps. So only the workflow run hop and the auto-merge hop (the workflow span
+  # parents to the triggering workflow span, no injection needed) are connected at low, which is expected and observed (9 traces for the 6 workflows).
   # Every other level must connect the whole chain.
   | ($level != "low") as $connected
   | (if $connected then ($S | map(select(.type == "workflow" and .name == "Relay push to repository dispatch")) | .[0].trace) else null end) as $trace

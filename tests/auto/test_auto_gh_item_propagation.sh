@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2016 # the variables in single quotes are the ones of GraphQL
 set -e
 . ./assert.sh
 
@@ -11,6 +12,7 @@ dir="$(\mktemp -d)"
 \cat >"$dir/gh" <<'FAKE'
 printf '* Request to https://api.github.com/graphql\n> POST /graphql HTTP/1.1\n> Host: api.github.com\n\n< HTTP/1.1 200 OK\n\n' >&2
 if [ "$1 $2" = 'issue close' ]; then printf '* Request to https://api.github.com/graphql\n> POST /graphql HTTP/1.1\n> Host: api.github.com\n> X-Test-Field: closeIssue\n\nGraphQL query:\nmutation IssueClose($input:CloseIssueInput!){closeIssue(input: $input){issue{id}}}\nGraphQL variables: {}\n\n< HTTP/1.1 200 OK\n\n' >&2; fi
+if [ "$1 $2" = 'pr view' ]; then case "$3" in feature) echo 8 ;; --json) echo 7 ;; esac fi
 FAKE
 \chmod +x "$dir/gh"
 export PATH="$dir:$PATH"
@@ -87,6 +89,25 @@ assert_registered '.attributes."http.request.header.x-test-field"[0] == "closeIs
 $TEST_SHELL auto/gh.sh pr ready 9 --undo
 $TEST_SHELL auto/gh.sh pr edit 9 --add-reviewer bob
 assert_keys "$(context_key pr converted_to_draft 9 '')" "$(context_key pr review_requested 9 bob)"
+
+# without a number, it is the pull request of the current or the given branch
+$TEST_SHELL auto/gh.sh pr merge --auto --squash
+assert_keys "$(context_key pr closed 7 '')"
+$TEST_SHELL auto/gh.sh pr ready feature
+$TEST_SHELL auto/gh.sh pr merge unknown --auto
+$TEST_SHELL auto/gh.sh pr merge https://github.com/other/repo/pull/3 --auto
+assert_keys "$(context_key pr ready_for_review 8 '')"
+
+# GraphQL knows pull requests by an id, given as variable, as part of the query, or as part of an input
+$TEST_SHELL auto/gh.sh api graphql -F id=PR_Abc -f 'query=mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }'
+assert_keys "$(context_key pr auto_merge_enabled pr_abc '')"
+$TEST_SHELL auto/gh.sh api graphql -f 'query=mutation { markPullRequestReadyForReview(input: {pullRequestId: "PR_Abc"}) { clientMutationId } }'
+assert_keys "$(context_key pr ready_for_review pr_abc '')"
+\printf '{"query":"mutation($input: EnablePullRequestAutoMergeInput!) { enablePullRequestAutoMerge(input: $input) { clientMutationId } }","variables":{"input":{"pullRequestId":"PR_Abc"}}}' >"$dir/input.json"
+$TEST_SHELL auto/gh.sh api graphql --input - <"$dir/input.json"
+assert_keys "$(context_key pr auto_merge_enabled pr_abc '')"
+$TEST_SHELL auto/gh.sh api graphql -f 'query=query { viewer { login } }'
+assert_keys
 
 # other repositories do not find the cache of this one, and other commands register nothing
 $TEST_SHELL auto/gh.sh issue edit 42 --add-label bug -R other/repo

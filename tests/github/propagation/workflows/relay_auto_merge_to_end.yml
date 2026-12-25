@@ -1,0 +1,12 @@
+name: Relay auto merge to end
+on:
+  push:
+    branches:
+      - relay-auto-merge
+    paths:
+      - trigger/auto_merge.txt
+jobs:
+  observe-auto-merge:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo auto merge observed
