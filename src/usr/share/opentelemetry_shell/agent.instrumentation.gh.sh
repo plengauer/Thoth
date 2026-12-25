@@ -242,7 +242,7 @@ _otel_gh_event_register() {
   local add_reviewers=""
   local remove_reviewers=""
   if \[ "$things" = api ] && _otel_gh_is_graphql "$@"; then
-    _otel_gh_graphql_request "$@" | _otel_gh_graphql_events | while IFS=' ' \read -r close_action number; do _otel_gh_event_save pr "$close_action" "$number"; done
+    _otel_gh_graphql_request "$@" | _otel_gh_graphql_events | while IFS=' ' \read -r graphql_action graphql_id; do _otel_gh_event_save pr "$graphql_action" "$graphql_id"; done
     return 0
   fi
   if \[ "$things" = api ]; then shift 2; else shift 3; fi 2>/dev/null || return 0

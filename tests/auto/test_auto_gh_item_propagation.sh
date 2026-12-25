@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2016 # the variables in single quotes are the ones of GraphQL
 set -e
 . ./assert.sh
 
