@@ -6,7 +6,7 @@ everybody to push, and writes its port to <directory>/http_port.
 
 import http.server
 import os
-import subprocess
+import subprocess  # nosec B404
 import sys
 
 directory = sys.argv[1]
@@ -45,7 +45,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             'CONTENT_LENGTH': str(len(body)),
             'HTTP_CONTENT_ENCODING': self.headers.get('Content-Encoding') or '',
         }
-        output = subprocess.run(['git', 'http-backend'], input=body, env=environment, stdout=subprocess.PIPE, check=False).stdout
+        # the command is fixed, and only a test on this machine talks to the server
+        output = subprocess.run(['git', 'http-backend'], input=body, env=environment, stdout=subprocess.PIPE, check=False).stdout  # nosec B603 B607
         headers, _, content = output.partition(b'\r\n\r\n')
         headers = [line.split(': ', 1) for line in headers.decode().split('\r\n') if ': ' in line]
         self.send_response(int(dict(headers).get('Status', '200').split(' ')[0]))
