@@ -4,7 +4,7 @@
 # Instruments git by creating client spans for its HTTP requests, and by instrumenting the ssh connections
 # and submodule commands it starts.
 # On GitHub Actions, it additionally uses the actions cache to register the trace context of pushed commits,
-# so that workflows triggered by a push can continue the trace.
+# so that workflows triggered by a push can continue the trace, as children of the very request that pushes.
 
 # git submodule [--quiet] foreach [--recursive] <command>
 
@@ -116,7 +116,27 @@ _otel_github_context_save() {
   \return 0
 }
 
+# tells whether a push goes via http, arguments: directory, git directory, repository (a remote, a url, or empty for the default of the current branch)
+_otel_git_push_is_http() {
+  local directory="$1"
+  local git_dir="$2"
+  local repository="$3"
+  if \[ -z "$repository" ]; then
+    local branch="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} symbolic-ref --quiet HEAD 2>/dev/null)"                                                               # SKIP_DEPENDENCY_CHECK
+    if \[ -n "$branch" ]; then local repository="$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} for-each-ref --format='%(push:remotename)' "$branch" 2>/dev/null)"; fi # SKIP_DEPENDENCY_CHECK
+    local repository="${repository:-origin}"
+  fi
+  # only the first command knows the push url of a remote, but it does not take urls
+  case "$(\git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} remote get-url --push "$repository" 2>/dev/null || \git ${directory:+-C "$directory"} ${git_dir:+--git-dir="$git_dir"} ls-remote --get-url "$repository" 2>/dev/null)" in # SKIP_DEPENDENCY_CHECK
+    http://* | https://*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# registers the context of a push. The request that pushes is not sent yet, but its span must be the parent of whatever the push triggers.
+# So its span is started up front, and its handle is left in _otel_git_push_span_handle for the parser of the trace, which takes it over once the request is sent.
 _otel_git_push_register() {
+  _otel_git_push_span_handle=""
   _otel_github_context_registrable || \return 0
   local executable="$1"
   shift
@@ -154,6 +174,7 @@ _otel_git_push_register() {
   local all=0
   local tags=0
   local repository_seen=0
+  local repository=""
   local refspecs=""
   local is_tag=0
   while \[ "$#" -gt 0 ]; do
@@ -165,20 +186,22 @@ _otel_git_push_register() {
       -n | --dry-run | -d | --delete | --mirror | --prune) return 0 ;;
       --all | --branches) local all=1 ;;
       --tags) local tags=1 ;;
+      --repo=*) local repository="${1#--repo=}" ;;
       -o | --push-option | --receive-pack | --exec | --repo)
         \[ "$#" -ge 2 ] || return 0
+        if \[ "$1" = --repo ]; then local repository="$2"; fi
         shift
         ;;
       -*) ;;
       *)
-        if \[ "$repository_seen" = 0 ]; then local repository_seen=1; else local refspecs="$refspecs
+        if \[ "$repository_seen" = 0 ]; then local repository_seen=1 repository="$1"; else local refspecs="$refspecs
 $1"; fi
         ;;
     esac
     shift
   done
   while \[ "$#" -gt 0 ]; do
-    if \[ "$repository_seen" = 0 ]; then local repository_seen=1; else local refspecs="$refspecs
+    if \[ "$repository_seen" = 0 ]; then local repository_seen=1 repository="$1"; else local refspecs="$refspecs
 $1"; fi
     shift
   done
@@ -241,10 +264,16 @@ _otel_git_end_of_input
       refs/*) ;;
       *) continue ;; # a commit without a name and without a destination cannot be pushed
     esac
+    # without a trace of our own, nobody would take over the span
+    if \[ -z "$_otel_git_push_span_handle" ] && \[ -z "${GIT_TRACE_CURL:-}" ] && \[ -n "${TRACEPARENT:-}${B3:-}" ] && _otel_git_push_is_http "$directory" "$git_dir" "$repository"; then
+      _otel_git_push_span_handle="$(otel_span_start CLIENT 'git push')"
+      if \[ -n "$_otel_git_push_span_handle" ]; then otel_span_activate "$_otel_git_push_span_handle"; fi
+    fi
     _otel_github_context_save content push "$destination" "$sha" || true
   done <<_otel_git_end_of_input
 $revisions
 _otel_git_end_of_input
+  if \[ -n "$_otel_git_push_span_handle" ]; then otel_span_deactivate; fi
   return 0
 }
 
@@ -266,6 +295,7 @@ _otel_inject_git() {
   esac
   local cmdline="$(_otel_dollar_star "$@")"
   local cmdline="${cmdline#\\}"
+  _otel_git_push_register "$@" || true
   if \[ -z "${GIT_TRACE_CURL:-}" ]; then
     # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
     local trace_pipe="$(\mktemp -u -p "$_otel_shell_pipe_dir" opentelemetry_shell_$$.trace.git.pipe.XXXXXXXXXX)"
@@ -278,11 +308,11 @@ _otel_inject_git() {
       \mkfifo "$filtered_trace_pipe"
       \grep --line-buffered -v -e '<= Recv data: ' -e '=> Send data: ' -e ' SSL data' <>"$trace_pipe" >"$filtered_trace_pipe" 2>/dev/null &
       local filter_pid="$!"
-      _otel_pipe_git_trace "$trace_pipe" 1 <"$filtered_trace_pipe" &
+      _otel_pipe_git_trace "$trace_pipe" 1 "$_otel_git_push_span_handle" <"$filtered_trace_pipe" &
       local trace_pid="$!"
       export GIT_TRACE_CURL="$trace_pipe"
     else
-      _otel_pipe_git_trace "$trace_pipe" 0 <>"$trace_pipe" &
+      _otel_pipe_git_trace "$trace_pipe" 0 "$_otel_git_push_span_handle" <>"$trace_pipe" &
       local trace_pid="$!"
       export GIT_TRACE_CURL="$trace_pipe"
       export GIT_TRACE_CURL_NO_DATA=1
@@ -294,7 +324,6 @@ _otel_inject_git() {
     *:ssh | *:'ssh '*) local ssh_assignment="GIT_SSH_COMMAND=$(_otel_escape_arg "otel4sh ${ssh_command:-ssh}")" ;;
     *) local ssh_assignment="" ;;
   esac
-  _otel_git_push_register "$@" || true
   local exit_code=0
   # shellcheck disable=SC2086 # the variable is either empty or one already escaped assignment word, it must expand to nothing or to exactly that word inside the eval
   \eval OTEL_SHELL_COMMANDLINE_OVERRIDE="$(_otel_escape_arg "$cmdline")" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE=0 OTEL_SHELL_AUTO_INJECTED=TRUE $ssh_assignment _otel_call "$(_otel_inject_git_arguments "$@")" || exit_code="$?"
@@ -387,10 +416,40 @@ _otel_git_trace_header() {
   otel_span_attribute_typed "$span_handle" +string[1] http."$direction".header."$name"="$value"
 }
 
-# the second argument tells whether the trace has the data (1) or not (0), see above.
+_otel_git_trace_request() {
+  local span_handle="$1"
+  local url_path="${8%%\?*}"
+  local query="${8#"$url_path"}"
+  otel_span_attribute_typed "$span_handle" string network.transport=tcp
+  otel_span_attribute_typed "$span_handle" string network.protocol.name=http
+  otel_span_attribute_typed "$span_handle" string network.protocol.version="$6"
+  otel_span_attribute_typed "$span_handle" string server.address="$4"
+  otel_span_attribute_typed "$span_handle" int server.port="$5"
+  if \[ -n "$7" ]; then
+    otel_span_attribute_typed "$span_handle" string network.peer.address="$7"
+    otel_span_attribute_typed "$span_handle" int network.peer.port="$5"
+  fi
+  otel_span_attribute_typed "$span_handle" string url.full="$3://$4:$5$8"
+  otel_span_attribute_typed "$span_handle" string url.path="$url_path"
+  otel_span_attribute_typed "$span_handle" string url.query="${query#\?}"
+  otel_span_attribute_typed "$span_handle" string url.scheme="$3"
+  otel_span_attribute_typed "$span_handle" string http.request.method="$2"
+}
+
+_otel_git_trace_request_header() {
+  _otel_git_trace_header "$1" request "$2"
+  case "${2%% *}" in
+    [Uu]ser-[Aa]gent:) otel_span_attribute_typed "$1" string user_agent.original="${2#* }" ;;
+  esac
+}
+
+# the second argument tells whether the trace has the data (1) or not (0), see above. The third one is the span started up front for the request that pushes, if any.
 _otel_pipe_git_trace() {
   local sentinel="$1"
   local with_data="${2:-0}"
+  local push_span_handle="${3:-}"
+  local is_push=0
+  local request_headers=""
   local span_handle=""
   local host=""
   local ip=""
@@ -447,13 +506,36 @@ _otel_pipe_git_trace() {
         local message="${message# }"
         local first="${message%% *}"
         case "$first" in
-          '' | CONNECT) ;;
+          '')
+            # the headers are complete
+            if \[ "$is_push" = 1 ] && \[ -n "$span_handle" ]; then
+              otel_span_cancel "$span_handle"
+              local span_handle="$push_span_handle"
+              local push_span_handle=""
+              otel_span_name "$span_handle" "$method"
+              _otel_git_trace_request "$span_handle" "$method" "$scheme" "$host" "$port" "$version" "$ip" "$target"
+              while \read -r header; do
+                if \[ -n "$header" ]; then _otel_git_trace_request_header "$span_handle" "$header"; fi
+              done <<_otel_git_end_of_input
+$request_headers
+_otel_git_end_of_input
+            fi
+            local is_push=0
+            ;;
+          CONNECT) ;;
           *:)
             if \[ -n "$span_handle" ]; then
-              _otel_git_trace_header "$span_handle" request "$message"
+              _otel_git_trace_request_header "$span_handle" "$message"
+              if \[ "$is_push" = 1 ]; then
+                local request_headers="$request_headers$message
+"
+              fi
               case "$first" in
-                [Uu]ser-[Aa]gent:) otel_span_attribute_typed "$span_handle" string user_agent.original="${message#* }" ;;
-                [Cc]ontent-[Ll]ength:) if \[ "$with_data" = 0 ]; then local request_body_size="$(_otel_git_trace_number "${message#* }")"; fi ;;
+                [Cc]ontent-[Ll]ength:)
+                  # before a large push, git probes for authentication with an empty request (a single flush packet of 4 bytes) to the same url
+                  if \[ "$(_otel_git_trace_number "${message#* }")" = 4 ]; then local is_push=0; fi
+                  if \[ "$with_data" = 0 ]; then local request_body_size="$(_otel_git_trace_number "${message#* }")"; fi
+                  ;;
               esac
             fi
             ;;
@@ -470,24 +552,19 @@ _otel_pipe_git_trace() {
             if \[ "$with_data" = 1 ]; then local response_body_size=0; else local response_body_size=""; fi
             local target="${message#* }"
             local target="${target%% *}"
-            local url_path="${target%%\?*}"
-            local query="${target#"$url_path"}"
-            local query="${query#\?}"
             local span_handle="$(otel_span_start CLIENT "$method")"
-            otel_span_attribute_typed "$span_handle" string network.transport=tcp
-            otel_span_attribute_typed "$span_handle" string network.protocol.name=http
-            otel_span_attribute_typed "$span_handle" string network.protocol.version="$version"
-            otel_span_attribute_typed "$span_handle" string server.address="$host"
-            otel_span_attribute_typed "$span_handle" int server.port="$port"
-            if \[ -n "$ip" ]; then
-              otel_span_attribute_typed "$span_handle" string network.peer.address="$ip"
-              otel_span_attribute_typed "$span_handle" int network.peer.port="$port"
+            _otel_git_trace_request "$span_handle" "$method" "$scheme" "$host" "$port" "$version" "$ip" "$target"
+            local request_headers=""
+            # the time is only right now, but whether it is the request that pushes is only known after its headers
+            local is_push=0
+            if \[ -n "$push_span_handle" ] && \[ "$method" = POST ]; then
+              case "${target%%\?*}" in
+                */git-receive-pack)
+                  local is_push=1
+                  otel_span_restart "$push_span_handle"
+                  ;;
+              esac
             fi
-            otel_span_attribute_typed "$span_handle" string url.full="$scheme://$host:$port$target"
-            otel_span_attribute_typed "$span_handle" string url.path="$url_path"
-            otel_span_attribute_typed "$span_handle" string url.query="$query"
-            otel_span_attribute_typed "$span_handle" string url.scheme="$scheme"
-            otel_span_attribute_typed "$span_handle" string http.request.method="$method"
             ;;
         esac
         ;;
@@ -533,6 +610,8 @@ _otel_pipe_git_trace() {
     esac
   done
   if \[ -n "$span_handle" ]; then _otel_git_trace_span_end "$span_handle" "$method" "$scheme" "$host" "$port" "$version" "$response_code" "$request_header_size" "$request_body_size" "$response_header_size" "$response_body_size"; fi
+  # nothing was pushed (rejected, up to date, ...), but the context is registered already and wins over the one of a retry, so the span must exist
+  if \[ -n "$push_span_handle" ]; then otel_span_end "$push_span_handle"; fi
 }
 
 _otel_alias_prepend git _otel_inject_git
