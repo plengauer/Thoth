@@ -62,7 +62,11 @@ problems="$(jq -r --arg level "$level" '
       { name: "Relay push to api commit",                         event: "push",                jobs: ["commit"] },
       { name: "Relay api commit to end",                          event: "push",                jobs: ["finish"] },
       { name: "Relay api commit to plain push",                   event: "push",                jobs: ["plain-push"] },
-      { name: "Relay plain push to end",                          event: "push",                jobs: ["observe-latest", "warm-slim", "observe-slim"] }
+      { name: "Relay plain push to end",                          event: "push",                jobs: ["observe-latest", "warm-slim", "observe-slim"] },
+      { name: "Relay plain push to api merge",                    event: "push",                jobs: ["merge-api"] },
+      { name: "Relay api merge to script merge",                  event: "push",                jobs: ["merge-script"] },
+      { name: "Relay script merge to gh merge",                   event: "push",                jobs: ["merge-gh"] },
+      { name: "Relay gh merge to end",                            event: "push",                jobs: ["observe-merge"] }
     ] as $workflows
   | ($workflows | map(.jobs[]) | unique) as $jobnames
   | ($S | map(select((.type == "workflow" and (.name | startswith("Relay "))) or (.type == "job" and ([.name] | inside($jobnames)))))) as $R
@@ -93,7 +97,12 @@ problems="$(jq -r --arg level "$level" '
       { from: "Relay push to api commit",                       to: "Relay api commit to end",                        job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
       # nothing but plain git commands in a run step (the credentials for the cache come from the job level instrumentation), the end has one job per runner type
       { from: "Relay push to api commit",                       to: "Relay api commit to plain push",                 job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
-      { from: "Relay api commit to plain push",                 to: "Relay plain push to end",                        job: "plain-push",          exact: false }
+      { from: "Relay api commit to plain push",                 to: "Relay plain push to end",                        job: "plain-push",          exact: false },
+      { from: "Relay api commit to plain push",                 to: "Relay plain push to api merge",                  job: "plain-push",          exact: false },
+      # merging a branch pushes a commit to the base branch that is created by GitHub, by merging directly via the api, or a pull request via github-script and gh
+      { from: "Relay plain push to api merge",                  to: "Relay api merge to script merge",                job: "merge-api",           exact: false, request: "POST /merges" },
+      { from: "Relay api merge to script merge",                to: "Relay script merge to gh merge",                 job: "merge-script",        exact: false, request: "PUT /pulls/[0-9]+/merge" },
+      { from: "Relay script merge to gh merge",                 to: "Relay gh merge to end",                          job: "merge-gh",            exact: false, request: "POST /graphql" }
     ] as $edges
   # at the level low the steps are not instrumented (OTEL_GITHUB_INJECT_STEP=FALSE, decorate_action.sh runs the step bare), and the context
   # is injected by the instrumented gh/git/curl calls within the steps. So only the workflow run hop (the workflow span parents to the

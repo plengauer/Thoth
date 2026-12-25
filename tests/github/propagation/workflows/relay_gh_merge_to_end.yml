@@ -1,0 +1,17 @@
+name: Relay gh merge to end
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/gh_merge.txt
+jobs:
+  observe-merge:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CACHE_RESTORED: ${{ steps.instrumentation.outputs.cache_restored }}
+        run: |
+          echo "cache_restored=$CACHE_RESTORED"
+          [ "$CACHE_RESTORED" = true ]
+      - run: echo merge observed

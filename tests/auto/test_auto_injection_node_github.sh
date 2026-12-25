@@ -12,6 +12,15 @@ const server = require('http').createServer((request, response) => {
   request.on('end', () => {
     fs.appendFileSync(process.argv[2] + '/requests', JSON.stringify({ method: request.method, path: request.url, traceparent: request.headers.traceparent || null, body: (() => { try { return JSON.parse(body).body; } catch (err) { return body; } })() }) + '\n');
     response.setHeader('content-type', 'application/json');
+    const sha = character => character.repeat(40);
+    const lookups = {
+      '/repos/octocat/hello-world/pulls/9': { merged: true, merge_commit_sha: sha('c'), base: { ref: 'release/1.x' } },
+      '/repos/octocat/hello-world/commits/feature%2Fx': { sha: sha('e') },
+      '/repos/octocat/hello-world/commits?per_page=100&sha=main': [ { sha: sha('f'), parents: [ { sha: sha('d') } ] }, { sha: sha('d'), parents: [ { sha: sha('0') }, { sha: sha('e') } ] } ]
+    };
+    if (request.method == 'GET' && lookups[request.url]) return response.end(request.headers.authorization == 'token secret' ? JSON.stringify(lookups[request.url]) : '{}');
+    if (request.url.endsWith('/merges')) response.statusCode = 201;
+    if (request.url.endsWith('/pulls/8/merge')) response.statusCode = 405;
     response.end('{}');
   });
 }).listen(0, '127.0.0.1', () => fs.writeFileSync(process.argv[2] + '/port', String(server.address().port)));
@@ -57,6 +66,22 @@ const headers = { 'content-type': 'application/json' };
   await fetch(api + '/heads/invalid', { method: 'PATCH', headers, body: JSON.stringify({ sha: 'not-a-sha' }) }).then(response => response.text());
   await fetch(other, { method: 'POST', headers, body: JSON.stringify({ ref: 'refs/heads/foreign', sha: sha('c') }) }).then(response => response.text());
   await fetch(api + '/heads/existing', { method: 'GET' }).then(response => response.text());
+})();
+CLIENT
+\cat >"$dir"/merges.js <<'CLIENT'
+const api = process.env.GITHUB_API_URL + '/repos/octocat/hello-world';
+const headers = { 'content-type': 'application/json', authorization: 'token secret' };
+const via_fetch = (method, url, json) => fetch(url, { method, headers, body: json && JSON.stringify(json) }).then(response => response.text());
+const via_http = (method, url, json) => new Promise(resolve => {
+  const body = JSON.stringify(json);
+  require('http').request(url, { method, headers: { ...headers, 'content-length': Buffer.byteLength(body) } }, response => { response.resume(); response.on('end', resolve); }).end(body);
+});
+(async () => {
+  const send = process.argv[2] == 'http' ? via_http : via_fetch;
+  await send('PUT', api + '/pulls/9/merge', { merge_method: 'squash' });
+  await send('POST', api + '/merges', { base: 'main', head: 'feature/x' });
+  await send('PUT', api + '/pulls/8/merge', { merge_method: 'squash' });
+  await send('POST', process.env.GITHUB_API_URL + '/repos/someone/else/merges', { base: 'main', head: 'feature/x' });
 })();
 CLIENT
 \cat >"$dir"/functions.sh <<'FUNCTIONS'
@@ -126,4 +151,19 @@ for deep in FALSE TRUE; do
   rm -f "$dir"/requests
   node "$dir"/refs.js
   assert_equals "$(\printf '%s\n' "opentelemetry context content push refs/heads/new $(\printf 'a%.0s' $(seq 40))" "opentelemetry context content push refs/heads/existing $(\printf 'b%.0s' $(seq 40))" | sort)" "$(sed 's/ 00-.*//' "$dir"/keys | sort)"
+done
+
+# the commit of a merge is created by GitHub, so it is looked up after the merge, the context is still the one of the request that did the merge
+for deep in FALSE TRUE; do
+  export OTEL_SHELL_CONFIG_INJECT_DEEP="$deep"
+  for client in fetch http; do
+    : >"$dir"/keys
+    rm -f "$dir"/requests
+    node "$dir"/merges.js "$client"
+    assert_equals "$(\printf '%s\n' 'opentelemetry context pr closed 8' 'opentelemetry context pr closed 9' "opentelemetry context content push refs/heads/release/1.x $(\printf 'c%.0s' $(seq 40))" "opentelemetry context content push refs/heads/main $(\printf 'd%.0s' $(seq 40))" | sort)" "$(sed 's/ 00-.*//' "$dir"/keys | sort)"
+    if [ "$deep" = TRUE ] && [ "$client" = fetch ]; then
+      assert_equals "$(last_traceparent /repos/octocat/hello-world/pulls/9/merge)" "$(grep release/1.x "$dir"/keys | cut -d ' ' -f 7)"
+      assert_equals "$(last_traceparent /repos/octocat/hello-world/merges)" "$(grep refs/heads/main "$dir"/keys | cut -d ' ' -f 7)"
+    fi
+  done
 done

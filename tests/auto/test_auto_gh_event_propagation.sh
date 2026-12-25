@@ -5,6 +5,17 @@ set -e
 dir="$(\mktemp -d)"
 trap '\rm -rf "$dir"' EXIT
 \cat >"$dir/gh" <<'FAKE'
+case "$*" in
+  'pr view my-branch '*) echo https://github.com/octocat/hello-world/pull/9 && exit 0 ;;
+  'pr view '*) exit 1 ;;
+  'api repos/octocat/hello-world/pulls/9 --jq '*) echo release/1.x cccc && exit 0 ;;
+  'api repos/octocat/hello-world/pulls/'*' --jq '*) exit 0 ;;
+  'api repos/'*'/merges '*)
+    case "$*" in *conflicting*) status='409 Conflict' ;; *) status='201 Created' ;; esac
+    printf '* Request to https://api.github.com/repos/octocat/hello-world/merges\n> POST /repos/octocat/hello-world/merges HTTP/1.1\n> Host: api.github.com\n\n{\n  "base": "main",\n  "head": "feature"\n}\n\n< HTTP/1.1 %s\n< Content-Type: application/json\n\n{\n  "sha": "aaaa",\n  "commit": {\n    "tree": {\n      "sha": "bbbb"\n    }\n  }\n}\n\n* Request took 1ms\n' "$status" >&2
+    exit 0
+    ;;
+esac
 printf '* Request to https://api.github.com/graphql\n> POST /graphql HTTP/1.1\n> Host: api.github.com\n\n< HTTP/1.1 200 OK\n\n' >&2
 FAKE
 \chmod +x "$dir/gh"
@@ -40,6 +51,17 @@ opentelemetry context pr review_request_removed 7 bob 00" "$(gh_keys pr edit 7 -
 assert_equals "opentelemetry context issue labeled 5 a 00
 opentelemetry context pr labeled 5 a 00" "$(gh_keys api repos/octocat/hello-world/issues/5/labels -f 'labels[]=a')"
 assert_equals "opentelemetry context pr closed 8 00" "$(gh_keys api -X PATCH repos/octocat/hello-world/pulls/8 -f state=closed)"
+# a merge is also a push of the commit that GitHub creates
+assert_equals "opentelemetry context pr closed 9 00
+opentelemetry context content push refs/heads/release/1.x cccc 00" "$(gh_keys pr merge 9 --squash)"
+assert_equals "opentelemetry context pr closed 9 00
+opentelemetry context content push refs/heads/release/1.x cccc 00" "$(gh_keys pr merge -b 12 -d my-branch --merge)"
+assert_equals "opentelemetry context pr closed 9 00
+opentelemetry context content push refs/heads/release/1.x cccc 00" "$(gh_keys api -X PUT repos/octocat/hello-world/pulls/9/merge)"
+assert_equals "opentelemetry context content push refs/heads/main aaaa 00" "$(gh_keys api repos/octocat/hello-world/merges -f base=main -f head=feature)"
+assert_equals "" "$(gh_keys api repos/octocat/hello-world/merges -f base=main -f head=conflicting)"
+assert_equals "" "$(gh_keys api repos/other/repo/merges -f base=main -f head=feature)"
+assert_equals "" "$(gh_keys pr merge 9 --repo other/repo)"
 assert_equals "" "$(gh_keys pr edit my-branch --add-label x)"
 assert_equals "" "$(gh_keys issue edit 42 --repo other/repo --add-label x)"
 assert_equals "" "$(gh_keys issue edit 42 --title title)"

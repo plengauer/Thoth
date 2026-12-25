@@ -1,0 +1,33 @@
+name: Relay api merge to script merge
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/api_merge.txt
+jobs:
+  merge-script:
+    runs-on: ubuntu-latest
+    steps:
+      # creates a branch and merges it via a pull request, GitHub creates the merge commit
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+          script: |
+            const { owner, repo } = context.repo;
+            const branch = 'relay-script-merge-' + process.env.GITHUB_RUN_ID;
+            const head = (await github.rest.git.getRef({ owner, repo, ref: 'heads/main' })).data.object.sha;
+            await github.rest.git.createRef({ owner, repo, ref: 'refs/heads/' + branch, sha: head });
+            await github.rest.repos.createOrUpdateFileContents({ owner, repo, branch, path: 'trigger/script_merge.txt', message: 'relay script merge', content: Buffer.from(process.env.GITHUB_RUN_ID + '\n').toString('base64') });
+            const pull_number = (await github.rest.pulls.create({ owner, repo, base: 'main', head: branch, title: 'Relay script merge ' + process.env.GITHUB_RUN_ID, body: 'Created by Relay api merge to script merge' })).data.number;
+            // GitHub computes in the background whether a new pull request can be merged, and rejects merging it until then
+            for (let attempt = 1; ; attempt++) {
+              try {
+                const merge = await github.rest.pulls.merge({ owner, repo, pull_number });
+                console.log('merged as commit ' + merge.data.sha);
+                break;
+              } catch (error) {
+                if (attempt == 10 || ![ 405, 409 ].includes(error.status)) throw error;
+                await new Promise(resolve => setTimeout(resolve, 3000));
+              }
+            }
