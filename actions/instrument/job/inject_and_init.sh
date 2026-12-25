@@ -276,6 +276,8 @@ esac
 (set +x && printf '%s' "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_LOGS_HEADERS","$OTEL_EXPORTER_OTLP_METRICS_HEADERS","$OTEL_EXPORTER_OTLP_TRACES_HEADERS" | tr ',' '\n' | (grep -v '^$' || true) | cut -d = -f 2- | xargs -d '\n' -I '{}' echo '::add-mask::{}' >&2)
 (set +x && printf '%s' "$INPUT_SECRETS_TO_REDACT" | jq -r '. | to_entries[].value' | sed 's/[.[\(*^$+?{|]/\\\\&/g' | (grep -v '^$' || true) | xargs -d '\n' -I '{}' echo '::add-mask::{}' >&2)
 mask_patterns="$(printf '%s' "$INPUT_SECRETS_TO_REDACT" | jq -r '. | to_entries[].value' | sed 's/[.[\(*^$+?{|]/\\\\&/g' | (grep -v '^$' || true) | sed 's/"/\\"/g')"
+# the queue is sized in items because requests waiting for their batch count against it, many small ones would exhaust a queue sized in requests
+collector_sending_queue="{ sizer: items, queue_size: 1000000, batch: { min_size: 8192, flush_timeout: $([ "${deferred:-false}" = true ] && echo $((60 * 60 * 1)) || echo 10)s } }"
 cat >collector.yml <<EOF
 receivers:
   otlp:
@@ -283,8 +285,6 @@ receivers:
       http:
         endpoint: localhost:4318
 processors:
-  batch:
-    timeout: $([ "${deferred:-false}" = true ] && echo $((60 * 60 * 1)) || echo 10)s
   transform:
     error_mode: ignore
     log_statements:
@@ -344,30 +344,36 @@ exporters:
   nop:
   debug:
   otlp/logs:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT%/v1/logs}}
     headers:
 $(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_LOGS_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' | sed 's/^/      /g')
   otlp/metrics:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT%/v1/metrics}}
     headers:
 $(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_METRICS_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' | sed 's/^/      /g')
   otlp/traces:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT%/v1/traces}}
     headers:
 $(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_TRACES_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' | sed 's/^/      /g')
   otlp_http/logs:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT%/v1/logs}}
     $([ -z "${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:-}" ] || echo "logs_endpoint: $OTEL_EXPORTER_OTLP_LOGS_ENDPOINT")
     headers:
 $(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_LOGS_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' | sed 's/^/      /g')
     encoding: $([ "${OTEL_EXPORTER_OTLP_LOGS_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}}" = http/json ] && echo json || echo proto)
   otlp_http/metrics:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT%/v1/metrics}}
     $([ -z "${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}" ] || echo "metrics_endpoint: $OTEL_EXPORTER_OTLP_METRICS_ENDPOINT")
     headers:
 $(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_METRICS_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' | sed 's/^/      /g')
     encoding: $([ "${OTEL_EXPORTER_OTLP_METRICS_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}}" = http/json ] && echo json || echo proto)
   otlp_http/traces:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT%/v1/traces}}
     $([ -z "${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}" ] || echo "traces_endpoint: $OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
     headers:
@@ -378,15 +384,15 @@ service:
       logs:
         receivers: [otlp]
         exporters: [${collector_logs_exporter}]
-        processors: [transform, batch]
+        processors: [transform]
       metrics:
         receivers: [otlp]
         exporters: [${collector_metrics_exporter}]
-        processors: [transform, batch]
+        processors: [transform]
       traces:
         receivers: [otlp]
         exporters: [${collector_traces_exporter}]
-        processors: [transform, batch]
+        processors: [transform]
 EOF
 if type yq; then
   for exporter in $(cat collector.yml | yq '.exporters | keys[]' -r); do
