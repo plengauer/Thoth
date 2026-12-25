@@ -1,5 +1,5 @@
 {
-  "version": 21,
+  "version": 22,
   "variables": [
     {
       "version": 3,
@@ -54,9 +54,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-09-default, #649438)"
-              },
+              "customColor": "#409F00",
               "field": "github.actions.conclusion",
               "value": "success",
               "comparator": "=",
@@ -66,11 +64,11 @@
         }
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "enabled": false,
@@ -92,12 +90,11 @@
       "query": "timeseries sum(github.actions.workflows), filter: { matchesValue(github.repository.name, $Repository) and endsWith(github.actions.workflow.ref, concat(\"@refs/heads/\", $Branch)) }\n| fieldsAdd github.actions.workflows = \"sum(github.actions.workflows)\"\n| fieldsAdd value.A = toLong(arraySum(`sum(github.actions.workflows)`))",
       "visualization": "singleValue",
       "visualizationSettings": {
+        "autoSelectVisualization": false,
         "singleValue": {
           "labelMode": "none",
           "label": "value.A",
           "recordField": "value.A",
-          "isIconVisible": true,
-          "prefixIcon": "WorkflowsIcon",
           "sparklineSettings": {
             "variant": "area",
             "record": "sum(github.actions.workflows)",
@@ -108,14 +105,21 @@
             "isRelative": false
           }
         },
-        "autoSelectVisualization": false
+        "iconRules": [
+          {
+            "icon": "WorkflowsIcon",
+            "field": "value.A",
+            "comparator": "= *value*",
+            "value": ""
+          }
+        ]
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -129,6 +133,7 @@
       "query": "timeseries sum(github.actions.workflows), by: { github.actions.workflow_run.conclusion }, filter: { matchesValue(github.repository.name, $Repository) and endsWith(github.actions.workflow.ref, concat(\"@refs/heads/\", $Branch)) }\n| fieldsAdd value.A = toLong(arraySum(`sum(github.actions.workflows)`))",
       "visualization": "pieChart",
       "visualizationSettings": {
+        "autoSelectVisualization": false,
         "chartSettings": {
           "legend": {
             "position": "right",
@@ -162,9 +167,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-09-default, #649438)"
-              },
+              "customColor": "#409F00",
               "type": "string",
               "field": "DT.name",
               "comparator": "=",
@@ -187,15 +190,14 @@
               "customColor": "#E0E2E3"
             }
           ]
-        },
-        "autoSelectVisualization": false
+        }
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -209,12 +211,11 @@
       "query": "timeseries sum(github.actions.jobs), filter: { matchesValue(github.repository.name, $Repository) and matchesValue(github.actions.event.ref.name, $Branch) }\n| fieldsAdd github.actions.jobs = \"sum(github.actions.jobs)\"\n| fieldsAdd value.A = toLong(arraySum(`sum(github.actions.jobs)`))",
       "visualization": "singleValue",
       "visualizationSettings": {
+        "autoSelectVisualization": false,
         "singleValue": {
           "labelMode": "none",
           "label": "value.A",
           "recordField": "value.A",
-          "isIconVisible": true,
-          "prefixIcon": "WorkflowsIcon",
           "sparklineSettings": {
             "variant": "area",
             "record": "sum(github.actions.jobs)",
@@ -225,14 +226,21 @@
             "isRelative": false
           }
         },
-        "autoSelectVisualization": false
+        "iconRules": [
+          {
+            "icon": "WorkflowsIcon",
+            "field": "value.A",
+            "comparator": "= *value*",
+            "value": ""
+          }
+        ]
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -306,11 +314,11 @@
         "autoSelectVisualization": false
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -324,12 +332,11 @@
       "query": "timeseries sum(github.actions.steps), filter: { matchesValue(github.repository.name, $Repository) and matchesValue(github.actions.event.ref.name, $Branch) }\n| fieldsAdd github.actions.steps = \"sum(github.actions.steps)\"\n| fieldsAdd value.A = toLong(arraySum(`sum(github.actions.steps)`))",
       "visualization": "singleValue",
       "visualizationSettings": {
+        "autoSelectVisualization": false,
         "singleValue": {
           "labelMode": "none",
           "label": "value.A",
           "recordField": "value.A",
-          "isIconVisible": true,
-          "prefixIcon": "WorkflowsIcon",
           "sparklineSettings": {
             "variant": "area",
             "record": "sum(github.actions.steps)",
@@ -340,14 +347,21 @@
             "isRelative": false
           }
         },
-        "autoSelectVisualization": false
+        "iconRules": [
+          {
+            "icon": "WorkflowsIcon",
+            "field": "value.A",
+            "comparator": "= *value*",
+            "value": ""
+          }
+        ]
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -421,11 +435,11 @@
         "autoSelectVisualization": false
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -484,9 +498,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-14-default, #d56b1a)"
-              },
+              "customColor": "#D56B1A",
               "field": "github.actions.conclusion.success.ratio",
               "value": 40,
               "comparator": "≥",
@@ -502,9 +514,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-03-default, #2a7453)"
-              },
+              "customColor": "#2A7453",
               "field": "github.actions.conclusion.success.ratio",
               "value": 80,
               "comparator": "≥",
@@ -512,9 +522,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-09-default, #649438)"
-              },
+              "customColor": "#409F00",
               "field": "github.actions.conclusion.success.ratio",
               "value": 100,
               "comparator": "≥",
@@ -524,11 +532,11 @@
         }
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "enabled": false,
@@ -579,9 +587,7 @@
           "colorRules": [
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-12-default, #cd3741)"
-              },
+              "customColor": "#D40036",
               "field": "github.actions.conclusion.success.ratio",
               "value": 0,
               "comparator": "≥",
@@ -597,9 +603,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-14-default, #d56b1a)"
-              },
+              "customColor": "#D56B1A",
               "field": "github.actions.conclusion.success.ratio",
               "value": 40,
               "comparator": "≥",
@@ -615,9 +619,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-03-default, #2a7453)"
-              },
+              "customColor": "#2A7453",
               "field": "github.actions.conclusion.success.ratio",
               "value": 80,
               "comparator": "≥",
@@ -625,9 +627,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-09-default, #649438)"
-              },
+              "customColor": "#409F00",
               "field": "github.actions.conclusion.success.ratio",
               "value": 100,
               "comparator": "≥",
@@ -637,11 +637,11 @@
         }
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 10000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "enabled": false,
@@ -692,9 +692,7 @@
           "colorRules": [
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-12-default, #cd3741)"
-              },
+              "customColor": "#D40036",
               "field": "github.actions.conclusion.success.ratio",
               "value": 0,
               "comparator": "≥",
@@ -710,9 +708,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-14-default, #d56b1a)"
-              },
+              "customColor": "#D56B1A",
               "field": "github.actions.conclusion.success.ratio",
               "value": 40,
               "comparator": "≥",
@@ -728,9 +724,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-03-default, #2a7453)"
-              },
+              "customColor": "#2A7453",
               "field": "github.actions.conclusion.success.ratio",
               "value": 80,
               "comparator": "≥",
@@ -738,9 +732,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-09-default, #649438)"
-              },
+              "customColor": "#409F00",
               "field": "github.actions.conclusion.success.ratio",
               "value": 100,
               "comparator": "≥",
@@ -750,11 +742,11 @@
         }
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 10000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "enabled": false,
@@ -776,12 +768,11 @@
       "query": "timeseries sum(github.actions.actions), filter: { matchesValue(github.repository.name, $Repository) and matchesValue(github.actions.event.ref.name, $Branch) }\n| fieldsAdd github.actions.actions = \"sum(github.actions.actions)\"\n| fieldsAdd value.A = toLong(arraySum(`sum(github.actions.actions)`))",
       "visualization": "singleValue",
       "visualizationSettings": {
+        "autoSelectVisualization": false,
         "singleValue": {
           "labelMode": "none",
           "label": "value.A",
           "recordField": "value.A",
-          "isIconVisible": true,
-          "prefixIcon": "WorkflowsIcon",
           "sparklineSettings": {
             "variant": "area",
             "record": "sum(github.actions.actions)",
@@ -792,14 +783,21 @@
             "isRelative": false
           }
         },
-        "autoSelectVisualization": false
+        "iconRules": [
+          {
+            "icon": "WorkflowsIcon",
+            "field": "value.A",
+            "comparator": "= *value*",
+            "value": ""
+          }
+        ]
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -873,11 +871,11 @@
         "autoSelectVisualization": false
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -891,24 +889,36 @@
       "query": "fetch spans\n| filter github.repository.name == $Repository and endsWith(github.actions.workflow.ref, concat(\"@refs/heads/\", $Branch))\n| filter github.actions.type == \"step\" and not isNull(github.actions.action.name) and not isNull(github.actions.conclusion)\n| filter github.actions.conclusion == \"success\" or github.actions.conclusion == \"failure\"\n| summarize github.actions.conclusion.success=countIf(github.actions.conclusion == \"success\"), github.actions.conclusion.failure=countIf(github.actions.conclusion == \"failure\"), by: { github.actions.action.name }\n| fieldsAdd github.actions.action.name, github.actions.conclusion.success.ratio = 100 * toDouble(github.actions.conclusion.success) / toDouble(github.actions.conclusion.success + github.actions.conclusion.failure)",
       "visualization": "honeycomb",
       "visualizationSettings": {
+        "autoSelectVisualization": false,
         "honeycomb": {
-          "legend": {
-            "hidden": true
-          },
           "dataMappings": {
             "value": "github.actions.conclusion.success.ratio"
           },
           "displayedFields": [
             "github.actions.action.name"
-          ]
+          ],
+          "legend": {
+            "hidden": true
+          }
         },
+        "unitsOverrides": [
+          {
+            "identifier": "github.actions.conclusion.success.ratio",
+            "unitCategory": "percentage",
+            "baseUnit": "percent",
+            "displayUnit": null,
+            "decimals": 2,
+            "suffix": "",
+            "delimiter": false,
+            "cascade": null,
+            "added": 1741107668473
+          }
+        ],
         "coloring": {
           "colorRules": [
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-12-default, #cd3741)"
-              },
+              "customColor": "#D40036",
               "field": "github.actions.conclusion.success.ratio",
               "value": 0,
               "comparator": "≥",
@@ -916,9 +926,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-themed-swamps-color-04-default, #8f4624)"
-              },
+              "customColor": "#8F4624",
               "field": "github.actions.conclusion.success.ratio",
               "value": 20,
               "comparator": "≥",
@@ -926,9 +934,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-14-default, #d56b1a)"
-              },
+              "customColor": "#D56B1A",
               "field": "github.actions.conclusion.success.ratio",
               "value": 40,
               "comparator": "≥",
@@ -944,9 +950,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-03-default, #2a7453)"
-              },
+              "customColor": "#2A7453",
               "field": "github.actions.conclusion.success.ratio",
               "value": 80,
               "comparator": "≥",
@@ -954,37 +958,21 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-09-default, #649438)"
-              },
+              "customColor": "#409F00",
               "field": "github.actions.conclusion.success.ratio",
               "value": 100,
               "comparator": "≥",
               "type": "double"
             }
           ]
-        },
-        "autoSelectVisualization": false,
-        "unitsOverrides": [
-          {
-            "identifier": "github.actions.conclusion.success.ratio",
-            "unitCategory": "percentage",
-            "baseUnit": "percent",
-            "displayUnit": null,
-            "decimals": 2,
-            "suffix": "",
-            "delimiter": false,
-            "cascade": null,
-            "added": 1741107668473
-          }
-        ]
+        }
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 10000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "enabled": false,
@@ -1197,11 +1185,11 @@
         "autoSelectVisualization": false
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -1386,11 +1374,11 @@
         "autoSelectVisualization": false
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -1470,11 +1458,11 @@
         ]
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "davisVisualization": {
@@ -1485,27 +1473,39 @@
     "40": {
       "title": "HTTP Health",
       "type": "data",
-      "query": "fetch spans\n| filter github.repository.name == $Repository and endsWith(github.actions.workflow.ref, concat(\"@refs/heads/\", $Branch))\n| filter not isNull(http.request.method)\n| fieldsAdd http.response.status_code.string = toString(http.response.status_code)\n| summarize http.conclusion.success=countIf(startsWith(http.response.status_code.string, \"1\") or startsWith(http.response.status_code.string, \"2\") or startsWith(http.response.status_code.string, \"3\")), http.conclusion.failure=countIf(startsWith(http.response.status_code.string, \"4\") or startsWith(http.response.status_code.string, \"5\")), by: { server.address }\n| fieldsAdd server.address, http.conclusion.success.ratio = 100 * toDouble(http.conclusion.success) / toDouble(http.conclusion.success + http.conclusion.failure)",
+      "query": "fetch spans\n| filter github.repository.name == $Repository and endsWith(github.actions.workflow.ref, concat(\"@refs/heads/\", $Branch))\n| filter not isNull(http.request.method)\n| fieldsAdd http.response.status_code.string = toString(http.response.status_code)\n| summarize http.conclusion.success=countIf(startsWith(http.response.status_code.string, \"1\") or startsWith(http.response.status_code.string, \"2\") or startsWith(http.response.status_code.string, \"3\") or http.response.status_code.string == \"404\"), http.conclusion.failure=countIf((startsWith(http.response.status_code.string, \"4\") and not http.response.status_code.string == \"404\") or startsWith(http.response.status_code.string, \"5\")), by: { server.address }\n| fieldsAdd server.address, http.conclusion.success.ratio = 100 * toDouble(http.conclusion.success) / toDouble(http.conclusion.success + http.conclusion.failure)",
       "visualization": "honeycomb",
       "visualizationSettings": {
+        "autoSelectVisualization": false,
         "honeycomb": {
-          "legend": {
-            "hidden": true
-          },
           "dataMappings": {
             "value": "http.conclusion.success.ratio"
           },
           "displayedFields": [
             "server.address"
-          ]
+          ],
+          "legend": {
+            "hidden": true
+          }
         },
+        "unitsOverrides": [
+          {
+            "identifier": "http.conclusion.success.ratio",
+            "unitCategory": "percentage",
+            "baseUnit": "percent",
+            "displayUnit": null,
+            "decimals": 2,
+            "suffix": "",
+            "delimiter": false,
+            "cascade": null,
+            "added": 1741107668473
+          }
+        ],
         "coloring": {
           "colorRules": [
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-12-default, #cd3741)"
-              },
+              "customColor": "#D40036",
               "field": "http.conclusion.success.ratio",
               "value": 0,
               "comparator": "≥",
@@ -1513,9 +1513,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-themed-swamps-color-04-default, #8f4624)"
-              },
+              "customColor": "#8F4624",
               "field": "http.conclusion.success.ratio",
               "value": 20,
               "comparator": "≥",
@@ -1523,9 +1521,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-14-default, #d56b1a)"
-              },
+              "customColor": "#D56B1A",
               "field": "http.conclusion.success.ratio",
               "value": 40,
               "comparator": "≥",
@@ -1541,9 +1537,7 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-03-default, #2a7453)"
-              },
+              "customColor": "#2A7453",
               "field": "http.conclusion.success.ratio",
               "value": 80,
               "comparator": "≥",
@@ -1551,30 +1545,14 @@
             },
             {
               "colorMode": "custom-color",
-              "customColor": {
-                "Default": "var(--dt-colors-charts-categorical-color-09-default, #649438)"
-              },
+              "customColor": "#409F00",
               "field": "http.conclusion.success.ratio",
               "value": 100,
               "comparator": "≥",
               "type": "double"
             }
           ]
-        },
-        "autoSelectVisualization": false,
-        "unitsOverrides": [
-          {
-            "identifier": "http.conclusion.success.ratio",
-            "unitCategory": "percentage",
-            "baseUnit": "percent",
-            "displayUnit": null,
-            "decimals": 2,
-            "suffix": "",
-            "delimiter": false,
-            "cascade": null,
-            "added": 1741107668473
-          }
-        ]
+        }
       },
       "querySettings": {
         "maxResultRecords": 10000,
@@ -1603,16 +1581,14 @@
       "query": "timeseries { count(http.client.request.duration), value.A = count(http.client.request.duration, scalar: true) }, filter: { matchesValue(github.repository.name, $Repository) AND endsWith(github.actions.workflow.ref, concat(\"/\", $Branch)) }",
       "visualization": "singleValue",
       "visualizationSettings": {
+        "autoSelectVisualization": false,
         "singleValue": {
           "labelMode": "none",
-          "isIconVisible": true,
-          "prefixIcon": "HttpIcon",
           "sparklineSettings": {
-            "color": "#438FB1",
+            "color": "#0098A5",
             "lineType": "smooth"
           }
         },
-        "autoSelectVisualization": false,
         "unitsOverrides": [
           {
             "identifier": "count(http.client.request.duration)",
@@ -1636,14 +1612,22 @@
             "cascade": null,
             "added": 1772664682985
           }
+        ],
+        "iconRules": [
+          {
+            "icon": "HttpIcon",
+            "field": "",
+            "comparator": "= *value*",
+            "value": ""
+          }
         ]
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "enabled": false,
@@ -1985,11 +1969,11 @@
         ]
       },
       "querySettings": {
+        "maxResultMegaBytes": 1,
         "maxResultRecords": 1000,
         "defaultScanLimitGbytes": 500,
-        "maxResultMegaBytes": 1,
-        "defaultSamplingRatio": 10,
-        "enableSampling": false
+        "enableSampling": false,
+        "defaultSamplingRatio": 10
       },
       "davis": {
         "enabled": false,
@@ -2122,8 +2106,8 @@
     }
   },
   "importedWithCode": false,
-  "settings": {
-  },
-  "annotations": [
-  ]
+  "settings": {},
+  "annotations": [],
+  "baseQueries": [],
+  "rows": []
 }
