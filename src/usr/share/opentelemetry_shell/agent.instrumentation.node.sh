@@ -58,7 +58,10 @@ _otel_inject_node_args() {
           \echo -n ' '
           local base_dir="$(\pwd)"
         else
-          local base_dir="$(if \[ "$1" = -- ]; then shift; fi; \readlink -f -- "${1:-}" || \pwd)"
+          local base_dir="$(
+            if \[ "$1" = -- ]; then shift; fi
+            \readlink -f -- "${1:-}" || \pwd
+          )"
         fi
         local dir="$base_dir"
         while [ -n "$dir" ] && ! \[ -d "$dir"/node_modules ] && ! \[ -f "$dir"/package.json ] && ! \[ -f "$dir"/package-lock.json ]; do
