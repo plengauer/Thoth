@@ -11,6 +11,7 @@ dir="$(\mktemp -d)"
 \cat >"$dir/gh" <<'FAKE'
 printf '* Request to https://api.github.com/graphql\n> POST /graphql HTTP/1.1\n> Host: api.github.com\n\n< HTTP/1.1 200 OK\n\n' >&2
 if [ "$1 $2" = 'issue close' ]; then printf '* Request to https://api.github.com/graphql\n> POST /graphql HTTP/1.1\n> Host: api.github.com\n> X-Test-Field: closeIssue\n\nGraphQL query:\nmutation IssueClose($input:CloseIssueInput!){closeIssue(input: $input){issue{id}}}\nGraphQL variables: {}\n\n< HTTP/1.1 200 OK\n\n' >&2; fi
+case "$*" in *DELETE*/labels/*) printf '* Request to https://api.github.com/repos/owner/project/issues/5/labels/help%%20wanted\n> DELETE /repos/owner/project/issues/5/labels/help%%20wanted HTTP/1.1\n> Host: api.github.com\n\n< HTTP/1.1 200 OK\n\n' >&2 ;; esac
 FAKE
 \chmod +x "$dir/gh"
 export PATH="$dir:$PATH"
@@ -75,6 +76,8 @@ $TEST_SHELL auto/gh.sh api repos/owner/project/issues/5/labels -f 'labels[]=bug'
 assert_keys "$(both_keys labeled 5 bug)" "$(both_keys labeled 5 'help wanted')"
 $TEST_SHELL auto/gh.sh api -X DELETE repos/owner/project/issues/5/labels/help%20wanted
 assert_keys "$(both_keys unlabeled 5 'help wanted')"
+# the context is the one of the DELETE request, not one of a span that never existed
+assert_registered '.attributes."http.request.method" == "DELETE"' "$(context_key issue unlabeled 5 'help wanted')"
 $TEST_SHELL auto/gh.sh api repos/owner/project/issues/5/assignees -f 'assignees[]=alice'
 assert_keys "$(both_keys assigned 5 alice)"
 $TEST_SHELL auto/gh.sh api --method DELETE -H 'Accept: application/json' repos/owner/project/issues/5/assignees -f 'assignees[]=alice'

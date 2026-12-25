@@ -297,8 +297,8 @@ _otel_propagate_gh() {
         ;;
       repos/*/issues | repos/*/issues/* | repos/*/pulls | repos/*/pulls/* | repos/*/releases | repos/*/releases/* | repos/*/commits/*/comments | repos/*/comments/* | /repos/*/issues | /repos/*/issues/* | /repos/*/pulls | /repos/*/pulls/* | /repos/*/releases | /repos/*/releases/* | /repos/*/commits/*/comments | /repos/*/comments/*)
         local is_body_api=1
-        local request_url_pattern="*/repos/*" # gh api sends a single request, the one that writes the body
-        local request_methods="POST PATCH PUT"
+        local request_url_pattern="*/repos/*" # gh api sends a single request, the one that writes the body or triggers the event
+        local request_methods="POST PATCH PUT DELETE"
         ;;
       --input=*) local input="${arg#--input=}" ;;
       --repo=*) local workflow_repo="${arg#--repo=}" ;;
