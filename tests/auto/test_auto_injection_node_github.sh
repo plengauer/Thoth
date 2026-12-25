@@ -10,7 +10,7 @@ const server = require('http').createServer((request, response) => {
   let body = '';
   request.on('data', data => body += data);
   request.on('end', () => {
-    fs.appendFileSync(process.argv[2] + '/requests', JSON.stringify({ method: request.method, path: request.url, traceparent: request.headers.traceparent || null, body: (() => { try { return JSON.parse(body).body; } catch (err) { return body; } })() }) + '\n');
+    fs.appendFileSync(process.argv[2] + '/requests', JSON.stringify({ method: request.method, path: request.url, traceparent: request.headers.traceparent || null, text: body, body: (() => { try { return JSON.parse(body).body; } catch (err) { return body; } })() }) + '\n');
     response.setHeader('content-type', 'application/json');
     response.end('{}');
   });
@@ -60,6 +60,31 @@ const headers = { 'content-type': 'application/json' };
   await fetch(api + '/heads/invalid', { method: 'PATCH', headers, body: JSON.stringify({ sha: 'not-a-sha' }) }).then(response => response.text());
   await fetch(other, { method: 'POST', headers, body: JSON.stringify({ ref: 'refs/heads/foreign', sha: sha('c') }) }).then(response => response.text());
   await fetch(api + '/heads/existing', { method: 'GET' }).then(response => response.text());
+})();
+CLIENT
+\cat >"$dir"/graphql.js <<'CLIENT'
+const url = process.env.GITHUB_API_URL;
+const headers = { 'content-type': 'application/json' };
+const post = (path, body) => fetch(url + path, { method: 'POST', headers, body: JSON.stringify(body) }).then(response => response.text());
+const post_http = (path, body) => new Promise(resolve => {
+  const text = JSON.stringify(body);
+  const request = require('http').request(url + path, { method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(text) } }, response => { response.resume(); response.on('end', resolve); });
+  request.end(text);
+});
+const review = 'mutation($input: AddPullRequestReviewInput!) { addPullRequestReview(input: $input) { clientMutationId } }';
+(async () => {
+  await post('/graphql', { query: 'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }', variables: { id: 'PR_Abc' } });
+  await post_http('/graphql', { query: 'mutation { markPullRequestReadyForReview(input: {pullRequestId: "PR_Def"}) { clientMutationId } }' });
+  await post('/graphql', { query: review, variables: { input: { event: 'APPROVE' } } });
+  await post_http('/graphql', { query: 'mutation { addPullRequestReview(input: { pullRequestId: "PR_1", event: APPROVE }) { clientMutationId } }' });
+  await post('/graphql', { query: 'mutation { submitPullRequestReview(input: {event: APPROVE, body: "hi"}) { clientMutationId } }' });
+  await post('/graphql', { query: 'mutation($event: E, $text: String) { addPullRequestReview(input: {event: $event, body: $text}) { clientMutationId } }', variables: { event: 'APPROVE', text: 'hi' } });
+  await post('/graphql', { query: review, variables: { input: { event: 'COMMENT' } } });
+  await post('/graphql', { query: 'query { viewer { login } }' });
+  await post('/repos/octocat/hello-world/statuses/abc', { state: 'success' });
+  await post_http('/repos/octocat/hello-world/check-runs', { name: 'check' });
+  await post('/repos/octocat/hello-world/statuses/abc', { state: 'success', target_url: 'https://example.com' });
+  await post('/repos/someone/else/statuses/abc', { state: 'success' });
 })();
 CLIENT
 \cat >"$dir"/functions.sh <<'FUNCTIONS'
@@ -131,4 +156,23 @@ for deep in FALSE TRUE; do
   rm -f "$dir"/requests
   node "$dir"/refs.js
   assert_equals "$(\printf '%s\n' "opentelemetry context content push refs/heads/new $(\printf 'a%.0s' $(seq 40))" "opentelemetry context content push refs/heads/existing $(\printf 'b%.0s' $(seq 40))" | sort)" "$(sed 's/ 00-.*//' "$dir"/keys | sort)"
+done
+
+# changes of pull requests via GraphQL are registered with its id, approvals get a comment in their body, and statuses and check runs a link to the run
+export GITHUB_RUN_ID=1 GITHUB_RUN_ATTEMPT=2
+unset GITHUB_SERVER_URL
+for deep in FALSE TRUE; do
+  export OTEL_SHELL_CONFIG_INJECT_DEEP="$deep"
+  : >"$dir"/keys
+  rm -f "$dir"/requests
+  node "$dir"/graphql.js
+  assert_equals "$(\printf '%s\n' 'opentelemetry context pr auto_merge_enabled pr_abc' 'opentelemetry context pr ready_for_review pr_def')" "$(sed 's/ 00-.*//' "$dir"/keys | sort)"
+  assert_equals "$(\printf '%s\n' \
+    '{"input":{"event":"APPROVE","body":"CONTEXT"}}' \
+    'mutation { addPullRequestReview(input: { body: "CONTEXT", pullRequestId: "PR_1", event: APPROVE }) { clientMutationId } }' \
+    'mutation { submitPullRequestReview(input: {event: APPROVE, body: "hi\n\nCONTEXT"}) { clientMutationId } }' \
+    '{"event":"APPROVE","text":"hi\n\nCONTEXT"}' \
+    '{"input":{"event":"COMMENT"}}' \
+    'query { viewer { login } }')" "$(jq -r 'select(.path == "/graphql") | .text | fromjson | if .variables then (.variables | tojson) else .query end' "$dir"/requests | tail -n 6 | sed -E 's/<!-- traceparent=[0-9a-f-]+ -->/CONTEXT/')"
+  assert_equals "$(\printf '%s\n' https://github.com/octocat/hello-world/actions/runs/1/attempts/2 https://github.com/octocat/hello-world/actions/runs/1/attempts/2 https://example.com null)" "$(jq -r 'select(.path | startswith("/repos/")) | .text | fromjson | .target_url // .details_url' "$dir"/requests)"
 done

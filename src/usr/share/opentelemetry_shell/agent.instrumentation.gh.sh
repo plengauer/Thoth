@@ -71,6 +71,16 @@ _otel_gh_percent_decode() {
   \printf '%b' "$(\printf '%s' "$1" | \sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')"
 }
 
+_otel_gh_is_graphql() {
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      graphql | /graphql) return 0 ;;
+    esac
+  done
+  return 1
+}
+
 _otel_gh_event_save() {
   local things="$1"
   local action="$2"
@@ -109,6 +119,94 @@ _otel_gh_event_number() {
   esac
 }
 
+# the link of statuses and check runs is what leads from them to the context of the run that reported them, see the job-level instrumentation
+_otel_gh_run_url() {
+  local repository="${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}"
+  local run_id="${GITHUB_RUN_ID:-${OTEL_GITHUB_RUN_ID:-}}"
+  local run_attempt="${GITHUB_RUN_ATTEMPT:-${OTEL_GITHUB_RUN_ATTEMPT:-1}}"
+  \[ "${GITHUB_ACTIONS:-${OTEL_GITHUB_ACTIONS:-}}" = true ] && \[ -n "$repository" ] && \[ -n "$run_id" ] || return 1
+  case "$1" in
+    *\{*) ;;
+    *) \[ "$(\printf '%s' "$1" | \tr '[:upper:]' '[:lower:]')" = "$(\printf '%s' "$repository" | \tr '[:upper:]' '[:lower:]')" ] || return 1 ;;
+  esac
+  \printf '%s' "${GITHUB_SERVER_URL:-${OTEL_GITHUB_SERVER_URL:-https://github.com}}/$repository/actions/runs/$run_id/attempts/$run_attempt"
+}
+
+# the request that gh api graphql sends for the given arguments, everything but the query is a variable, and values from files are unknown (an object)
+_otel_gh_graphql_request() {
+  local arg
+  local previous=""
+  local input=""
+  for arg in "$@"; do
+    case "$arg" in
+      --input=*) local input="${arg#--input=}" ;;
+    esac
+    if \[ "$previous" = --input ]; then local input="$arg"; fi
+    local previous="$arg"
+  done
+  if \[ "$input" = - ]; then return 1; fi
+  if \[ -n "$input" ]; then
+    \jq -c '{ query: .query, variables: (.variables // {}) }' "$input" 2>/dev/null
+  else
+    \printf '%s\036' "$@" | \jq -c -R -s '
+      split("\u001e")[:-1]
+      | reduce .[] as $arg ({ flag: "", fields: [] };
+          if .flag != "" then .fields += [{ flag: .flag, text: $arg }] | .flag = ""
+          elif $arg == "-f" or $arg == "--raw-field" then .flag = "f"
+          elif $arg == "-F" or $arg == "--field" then .flag = "F"
+          elif $arg | startswith("--raw-field=") then .fields += [{ flag: "f", text: $arg[12:] }]
+          elif $arg | startswith("--field=") then .fields += [{ flag: "F", text: $arg[8:] }]
+          elif $arg | test("^-[fF].") then .fields += [{ flag: $arg[1:2], text: $arg[2:] }]
+          else . end)
+      | reduce (.fields[] | select(.text | contains("="))) as $field ({ query: null, variables: {} };
+          ($field.text | index("=")) as $index | $field.text[:$index] as $key | $field.text[$index + 1:] as $text
+          | (if $field.flag == "F" and ($text | startswith("@")) then {} elif $field.flag == "F" and $text == "null" then null else $text end) as $value
+          | if $key == "query" then .query = $value
+            elif $key | test("^\\w+$") then .variables[$key] = $value
+            elif $key | test("^\\w+\\[\\w+\\]$") then ($key | rtrimstr("]") | split("[")) as $path | .variables |= setpath($path; $value)
+            else . end)' 2>/dev/null
+  fi
+}
+
+# one line per mutation that can only be done via GraphQL, with the action and the id of the pull request, which is not its number
+_otel_gh_graphql_events() {
+  \jq -r '
+    . as $request | select(.query | type == "string") | .query
+    | match("\\b(enablePullRequestAutoMerge|markPullRequestReadyForReview)\\s*\\(\\s*input\\s*:\\s*(?:\\$(\\w+)|\\{([^{}]*)\\})"; "g")
+    | .captures as [$field, $variable, $object]
+    | (if ($variable.string // "") != "" then $request.variables[$variable.string].pullRequestId
+       else ($object.string // "" | capture("\\bpullRequestId\\s*:\\s*(?:\\$(?<variable>\\w+)|\"(?<id>[^\"]+)\")")) as $id
+         | if ($id.id // "") != "" then $id.id else $request.variables[$id.variable] end end) as $id
+    | select($id | type == "string" and test("^[A-Za-z0-9_=-]+$"))
+    | (if $field.string == "enablePullRequestAutoMerge" then "auto_merge_enabled" else "ready_for_review" end) + " " + $id' 2>/dev/null
+}
+
+# the path and the new value of what has to change in the request, so that the body of an approval ends with the context, or nothing if that is not possible
+_otel_gh_graphql_approval() {
+  \jq -c --arg context "$1" '
+    def with_context: if . == null or . == "" then $context else . + "\n\n" + $context end;
+    . as $request | select(.query | type == "string")
+    | first(.query | match("\\b(addPullRequestReview|submitPullRequestReview)\\s*\\(\\s*input\\s*:\\s*(?:\\$(\\w+)|\\{([^{}]*)\\})"; "g")) | .captures as [$field, $variable, $object]
+    | if ($variable.string // "") != "" then
+        $request.variables[$variable.string] | select(type == "object" and .event == "APPROVE" and (.body | type | IN("null", "string")))
+        | { path: ["variables", $variable.string, "body"], value: (.body | with_context) }
+      else
+        $object.string as $text
+        | select(($text | test("\\bevent\\s*:\\s*APPROVE\\b")) or any($text | match("\\bevent\\s*:\\s*\\$(\\w+)").captures[0].string; $request.variables[.] == "APPROVE"))
+        | (first($text | match("\\bbody\\s*:\\s*\\$(\\w+)").captures[0].string) // null) as $body
+        | if $body != null then
+            $request.variables[$body] | select(type == "string" or (. == null and ($request.query | test("\\$" + $body + "\\s*:\\s*String\\s*=") | not)))
+            | { path: ["variables", $body], value: with_context }
+          else
+            ($context | tojson[1:-1]) as $escaped
+            | (if $text | test("\\bbody\\b") then
+                 first($text | match("\\bbody\\s*:\\s*\"(?:[^\"\\\\]|\\\\.)*(?=\"(?!\"))")) | $text[:.offset + .length] + "\\n\\n" + $escaped + $text[.offset + .length:]
+               else " body: \"" + $escaped + "\"," + $text end)
+            | { path: ["query"], value: ($request.query[:$object.offset] + . + $request.query[$object.offset + $object.length:]) }
+          end
+      end' 2>/dev/null
+}
+
 _otel_gh_event_register() {
   \type _otel_github_context_registrable 1>/dev/null 2>/dev/null && _otel_github_context_registrable || return 0
   local things=""
@@ -136,12 +234,17 @@ _otel_gh_event_register() {
   local api_path=""
   local has_input=0
   local field=""
+  local reference=""
   local add_assignees=""
   local remove_assignees=""
   local add_labels=""
   local remove_labels=""
   local add_reviewers=""
   local remove_reviewers=""
+  if \[ "$things" = api ] && _otel_gh_is_graphql "$@"; then
+    _otel_gh_graphql_request "$@" | _otel_gh_graphql_events | while IFS=' ' \read -r close_action number; do _otel_gh_event_save pr "$close_action" "$number"; done
+    return 0
+  fi
   if \[ "$things" = api ]; then shift 2; else shift 3; fi 2>/dev/null || return 0
   for arg in "$@"; do
     case "$previous" in
@@ -181,7 +284,7 @@ _otel_gh_event_register() {
           if \[ "$things" = api ]; then
             if \[ -z "$api_path" ]; then local api_path="${arg#/}"; fi
           elif \[ -z "$number" ]; then
-            local number="$(_otel_gh_event_number "$arg")"
+            local number="$(_otel_gh_event_number "$arg")" reference="$arg"
             if \[ -z "$number" ]; then local number=-; fi
           fi
           ;;
@@ -239,8 +342,16 @@ _otel_gh_event_register() {
     esac
     return 0
   fi
+  if \[ "$things" = pr ] && \[ -n "$close_action" ] && { \[ -z "$number" ] || \[ "$number" = - ]; } && ! _otel_string_contains "$reference" ://; then
+    # without a number, it is the pull request of the given or the current branch
+    if \[ -n "$reference" ]; then
+      local number="$(\gh pr view "$reference" --repo "${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}" --json number --jq .number 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+    else
+      local number="$(\gh pr view --json number --jq .number 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+    fi
+  fi
   case "$number" in
-    '' | -) return 0 ;;
+    '' | *[!0-9]*) return 0 ;;
   esac
   if \[ -n "$close_action" ]; then
     if \[ "$close_action" = ready_for_review ] && \[ "$undo" = 1 ]; then local close_action=converted_to_draft; fi
@@ -269,6 +380,8 @@ _otel_propagate_gh() {
   local request_url_pattern=""
   local request_methods=POST
   local is_body_api=0
+  local link_field=""
+  local link_path=""
   local input=""
   local input_file=""
   local previous=""
@@ -300,6 +413,9 @@ _otel_propagate_gh() {
         local request_url_pattern="*/repos/*" # gh api sends a single request, the one that writes the body
         local request_methods="POST PATCH PUT"
         ;;
+      repos/*/*/statuses/* | /repos/*/*/statuses/*) local link_field=target_url link_path="${arg#/}" ;;
+      repos/*/*/check-runs | /repos/*/*/check-runs) local link_field=details_url link_path="${arg#/}" ;;
+      graphql | /graphql) if \[ "${2:-}" = api ]; then local request_url_pattern="*/graphql"; fi ;;
       --input=*) local input="${arg#--input=}" ;;
       --repo=*) local workflow_repo="${arg#--repo=}" ;;
       --ref=*) local workflow_ref="${arg#--ref=}" ;;
@@ -556,6 +672,83 @@ _otel_propagate_gh() {
         local body_file="$(\mktemp)"
         if \[ "$input" = - ]; then \cat; else \cat "$input"; fi | \jq --arg context "$context_comment" 'if (type == "object") and ((.body | type) == "string") then .body |= (if . == "" then $context else . + "\n\n" + $context end) elif (type == "object") and (.generate_release_notes == true or .event == "APPROVE") and .body == null then .body = $context else . end' >"$body_file" && \set -- "$@" --input "$body_file"
       fi
+    fi
+  fi
+  if \[ "${2:-}" = api ] && \[ -n "$link_field" ]; then
+    local link_url=""
+    case "$(\printf '%s' "$link_path" | \cut -d / -f 4)" in
+      statuses | check-runs) local link_url="$(_otel_gh_context_comment 1>/dev/null && _otel_gh_run_url "$(\printf '%s' "$link_path" | \cut -d / -f 2-3)")" ;;
+    esac
+    local method=""
+    local previous=""
+    for arg in "$@"; do
+      case "$arg" in
+        --method=*) local method="${arg#*=}" ;;
+        -X?*) local method="${arg#-X}" ;;
+        "$link_field"=* | -[fF]"$link_field"=* | --field="$link_field"=* | --raw-field="$link_field"=*) local link_url="" ;;
+        -f | -F | --field | --raw-field | -f?* | -F?* | --field=* | --raw-field=* | --input | --input=*) if \[ -z "$method" ]; then local method=POST; fi ;;
+      esac
+      case "$previous" in
+        -X | --method) local method="$arg" ;;
+      esac
+      local previous="$arg"
+    done
+    if \[ -n "$link_url" ] && { \[ "$method" = POST ] || \[ "$method" = post ]; }; then
+      if \[ -n "$input" ]; then
+        local body_file="$(\mktemp)"
+        if \[ "$input" = - ]; then \cat; else \cat "$input"; fi >"$body_file"
+        \jq --arg field "$link_field" --arg url "$link_url" 'if type == "object" and (.[$field] // "") == "" then .[$field] = $url else . end' "$body_file" >"$body_file".tmp 2>/dev/null && \cat "$body_file".tmp >"$body_file"
+        \rm -f "$body_file".tmp
+        \set -- "$@" --input "$body_file"
+      else
+        \set -- "$@" --raw-field "$link_field=$link_url"
+      fi
+    fi
+  fi
+  if \[ "${2:-}" = api ] && _otel_gh_is_graphql "$@" && context_comment="$(_otel_gh_context_comment)"; then
+    if \[ -n "$input" ]; then
+      local body_file="$(\mktemp)"
+      if \[ "$input" = - ]; then \cat; else \cat "$input"; fi >"$body_file"
+      \set -- "$@" --input "$body_file"
+    fi
+    local approval="$(_otel_gh_graphql_request "$@" | _otel_gh_graphql_approval "$context_comment")"
+    if \[ -n "$approval" ] && \[ -n "$input" ]; then
+      \jq --argjson approval "$approval" 'setpath($approval.path; $approval.value)' "$body_file" >"$body_file".tmp 2>/dev/null && \cat "$body_file".tmp >"$body_file"
+      \rm -f "$body_file".tmp
+    elif \[ -n "$approval" ]; then
+      # gh refuses fields that are given twice, so an existing one is replaced
+      local field="$(\printf '%s' "$approval" | \jq -r '.path | if length == 3 then "\(.[1])[\(.[2])]" else last end')"
+      local value="$(\printf '%s' "$approval" | \jq -r .value)"
+      local count="$#"
+      local previous=""
+      while \[ "$count" -gt 0 ]; do
+        local arg="$1"
+        shift
+        local count="$((count - 1))"
+        local text=""
+        case "$previous" in
+          -f | -F | --field | --raw-field) local text="$arg" ;;
+          *)
+            case "$arg" in
+              -f | -F | --field | --raw-field) ;;
+              --field=* | --raw-field=*) local text="${arg#*=}" ;;
+              -f?* | -F?*) local text="${arg#-?}" ;;
+            esac
+            ;;
+        esac
+        case "$previous" in
+          -f | -F | --field | --raw-field) local is_field_value=1 ;;
+          *) local is_field_value=0 ;;
+        esac
+        if \[ -n "$text" ] && \[ "${text%%=*}" = "$field" ]; then
+          if \[ "$is_field_value" = 1 ]; then \set -- "$@" "$field=$value"; else \set -- "$@" --raw-field="$field=$value"; fi
+          local field=""
+        else
+          \set -- "$@" "$arg"
+        fi
+        if \[ "$is_field_value" = 1 ]; then local previous=""; else local previous="$arg"; fi
+      done
+      if \[ -n "$field" ]; then \set -- "$@" --raw-field "$field=$value"; fi
     fi
   fi
   _otel_gh_event_register "$@" || \true

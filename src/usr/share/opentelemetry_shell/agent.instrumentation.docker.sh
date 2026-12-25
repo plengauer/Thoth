@@ -150,7 +150,7 @@ _otel_inject_docker_args() {
     if \[ "${GITHUB_ACTIONS:-${OTEL_GITHUB_ACTIONS:-}}" = true ] && \[ -n "${OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN:-}" ] && \[ -n "${OTEL_GITHUB_ACTIONS_RESULTS_URL:-}" ] && \[ -n "${OTEL_SHELL_GITHUB_FUNCTIONS:-}" ] && \[ -r "$OTEL_SHELL_GITHUB_FUNCTIONS" ]; then
       \echo -n ' '
       _otel_escape_args --mount type=bind,source="$OTEL_SHELL_GITHUB_FUNCTIONS",target="$OTEL_SHELL_GITHUB_FUNCTIONS",readonly
-      for name in GITHUB_ACTIONS GITHUB_REPOSITORY GITHUB_API_URL; do
+      for name in GITHUB_ACTIONS GITHUB_REPOSITORY GITHUB_API_URL GITHUB_SERVER_URL GITHUB_RUN_ID GITHUB_RUN_ATTEMPT; do
         local value="$(\printenv "$name" || \printenv OTEL_"$name")"
         if \[ -n "$value" ]; then
           \echo -n ' '

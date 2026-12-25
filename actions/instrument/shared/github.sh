@@ -273,7 +273,7 @@ export -f _gh_context_from_cache
 # Everything that can satisfy a condition is collected with the time it did so, and the last one before the merge is the cause. The merge follows
 # within seconds, so if there is a gap, the cause is something that GitHub does not tell (like a resolved conversation), and there is no context.
 gh_auto_merge_context() {
-  local sha="$1" branch="$2" output_dir="$3" pull number merged_at head_sha encoded_branch rules protection required timeline statuses='[]' check_runs='[]' cause type value time
+  local sha="$1" branch="$2" output_dir="$3" pull number merged_at head_sha encoded_branch rules protection required timeline statuses='[]' check_runs='[]' cause type value time id
   pull="$(gh_curl /commits/"$sha"/pulls 2>/dev/null | jq -c --arg sha "$sha" --arg branch "$branch" 'first(.[] | select(.merge_commit_sha == $sha and .base.ref == $branch and .merged_at != null and .auto_merge != null))')" || return 1
   [ -n "$pull" ] || return 1
   number="$(jq -r .number <<<"$pull")" merged_at="$(jq -r .merged_at <<<"$pull")" head_sha="$(jq -r .head.sha <<<"$pull")"
@@ -312,7 +312,14 @@ gh_auto_merge_context() {
   case "$type" in
     body) _gh_context_from_body "$output_dir" <<<"$value" ;;
     run) _gh_context_from_run_url "$value" "$time" "$output_dir" ;;
-    event) _gh_context_from_cache "opentelemetry context pr $value $number" "$output_dir" ;;
+    event)
+      _gh_context_from_cache "opentelemetry context pr $value $number" "$output_dir"
+      if ! [ -s "$output_dir"/traceparent ] && ! [ -s "$output_dir"/b3 ]; then
+        # via GraphQL, the pull request is only known by its id
+        id="$(jq -r .node_id <<<"$pull" | tr '[:upper:]' '[:lower:]')"
+        _gh_context_from_cache "opentelemetry context pr ${value/#closed/auto_merge_enabled} $id" "$output_dir"
+      fi
+      ;;
   esac
   [ -s "$output_dir"/traceparent ] || [ -s "$output_dir"/b3 ]
 }

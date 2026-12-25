@@ -23,7 +23,13 @@ gh_artifact_download() {
   mkdir -p "$4"/workflow.context
   echo "run-$1-$2" >"$4"/workflow.context/traceparent
 }
-cache_restore() { return 1; }
+cache_restore() {
+  local key_dir
+  [ "$1" = "${CACHE_KEY:-}" ] || return 1
+  key_dir=/tmp/opentelemetry_shell.github.context/"$(printf '%s' "$1" | sha256sum | cut -d ' ' -f 1)"
+  mkdir -p "$key_dir"
+  echo "cache" >"$key_dir"/traceparent
+}
 sudo() { "$@"; }
 
 respond() { cat >"$API_DIR/$1".json; }
@@ -31,7 +37,7 @@ respond() { cat >"$API_DIR/$1".json; }
 reset() {
   rm -rf "$API_DIR"
   mkdir -p "$API_DIR"
-  respond commits_merge_pulls <<<'[{"number":7,"merge_commit_sha":"merge","merged_at":"2026-01-01T10:00:30Z","auto_merge":{},"base":{"ref":"release/1"},"head":{"sha":"head"}}]'
+  respond commits_merge_pulls <<<'[{"number":7,"node_id":"PR_Abc","merge_commit_sha":"merge","merged_at":"2026-01-01T10:00:30Z","auto_merge":{},"base":{"ref":"release/1"},"head":{"sha":"head"}}]'
   respond rules_branches_release%2F1 <<<'[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"gate"}]}}]'
   respond branches_release%2F1 <<<'{"protection":{"required_status_checks":{"contexts":["classic"]}}}'
   respond issues_7_timeline <<<'[]'
@@ -98,6 +104,16 @@ review approved 10:00:28 NONE '<!-- traceparent=review -->'
 assert_equals run-1-1 "$(resolve)"
 review commented 10:00:28 MEMBER '<!-- traceparent=review -->'
 assert_equals run-1-1 "$(resolve)"
+
+# enabling the auto-merge or marking as ready, registered with the number or via GraphQL with the id
+reset
+for event in auto_squash_enabled:closed:auto_merge_enabled ready_for_review:ready_for_review:ready_for_review; do
+  jq -n --arg event "${event%%:*}" '[{ event: $event, created_at: "2026-01-01T10:00:29Z" }]' | respond issues_7_timeline
+  action="${event#*:}"
+  assert_equals cache "$(CACHE_KEY="opentelemetry context pr ${action%:*} 7" resolve)"
+  assert_equals cache "$(CACHE_KEY="opentelemetry context pr ${action#*:} pr_abc" resolve)"
+  assert_equals none "$(resolve)"
+done
 
 # a merge by hand, and required checks that cannot be read
 reset

@@ -18,12 +18,12 @@ echo 'cache_save() { :; }' >"$dir"/github.sh
 
 injected_args() { _otel_inject_docker_args "$dir"/docker run --rm image command 2>/dev/null | tr " " "\n"; }
 
-export GITHUB_ACTIONS=true GITHUB_REPOSITORY=octocat/hello-world OTEL_GITHUB_ACTIONS_RESULTS_URL=http://127.0.0.1:1/ OTEL_SHELL_GITHUB_FUNCTIONS="$dir"/github.sh
+export GITHUB_ACTIONS=true GITHUB_REPOSITORY=octocat/hello-world GITHUB_RUN_ID=42 OTEL_GITHUB_ACTIONS_RESULTS_URL=http://127.0.0.1:1/ OTEL_SHELL_GITHUB_FUNCTIONS="$dir"/github.sh
 secret='secret-runtime-token-value'
 
 # the cache functions and the credentials to save contexts are handed to the container, but never as values
 OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN="$secret" injected_args >"$dir"/args
-for name in OTEL_GITHUB_ACTIONS=true OTEL_GITHUB_REPOSITORY=octocat/hello-world OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN OTEL_GITHUB_ACTIONS_RESULTS_URL; do
+for name in OTEL_GITHUB_ACTIONS=true OTEL_GITHUB_REPOSITORY=octocat/hello-world OTEL_GITHUB_RUN_ID=42 OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN OTEL_GITHUB_ACTIONS_RESULTS_URL; do
   assert_equals 1 "$(grep -cx -- "$name" "$dir"/args)"
 done
 assert_equals 0 "$(grep -c -- "^GITHUB_" "$dir"/args)"
