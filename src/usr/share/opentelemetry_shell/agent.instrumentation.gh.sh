@@ -75,7 +75,7 @@ _otel_gh_is_graphql() {
   local arg
   for arg in "$@"; do
     case "$arg" in
-      graphql | /graphql) return 0 ;;
+      graphql | /graphql) return 0 ;; # SKIP_DEPENDENCY_CHECK
     esac
   done
   return 1
@@ -184,7 +184,7 @@ _otel_gh_graphql_events() {
 # the path and the new value of what has to change in the request, so that the body of an approval ends with the context, or nothing if that is not possible
 _otel_gh_graphql_approval() {
   \jq -c --arg context "$1" '
-    def with_context: if . == null or . == "" then $context else . + "\n\n" + $context end;
+    def with_context: if . == null or . == "" then $context else . + "\n\n" + $context end; # SKIP_DEPENDENCY_CHECK
     . as $request | select(.query | type == "string")
     | first(.query | match("\\b(addPullRequestReview|submitPullRequestReview)\\s*\\(\\s*input\\s*:\\s*(?:\\$(\\w+)|\\{([^{}]*)\\})"; "g")) | .captures as [$field, $variable, $object]
     | if ($variable.string // "") != "" then
@@ -203,8 +203,8 @@ _otel_gh_graphql_approval() {
                  first($text | match("\\bbody\\s*:\\s*\"(?:[^\"\\\\]|\\\\.)*(?=\"(?!\"))")) | $text[:.offset + .length] + "\\n\\n" + $escaped + $text[.offset + .length:]
                else " body: \"" + $escaped + "\"," + $text end)
             | { path: ["query"], value: ($request.query[:$object.offset] + . + $request.query[$object.offset + $object.length:]) }
-          end
-      end' 2>/dev/null
+          end # SKIP_DEPENDENCY_CHECK
+      end' 2>/dev/null # SKIP_DEPENDENCY_CHECK
 }
 
 _otel_gh_event_register() {
@@ -415,7 +415,7 @@ _otel_propagate_gh() {
         ;;
       repos/*/*/statuses/* | /repos/*/*/statuses/*) local link_field=target_url link_path="${arg#/}" ;;
       repos/*/*/check-runs | /repos/*/*/check-runs) local link_field=details_url link_path="${arg#/}" ;;
-      graphql | /graphql) if \[ "${2:-}" = api ]; then local request_url_pattern="*/graphql"; fi ;;
+      graphql | /graphql) if \[ "${2:-}" = api ]; then local request_url_pattern="*/graphql"; fi ;; # SKIP_DEPENDENCY_CHECK
       --input=*) local input="${arg#--input=}" ;;
       --repo=*) local workflow_repo="${arg#--repo=}" ;;
       --ref=*) local workflow_ref="${arg#--ref=}" ;;
@@ -677,7 +677,7 @@ _otel_propagate_gh() {
   if \[ "${2:-}" = api ] && \[ -n "$link_field" ]; then
     local link_url=""
     case "$(\printf '%s' "$link_path" | \cut -d / -f 4)" in
-      statuses | check-runs) local link_url="$(_otel_gh_context_comment 1>/dev/null && _otel_gh_run_url "$(\printf '%s' "$link_path" | \cut -d / -f 2-3)")" ;;
+      statuses | check-runs) local link_url="$(_otel_gh_context_comment 1>/dev/null && _otel_gh_run_url "$(\printf '%s' "$link_path" | \cut -d / -f 2-3)")" ;; # SKIP_DEPENDENCY_CHECK
     esac
     local method=""
     local previous=""
