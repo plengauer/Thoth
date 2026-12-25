@@ -184,7 +184,7 @@ function register_ref(path, text, carrier) {
   }
 }
 
-// returns the rewritten payload, or null if it has neither a string body field nor generated release notes without a body
+// returns the rewritten payload, or null if there is no body to extend (approvals and releases with generated notes get one if they have none)
 function rewrite(text, comment) {
   let json;
   try {
@@ -195,7 +195,7 @@ function rewrite(text, comment) {
   if (!json || typeof json != 'object' || Array.isArray(json)) return null;
   if (typeof json.body == 'string') {
     json.body = json.body ? json.body + '\n\n' + comment : comment;
-  } else if (json.generate_release_notes === true && json.body == null) {
+  } else if ((json.generate_release_notes === true || json.event === 'APPROVE') && json.body == null) {
     // the API puts a given body in front of the generated notes, so the context comment ends up first rather than last in that case
     json.body = comment;
   } else {

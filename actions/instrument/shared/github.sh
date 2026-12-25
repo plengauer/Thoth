@@ -4,6 +4,7 @@
 # Helpers to talk to GitHub, used by all GitHub instrumentations.
 # They cover the REST API (runs, jobs, logs, artifacts, checks, deployments, ...) including pagination and rate limits,
 # as well as the GitHub Actions cache to store and look up small entries like trace contexts.
+# They also find out what caused an auto-merge, so that the resulting push can continue its trace.
 
 # The credentials for the actions results service (cache) are only provided to node actions, not to run steps. The job instrumentation (a node action)
 # takes them over under these names and exports them for all following steps, containers, and actions. Everything uses these names only.
@@ -216,3 +217,103 @@ cache_save_privileged() {
   _GH_CACHE_SAVE_PRIVILEGED=true cache_save "$@"
 }
 export -f cache_save_privileged
+
+# reads the last context comment from stdin (comments are only ever appended) into one file per field, see the gh and node.js instrumentations
+_gh_context_from_body() {
+  local comment name value
+  comment="$(grep -oE '<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->' | tail -n 1 | tr ' ' '\n' || true)"
+  for name in traceparent tracestate b3 baggage; do
+    value="$(sed -n "s/^$name=//p" <<<"$comment" | head -n 1)"
+    [ -z "$value" ] || printf '%s\n' "$value" >"$1/$name"
+  done
+}
+export -f _gh_context_from_body
+
+# the context of a run of this repository, the attempt is the one of the given job, or without a job, the one that was running at the given time
+_gh_context_from_run_url() {
+  local url="$1" time="$2" run job='' attempt='' started_at run_dir name
+  [[ "${url,,}" =~ ^"${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY,,}"/actions/runs/([0-9]+)(/attempts/([0-9]+))?(/job/([0-9]+))?/?([?#].*)?$ ]] || return 1
+  run="${BASH_REMATCH[1]}" attempt="${BASH_REMATCH[3]}" job="${BASH_REMATCH[5]}"
+  if [ -n "$job" ]; then
+    attempt="$(gh_job "$run" '' "$job" 2>/dev/null | jq -r --argjson run "$run" 'select(.run_id == $run) | .run_attempt // empty')"
+  elif [ -z "$attempt" ]; then
+    attempt="$(gh_curl /actions/runs/"$run" 2>/dev/null | jq -r '.run_attempt // empty')"
+    while [ "${attempt:-1}" -gt 1 ]; do
+      started_at="$(gh_workflow_run "$run" "$attempt" 2>/dev/null | jq -r '.run_started_at // empty')"
+      [ -n "$started_at" ] || return 1
+      [[ "$started_at" > "$time" ]] || break
+      attempt=$((attempt - 1))
+    done
+  fi
+  [ -n "$attempt" ] || return 1
+  run_dir="$(mktemp -d)"
+  if gh_artifact_download "$run" "$attempt" opentelemetry_workflow_run_"$attempt" "$run_dir" 2>/dev/null; then
+    for name in traceparent tracestate b3 baggage; do
+      [ ! -r "$run_dir"/workflow.context/"$name" ] || cp "$run_dir"/workflow.context/"$name" "$3/$name"
+    done
+  fi
+  rm -rf "$run_dir"
+}
+export -f _gh_context_from_run_url
+
+_gh_context_from_cache() {
+  local dir=/tmp/opentelemetry_shell.github.context/"$(printf '%s' "$1" | sha256sum | cut -d ' ' -f 1)" name
+  sudo rm -rf "$dir" 2>/dev/null || true
+  if cache_restore "$1" </dev/null >/dev/null 2>&1; then
+    for name in traceparent tracestate b3 baggage; do
+      ! sudo test -r "$dir/$name" || sudo cat "$dir/$name" | cat >"$2/$name"
+    done
+  fi
+  sudo rm -rf "$dir" 2>/dev/null || true
+  sudo rmdir /tmp/opentelemetry_shell.github.context 2>/dev/null || true
+}
+export -f _gh_context_from_cache
+
+# An auto-merge is caused by whatever satisfied the last condition of the pull request, so this is the context that the resulting push continues.
+# Everything that can satisfy a condition is collected with the time it did so, and the last one before the merge is the cause. The merge follows
+# within seconds, so if there is a gap, the cause is something that GitHub does not tell (like a resolved conversation), and there is no context.
+gh_auto_merge_context() {
+  local sha="$1" branch="$2" output_dir="$3" pull number merged_at head_sha encoded_branch rules protection required timeline statuses='[]' check_runs='[]' cause type value time
+  pull="$(gh_curl /commits/"$sha"/pulls 2>/dev/null | jq -c --arg sha "$sha" --arg branch "$branch" 'first(.[] | select(.merge_commit_sha == $sha and .base.ref == $branch and .merged_at != null and .auto_merge != null))')" || return 1
+  [ -n "$pull" ] || return 1
+  number="$(jq -r .number <<<"$pull")" merged_at="$(jq -r .merged_at <<<"$pull")" head_sha="$(jq -r .head.sha <<<"$pull")"
+  # only required checks can be the cause, and without knowing them, any choice would be a guess
+  encoded_branch="$(jq -rn --arg branch "$branch" '$branch | @uri')"
+  rules="$(gh_curl_paginated /rules/branches/"$encoded_branch"'?per_page=100' 2>/dev/null)" || return 1
+  protection="$(gh_curl /branches/"$encoded_branch" 2>/dev/null)" || return 1
+  required="$(jq -cn --argjson rules "$(jq -cs add <<<"$rules")" --argjson branch "$protection" '[($rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context), ($branch.protection.required_status_checks.contexts // [])[]] | unique')" || return 1
+  timeline="$(set -o pipefail && gh_curl_paginated /issues/"$number"/timeline'?per_page=100' 2>/dev/null | jq -cs 'add | map({ event, state, body, submitted_at, created_at, author_association, user: { type: .user.type } })')" || return 1
+  if [ "$required" != '[]' ]; then
+    statuses="$(set -o pipefail && gh_curl_paginated /commits/"$head_sha"/statuses'?per_page=100' 2>/dev/null | jq -cs 'add | map({ context, state, created_at, target_url })')" || return 1
+    check_runs="$(set -o pipefail && gh_curl_paginated /commits/"$head_sha"/check-runs'?filter=all&per_page=100' 2>/dev/null | jq -cs 'map(.check_runs[]) | map({ name, conclusion, completed_at, details_url })')" || return 1
+  fi
+  # via files, because the lists can exceed the size limit of arguments
+  cause="$(jq -rn --slurpfile timeline <(printf '%s' "$timeline") --slurpfile statuses <(printf '%s' "$statuses") --slurpfile check_runs <(printf '%s' "$check_runs") --argjson required "$required" --arg merged_at "$merged_at" '
+    [
+      ($timeline[0][]
+        | if .event == "reviewed" and .state == "approved" and ((.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")) or .user.type == "Bot") then { time: .submitted_at, type: "body", value: (.body // "") }
+          elif .event == "ready_for_review" then { time: .created_at, type: "event", value: "ready_for_review" }
+          elif .event // "" | test("^auto_(merge|squash|rebase)_enabled$") then { time: .created_at, type: "event", value: "closed" } # registered like that when enabling
+          elif .event == "review_dismissed" then { time: .created_at, type: "unknown", value: "" }
+          else empty end),
+      # repeating a success changes nothing, so it is the first one since the last time it was anything else
+      ($statuses[0] | map(select(.created_at <= $merged_at and (.context | IN($required[])))) | group_by(.context)[]
+        | reduce (reverse | sort_by(.created_at))[] as $status (null; if $status.state != "success" then null else . // $status end)
+        | select(. != null) | { time: .created_at, type: "run", value: (.target_url // "") }),
+      ($check_runs[0] | map(select(.completed_at != null and .completed_at <= $merged_at and (.name | IN($required[])) and (.conclusion | IN("success", "neutral", "skipped")))) | group_by(.name)[]
+        | max_by(.completed_at) | { time: .completed_at, type: "run", value: (.details_url // "") })
+    ]
+    | map(select(.time != null and .time <= $merged_at)) | max_by(.time)
+    | select(. != null and ($merged_at | fromdateiso8601) - (.time | fromdateiso8601) <= 60)
+    | .type, .time, .value')" || return 1
+  [ -n "$cause" ] || return 1
+  { read -r type && read -r time && value="$(cat)"; } <<<"$cause"
+  mkdir -p "$output_dir"
+  case "$type" in
+    body) _gh_context_from_body "$output_dir" <<<"$value" ;;
+    run) _gh_context_from_run_url "$value" "$time" "$output_dir" ;;
+    event) _gh_context_from_cache "opentelemetry context pr $value $number" "$output_dir" ;;
+  esac
+  [ -s "$output_dir"/traceparent ] || [ -s "$output_dir"/b3 ]
+}
+export -f gh_auto_merge_context

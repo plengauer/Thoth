@@ -63,6 +63,12 @@ assert_context "gh issue comment 42 -b appended <!-- traceparent=00-ffffffffffff
 assert_context "gh issue close 42 --comment closing" closing "$($TEST_SHELL auto/gh.sh issue close 42 --comment closing)" addComment
 assert_context "gh pr create --title title --body hello" hello "$($TEST_SHELL auto/gh.sh pr create --title title --body hello)" createPullRequest
 assert_context "gh pr review 42 --comment --body hello" hello "$($TEST_SHELL auto/gh.sh pr review 42 --comment --body hello)" addPullRequestReview
+# approvals usually have no body, but they may trigger an auto-merge
+assert_context "gh pr review 42 --approve" '' "$($TEST_SHELL auto/gh.sh pr review 42 --approve)" addPullRequestReview
+assert_context "gh pr review 42 -a --body approved" approved "$($TEST_SHELL auto/gh.sh pr review 42 -a --body approved)" addPullRequestReview
+assert_context "gh api repos/octocat/hello-world/pulls/42/reviews -f event=APPROVE" '' "$($TEST_SHELL auto/gh.sh api repos/octocat/hello-world/pulls/42/reviews -f event=APPROVE)" /repos/octocat/hello-world/pulls/42/reviews
+\printf '{"event":"APPROVE"}' >"$dir/approval.json"
+assert_context "gh api repos/octocat/hello-world/pulls/43/reviews --input $dir/approval.json" '' "$($TEST_SHELL auto/gh.sh api repos/octocat/hello-world/pulls/43/reviews --input "$dir/approval.json")" /repos/octocat/hello-world/pulls/43/reviews
 # editing sends several mutations at once, so the context is the one of the gh command
 assert_context "gh issue edit 42 --body hello" hello "$($TEST_SHELL auto/gh.sh issue edit 42 --body hello)"
 \printf 'from file' >"$dir/body"

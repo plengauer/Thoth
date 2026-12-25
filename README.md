@@ -258,6 +258,8 @@ Context is extracted from the environment when a script starts. If `TRACEPARENT`
 
 In GitHub actions, job-level instrumentation writes the trace context of the job into `$GITHUB_ENV` before any other step runs, so all subsequent steps inherit it. Steps are additionally wrapped so that each step sees the trace context of its own step span, and each command within a step sees the trace context of its own command span. On runners where the wrapping cannot be installed, steps fall back to the trace context of the job.
 
+A push caused by an auto-merge continues the trace of whatever satisfied the last condition of the pull request, i.e., the workflow run behind a required status or check, or an approval from within an instrumented workflow. A status must link to its workflow run via `target_url`. For anything else, like a resolved conversation, a check of an external app, or an approval in the browser, the push starts a new trace. In private repositories, this needs the additional permissions `contents: read`, `pull-requests: read`, `checks: read`, and `statuses: read` for the jobs that run on push.
+
 ```yaml
 steps:
   - uses: plengauer/Thoth/actions/instrument/job@v5

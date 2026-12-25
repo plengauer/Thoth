@@ -227,6 +227,16 @@ best_effort_caller_context() {
       return 0
     fi
   done <<<"$candidates"
+  if [ "$event" = push ] && [ -n "$head_sha" ] && [ -n "$head_branch" ]; then
+    local auto_merge_dir
+    auto_merge_dir="$(mktemp -d)"
+    if gh_auto_merge_context "$head_sha" "$head_branch" "$auto_merge_dir" && best_effort_context_save "$(cat "$auto_merge_dir"/traceparent 2>/dev/null || true)" "$(cat "$auto_merge_dir"/tracestate 2>/dev/null || true)" "$(cat "$auto_merge_dir"/b3 2>/dev/null || true)"; then
+      rm -rf "$auto_merge_dir"
+      echo "Caller context found for the auto-merge of $head_sha"
+      return 0
+    fi
+    rm -rf "$auto_merge_dir"
+  fi
   for number in $pull_requests; do
     if best_effort_context_from_body "$number"; then
       echo "Caller context found in the body of #$number"

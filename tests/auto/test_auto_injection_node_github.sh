@@ -27,6 +27,9 @@ CLIENT
 \cat >"$dir"/release.js <<'CLIENT'
 fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/releases', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tag_name: 'v1.0.0', generate_release_notes: true }) }).then(response => response.text());
 CLIENT
+\cat >"$dir"/approve.js <<'CLIENT'
+fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/pulls/42/reviews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: 'APPROVE' }) }).then(response => response.text());
+CLIENT
 \cat >"$dir"/other.js <<'CLIENT'
 fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/actions/runs', { method: 'POST', body: JSON.stringify({ body: 'untouched' }) }).then(response => response.text());
 CLIENT
@@ -95,6 +98,8 @@ for deep in FALSE TRUE; do
   node "$dir"/release.js "$deep"
   assert_context release /repos/octocat/hello-world/releases "$(last_body /repos/octocat/hello-world/releases | grep '^<!-- traceparent=')"
   assert_equals 1 "$(last_body /repos/octocat/hello-world/releases | grep -c .)"
+  node "$dir"/approve.js "$deep"
+  assert_context approve /repos/octocat/hello-world/pulls/42/reviews "$(last_body /repos/octocat/hello-world/pulls/42/reviews | grep '^<!-- traceparent=')"
   node "$dir"/http.js "$deep"
   assert_context http /repos/octocat/hello-world/issues/42/comments 'from http'
   node "$dir"/other.js

@@ -478,7 +478,7 @@ _otel_propagate_gh() {
   if \[ -n "$context_comment" ]; then
     local body_mode=""
     local body_value=""
-    local is_generated=0
+    local allow_no_body=0
     local previous=""
     for arg in "$@"; do
       case "$previous" in
@@ -501,12 +501,14 @@ _otel_propagate_gh() {
         "$text_short"?*) local body_mode=text body_value="${arg#"$text_short"}" ;;
         "${file_flag:-"$text_flag"}"=*) if \[ -n "$file_flag" ]; then local body_mode=file body_value="${arg#*=}"; fi ;;
         -F?*) if \[ -n "$file_flag" ]; then local body_mode=file body_value="${arg#-F}"; fi ;;
-        --generate-notes | --generate-notes=true | --notes-from-tag | --notes-from-tag=true) if \[ "$3" = create ]; then local is_generated=1; fi ;;
+        -a | --approve | --approve=true) if \[ "$2 $3" = 'pr review' ]; then local allow_no_body=1; fi ;;
+        --generate-notes | --generate-notes=true | --notes-from-tag | --notes-from-tag=true) if \[ "$3" = create ]; then local allow_no_body=1; fi ;;
       esac
       local previous="$arg"
     done
     # gh and the API put given notes in front of generated ones, so the context comment ends up first rather than last in that case
-    if \[ -z "$body_mode" ] && \[ "$is_generated" = 1 ]; then local body_mode=text; fi
+    # the same goes for approvals, which usually have no body, but may be what triggers an auto-merge
+    if \[ -z "$body_mode" ] && \[ "$allow_no_body" = 1 ]; then local body_mode=text; fi
     case "$body_mode" in
       text) \set -- "$@" "$text_flag" "$(\printf '%s' "$body_value" | _otel_gh_body_with_context "$context_comment")" ;;
       file)
@@ -521,7 +523,7 @@ _otel_propagate_gh() {
       local previous=""
       local input=""
       local has_body=0
-      local is_generated=0
+      local allow_no_body=0
       while \[ "$count" -gt 0 ]; do
         local arg="$1"
         shift
@@ -530,7 +532,7 @@ _otel_propagate_gh() {
           -f | -F | --field | --raw-field)
             case "$arg" in
               body=*) \set -- "$@" --raw-field "body=$(_otel_gh_field_with_context "${arg#body=}" "$previous" "$context_comment")" && local has_body=1 ;;
-              generate_release_notes=true) \set -- "$@" "$previous" "$arg" && local is_generated=1 ;;
+              generate_release_notes=true | event=APPROVE) \set -- "$@" "$previous" "$arg" && local allow_no_body=1 ;;
               *) \set -- "$@" "$previous" "$arg" ;;
             esac
             local previous=""
@@ -542,17 +544,17 @@ _otel_propagate_gh() {
           -f | -F | --field | --raw-field) ;;
           -fbody=* | --raw-field=body=*) \set -- "$@" --raw-field "body=$(_otel_gh_field_with_context "${arg#*body=}" -f "$context_comment")" && local has_body=1 ;;
           -Fbody=* | --field=body=*) \set -- "$@" --raw-field "body=$(_otel_gh_field_with_context "${arg#*body=}" -F "$context_comment")" && local has_body=1 ;;
-          -fgenerate_release_notes=true | -Fgenerate_release_notes=true | --field=generate_release_notes=true | --raw-field=generate_release_notes=true) \set -- "$@" "$arg" && local is_generated=1 ;;
+          -fgenerate_release_notes=true | -Fgenerate_release_notes=true | --field=generate_release_notes=true | --raw-field=generate_release_notes=true | -fevent=APPROVE | -Fevent=APPROVE | --field=event=APPROVE | --raw-field=event=APPROVE) \set -- "$@" "$arg" && local allow_no_body=1 ;;
           --input=*) local input="${arg#--input=}" && \set -- "$@" "$arg" ;;
           *) \set -- "$@" "$arg" ;;
         esac
         local previous="$arg"
       done
       if \[ -n "$previous" ] && { \[ "$previous" = -f ] || \[ "$previous" = -F ] || \[ "$previous" = --field ] || \[ "$previous" = --raw-field ]; }; then \set -- "$@" "$previous"; fi
-      if \[ "$is_generated" = 1 ] && \[ "$has_body" = 0 ] && \[ -z "$input" ]; then \set -- "$@" --raw-field "body=$context_comment"; fi
+      if \[ "$allow_no_body" = 1 ] && \[ "$has_body" = 0 ] && \[ -z "$input" ]; then \set -- "$@" --raw-field "body=$context_comment"; fi
       if \[ -n "$input" ]; then
         local body_file="$(\mktemp)"
-        if \[ "$input" = - ]; then \cat; else \cat "$input"; fi | \jq --arg context "$context_comment" 'if (type == "object") and ((.body | type) == "string") then .body |= (if . == "" then $context else . + "\n\n" + $context end) elif (type == "object") and .generate_release_notes == true and .body == null then .body = $context else . end' >"$body_file" && \set -- "$@" --input "$body_file"
+        if \[ "$input" = - ]; then \cat; else \cat "$input"; fi | \jq --arg context "$context_comment" 'if (type == "object") and ((.body | type) == "string") then .body |= (if . == "" then $context else . + "\n\n" + $context end) elif (type == "object") and (.generate_release_notes == true or .event == "APPROVE") and .body == null then .body = $context else . end' >"$body_file" && \set -- "$@" --input "$body_file"
       fi
     fi
   fi
