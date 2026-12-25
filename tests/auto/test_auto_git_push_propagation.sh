@@ -83,3 +83,64 @@ assert_registered "git -C $dir/local push -q" refs/heads/"$branch" "$second"
 
 OTEL_PROPAGATORS=none $TEST_SHELL auto/git.sh -C "$dir/local" push -q "$dir/remote.git" HEAD:refs/heads/e
 assert_equals "" "$(\cat "$dir/keys")"
+: >"$dir/keys"
+
+# via http, the context is the one of the request that pushes, not the one of the push, which also sends other requests
+if ! [ -x "$(\git --exec-path)/git-http-backend" ]; then exit 0; fi
+\python3 "$(pwd)/auto/fake_git_http.py" "$dir" &
+http_pid="$!"
+trap '\kill "$server_pid" "$http_pid" 2>/dev/null; \rm -rf "$dir"' EXIT
+while ! [ -s "$dir/http_port" ]; do \sleep 0.1; done
+url="http://127.0.0.1:$(\cat "$dir/http_port")/remote.git"
+\git -C "$dir/remote.git" config http.receivepack true
+
+registered_span() {
+  resolve_span ".context.span_id == \"0x$(registered_context "$1" "$2" traceparent | \cut -d - -f 3)\""
+}
+
+requests_of() {
+  \jq -r "select(.name != null and .parent_id == \"$1\" and .kind == \"SpanKind.CLIENT\") | .name" "$OTEL_EXPORT_LOCATION" | \sort | \tr '\n' ' '
+}
+
+assert_registered_request() {
+  local span="$(registered_span "$2" "$3")"
+  assert_equals "POST" "$(\echo "$span" | jq -r '.name')"
+  assert_equals "SpanKind.CLIENT" "$(\echo "$span" | jq -r '.kind')"
+  assert_equals "POST" "$(\echo "$span" | jq -r '.attributes."http.request.method"')"
+  assert_equals "/remote.git/git-receive-pack" "$(\echo "$span" | jq -r '.attributes."url.path"')"
+  assert_equals "200" "$(\echo "$span" | jq -r '.attributes."http.response.status_code"')"
+  assert_equals "application/x-git-receive-pack-request" "$(\echo "$span" | jq -r '.attributes."http.request.header.content-type"[0]')"
+  assert_not_equals "4" "$(\echo "$span" | jq -r '.attributes."http.request.header.content-length"[0]')"
+  assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."user_agent.original"')"
+  local parent_id="$(resolve_span ".name == \"$1\"" | jq -r '.context.span_id')"
+  assert_equals "$parent_id" "$(\echo "$span" | jq -r '.parent_id')"
+  assert_equals "$4" "$(requests_of "$parent_id")"
+}
+
+$TEST_SHELL auto/git.sh -C "$dir/local" push -q "$url" HEAD:refs/heads/http
+assert_registered_request "git -C $dir/local push -q $url HEAD:refs/heads/http" refs/heads/http "$second" "GET POST "
+
+# all refs of a push share the request, and the remote may be the default one
+\git -C "$dir/local" config "branch.$branch.remote" http
+\git -C "$dir/local" remote add http "$url"
+\git -C "$dir/local" config push.default current
+\git -C "$dir/local" -c user.name=test -c user.email=test@example.com commit -q --allow-empty -m third
+third="$(\git -C "$dir/local" rev-parse HEAD)"
+$TEST_SHELL auto/git.sh -C "$dir/local" push
+assert_registered_request "git -C $dir/local push" refs/heads/"$branch" "$third" "GET POST "
+
+# a large push is preceded by a probe to the same url
+\head -c 3000000 /dev/urandom >"$dir/local/large"
+\git -C "$dir/local" add large
+\git -C "$dir/local" -c user.name=test -c user.email=test@example.com commit -q -m large
+large="$(\git -C "$dir/local" rev-parse HEAD)"
+$TEST_SHELL auto/git.sh -C "$dir/local" push -q http HEAD:refs/heads/large HEAD~1:refs/heads/large2
+assert_registered_request "git -C $dir/local push -q http HEAD:refs/heads/large HEAD~1:refs/heads/large2" refs/heads/large "$large" "GET POST POST "
+assert_equals "$(registered_context refs/heads/large "$large" traceparent)" "$(registered_context refs/heads/large2 "$third" traceparent)"
+
+# nothing is pushed (the server has the commit already), but whatever continues the registered context still finds its parent
+\git -C "$dir/local" push -q http HEAD:refs/heads/same
+$TEST_SHELL auto/git.sh -C "$dir/local" push -q http HEAD:refs/heads/same
+span="$(registered_span refs/heads/same "$large")"
+assert_equals "git push" "$(\echo "$span" | jq -r '.name')"
+assert_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.method"')"

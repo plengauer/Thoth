@@ -69,13 +69,13 @@ problems="$(jq -r --arg level "$level" '
   # the propagation points: the workflow span of "to" must descend from the job "job" of the workflow "from", from within the job (with
   # the exception of workflow runs, where the workflow span of the triggering run is the parent).
   # If "request" is given, the direct parent must be the very http request that triggered the workflow ("<method> <path below the repository>", a
-  # regular expression). Without it, any span within the job is accepted, which is right for git push only (one push is several requests).
+  # regular expression). Without it, any span within the job is accepted. A git push is several requests, only the last one (the POST) pushes.
   # The issue and pull request commands of gh use GraphQL, where all requests have the same path.
   | [
       { from: "Relay push to repository dispatch",              to: "Relay repository dispatch to workflow dispatch", job: "dispatch-repository", exact: false, request: "POST /dispatches" },
       { from: "Relay repository dispatch to workflow dispatch", to: "Relay workflow dispatch to workflow run",        job: "dispatch-workflow",   exact: false, request: "POST /actions/workflows/[^/]+/dispatches" },
       { from: "Relay workflow dispatch to workflow run",        to: "Relay workflow run to push",                     job: null,                  exact: true },
-      { from: "Relay workflow run to push",                     to: "Relay push to issue open",                       job: "push",                exact: false },
+      { from: "Relay workflow run to push",                     to: "Relay push to issue open",                       job: "push",                exact: false, request: "POST /git-receive-pack" },
       { from: "Relay push to issue open",                       to: "Relay issue open to issue comment",              job: "create-issue",        exact: false, request: "POST /graphql" },
       { from: "Relay issue open to issue comment",              to: "Relay issue comment to issue close",             job: "comment-issue",       exact: false, request: "POST /graphql" },
       { from: "Relay issue comment to issue close",             to: "Relay issue close to pr open",                   job: "close-issue",         exact: false, request: "POST /graphql" },
@@ -85,15 +85,15 @@ problems="$(jq -r --arg level "$level" '
       # renovate runs in a container, it pushes a branch (continued by a workflow reacting to the push, keyed by ref and commit) and opens a pull
       # request (continued via the body of the pull request). A workflow of the pull request pushes to the branch again (synchronize).
       { from: "Relay issue comment to issue close",             to: "Relay issue close to renovate",                  job: "close-issue",         exact: false, request: "POST /graphql" },
-      { from: "Relay issue close to renovate",                  to: "Relay renovate push to end",                     job: "renovate",            exact: false },
+      { from: "Relay issue close to renovate",                  to: "Relay renovate push to end",                     job: "renovate",            exact: false, request: "POST /git-receive-pack" },
       { from: "Relay issue close to renovate",                  to: "Relay renovate pr open to pr update",            job: "renovate",            exact: false, request: "POST /pulls" },
-      { from: "Relay renovate pr open to pr update",            to: "Relay renovate pr update to end",                job: "update-pr",           exact: false },
+      { from: "Relay renovate pr open to pr update",            to: "Relay renovate pr update to end",                job: "update-pr",           exact: false, request: "POST /git-receive-pack" },
       # the push of this one is a commit created via the api (tree, commit, ref update), not a git push
-      { from: "Relay workflow run to push",                     to: "Relay push to api commit",                       job: "push",                exact: false },
+      { from: "Relay workflow run to push",                     to: "Relay push to api commit",                       job: "push",                exact: false, request: "POST /git-receive-pack" },
       { from: "Relay push to api commit",                       to: "Relay api commit to end",                        job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
       # nothing but plain git commands in a run step (the credentials for the cache come from the job level instrumentation), the end has one job per runner type
       { from: "Relay push to api commit",                       to: "Relay api commit to plain push",                 job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
-      { from: "Relay api commit to plain push",                 to: "Relay plain push to end",                        job: "plain-push",          exact: false }
+      { from: "Relay api commit to plain push",                 to: "Relay plain push to end",                        job: "plain-push",          exact: false, request: "POST /git-receive-pack" }
     ] as $edges
   # at the level low the steps are not instrumented (OTEL_GITHUB_INJECT_STEP=FALSE, decorate_action.sh runs the step bare), and the context
   # is injected by the instrumented gh/git/curl calls within the steps. So only the workflow run hop (the workflow span parents to the
@@ -180,7 +180,7 @@ problems="$(jq -r --arg level "$level" '
                   (if any($a[]; .type == "job" and .name == $e.job and .parent == $f.id) | not then "\($label): parent span does not descend from job \"\($e.job)\" of \"\($e.from)\"" else empty end),
                   (if any($a[]; .id == $f.id) | not then "\($label): parent span does not descend from the workflow span of \"\($e.from)\"" else empty end),
                   ( $by[$t.parent] as $p
-                    | if $e.request != null and ($p.kind != "client" or ("\($p.method) \($p.path)" | test("^" + ($e.request | if endswith("/graphql") then . else sub(" "; " (/api/v3)?/repos/[^/]+/[^/]+") end) + "$") | not))
+                    | if $e.request != null and ($p.kind != "client" or ("\($p.method) \($p.path)" | test("^" + ($e.request | if endswith("/graphql") then . elif endswith("/git-receive-pack") then sub(" "; " /[^/]+/[^/]+") else sub(" "; " (/api/v3)?/repos/[^/]+/[^/]+") end) + "$") | not))
                       then "\($label): expected the request \"\($e.request)\" as direct parent, found \($p.kind) \"\($p.name)\" \($p.path)" else empty end )
               end
           end
