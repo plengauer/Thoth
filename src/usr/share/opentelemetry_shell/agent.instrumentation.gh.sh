@@ -220,6 +220,10 @@ _otel_gh_event_register() {
     local subject="$(\printf '%s' "$api_path" | \cut -d / -f 6)"
     local name="$(\printf '%s' "$api_path" | \cut -d / -f 7-)"
     case "$method $subject" in
+      'PUT merge')
+        _otel_gh_event_save pr closed "$number"
+        merge_number="$number"
+        ;;
       'POST labels') _otel_gh_event_save_list "$things" labeled "$number" "$add_labels" ;;
       'POST assignees') _otel_gh_event_save_list "$things" assigned "$number" "$add_assignees" ;;
       'DELETE assignees') _otel_gh_event_save_list "$things" unassigned "$number" "$add_assignees" ;;
@@ -257,6 +261,74 @@ _otel_gh_event_register() {
   fi
 }
 
+_otel_gh_is_job_repository() {
+  case "$(\printf '%s' "$1" | \tr '[:upper:]' '[:lower:]')" in
+    '' | *\{* | "$(\printf '%s' "${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}" | \tr '[:upper:]' '[:lower:]')") return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# a merge is also a push to the base branch, so the number of the merged pull request (for the caller, in merge_number) is needed to look up the pushed commit afterwards.
+# without a number, it must be resolved before the merge, because gh may delete the branch and switch to another one.
+_otel_gh_merge_resolve() {
+  \type _otel_github_context_registrable 1>/dev/null 2>/dev/null && _otel_github_context_registrable || return 0
+  local repository="${GH_REPO:-}"
+  local selector=""
+  local previous=""
+  local arg
+  shift 3
+  for arg in "$@"; do
+    case "$previous" in
+      -R | --repo)
+        local repository="$arg"
+        local previous=""
+        continue
+        ;;
+      -A | --author-email | -b | --body | -F | --body-file | --match-head-commit | -t | --subject)
+        local previous=""
+        continue
+        ;;
+    esac
+    case "$arg" in
+      --repo=*) local repository="${arg#*=}" ;;
+      -R?*) local repository="${arg#-R}" ;;
+      -*) local previous="$arg" ;;
+      *) if \[ -z "$selector" ]; then local selector="$arg"; fi ;;
+    esac
+  done
+  _otel_gh_is_job_repository "$repository" || return 0
+  merge_number="$(_otel_gh_event_number "$selector")"
+  if \[ -z "$merge_number" ]; then
+    merge_number="$(_otel_gh_event_number "$(\gh pr view ${selector:+"$selector"} ${repository:+-R "$repository"} --json url --jq .url 2>/dev/null)")" # SKIP_DEPENDENCY_CHECK
+    if \[ -n "$merge_number" ]; then _otel_gh_event_save pr closed "$merge_number"; fi
+  fi
+}
+
+# the commit of a merge is created by GitHub, so other than for a git push, its context can only be registered afterwards, but still long before a triggered job looks it up.
+# it is the context of the request that did the merge, which is given explicitly, because its span is not active anymore.
+_otel_gh_merge_register() {
+  local merge_number="$1"
+  local merge_file="$2"
+  local TRACEPARENT="$3"
+  local TRACESTATE="$4"
+  local B3="$5"
+  local merge=""
+  local attempt
+  if \[ -n "$merge_file" ]; then
+    local merge="$(\cat "$merge_file")"
+  elif \[ -n "$merge_number" ]; then
+    for attempt in 1 2 3; do
+      if \[ "$attempt" != 1 ]; then \sleep 1; fi
+      local merge="$(\gh api "repos/${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}/pulls/$merge_number" --jq 'select(.merged) | .base.ref + " " + .merge_commit_sha' 2>/dev/null)" # SKIP_DEPENDENCY_CHECK
+      if \[ -n "$merge" ]; then break; fi
+    done
+  fi
+  case "${merge##* }" in
+    '' | *[!0-9a-f]*) return 0 ;;
+  esac
+  _otel_github_context_save content push "refs/heads/${merge% *}" "${merge##* }"
+}
+
 _otel_propagate_gh() {
   case "$-" in
     *m*)
@@ -283,6 +355,9 @@ _otel_propagate_gh() {
   local is_json=0
   local stdin_file=""
   local has_comment=0
+  local merge_path=""
+  local merge_file=""
+  local merge_number=""
   local arg
   for arg in "$@"; do
     case "$arg" in
@@ -294,6 +369,10 @@ _otel_propagate_gh() {
       repos/*/dispatches | /repos/*/dispatches)
         local is_dispatch=1
         local request_url_pattern="*/repos/*/dispatches"
+        ;;
+      repos/*/merges | /repos/*/merges)
+        local merge_path="${arg#/}"
+        local request_url_pattern="*/repos/*/merges"
         ;;
       repos/*/issues | repos/*/issues/* | repos/*/pulls | repos/*/pulls/* | repos/*/releases | repos/*/releases/* | repos/*/commits/*/comments | repos/*/comments/* | /repos/*/issues | /repos/*/issues/* | /repos/*/pulls | /repos/*/pulls/* | /repos/*/releases | /repos/*/releases/* | /repos/*/commits/*/comments | /repos/*/comments/*)
         local is_body_api=1
@@ -367,9 +446,10 @@ _otel_propagate_gh() {
   case "${2:-} ${3:-}" in
     'issue close' | 'issue reopen' | 'pr close' | 'pr reopen') if \[ -n "$request_span_handle" ] && \[ "$has_comment" = 1 ]; then local comment_span_handle="$(otel_span_start CLIENT POST)"; fi ;;
   esac
+  if \[ "${2:-}" = api ] && \[ -n "$merge_path" ] && _otel_gh_is_job_repository "$(\printf '%s' "$merge_path" | \cut -d / -f 2-3)" && \type _otel_github_context_registrable 1>/dev/null 2>/dev/null && _otel_github_context_registrable; then local merge_file="$(\mktemp)"; fi
   local stderr_pipe="$(\mktemp -u)_opentelemetry_shell_$$.stderr.gh.pipe"
   \mkfifo "$stderr_pipe"
-  _otel_pipe_gh_stderr "$request_span_handle" "$request_url_pattern" "$request_methods" "$request_fields" "$comment_span_handle" <"$stderr_pipe" >&2 &
+  _otel_pipe_gh_stderr "$request_span_handle" "$request_url_pattern" "$request_methods" "$request_fields" "$comment_span_handle" "$merge_file" <"$stderr_pipe" >&2 &
   local stderr_pid="$!"
   if \[ -n "$request_span_handle" ]; then otel_span_activate "$request_span_handle"; fi
   if \[ "${2:-}" = api ] && \[ "$is_dispatch" = 1 ] && \[ -n "${TRACEPARENT:-}${B3:-}${BAGGAGE:-}" ]; then
@@ -557,6 +637,10 @@ _otel_propagate_gh() {
     fi
   fi
   _otel_gh_event_register "$@" || \true
+  if \[ "${2:-} ${3:-}" = 'pr merge' ]; then _otel_gh_merge_resolve "$@" || \true; fi
+  local request_traceparent="${TRACEPARENT:-}"
+  local request_tracestate="${TRACESTATE:-}"
+  local request_b3="${B3:-}"
   if \[ -n "$request_span_handle" ]; then otel_span_deactivate; fi
   local exit_code=0
   if \[ -n "$stdin_file" ]; then
@@ -566,6 +650,8 @@ _otel_propagate_gh() {
   fi
   \wait "$stderr_pid"
   \rm "$stderr_pipe"
+  if \[ "$exit_code" = 0 ] && \[ -n "$merge_number$merge_file" ]; then _otel_gh_merge_register "$merge_number" "$merge_file" "$request_traceparent" "$request_tracestate" "$request_b3" || \true; fi
+  if \[ -n "$merge_file" ]; then \rm -f "$merge_file"; fi
   if \[ -n "$input_file" ]; then \rm -f "$input_file"; fi
   if \[ -n "$body_file" ]; then \rm -f "$body_file"; fi
   if \[ "$job_control" = 1 ]; then \set -m; fi
@@ -659,6 +745,8 @@ _otel_pipe_gh_stderr() {
   local request_methods="${3:-POST}"
   local request_fields="${4:-}"
   local comment_span_handle="${5:-}"
+  local merge_file="${6:-}"
+  local merge_base=""
   local request_headers=""
   local query=""
   local is_query=0
@@ -833,6 +921,20 @@ _otel_gh_end_of_input
       elif _otel_string_starts_with "$line" "< " && _otel_string_contains "$line" ": "; then
         otel_span_attribute_typed "$span_handle" +string[1] http.response.header."$(\printf '%s' "$line" | \cut -d ' ' -f 2 | \tr -d ':' | \tr '[:upper:]' '[:lower:]')"="$(\printf '%s' "$line" | \cut -d ' ' -f 3-)"
       fi
+    fi
+    # the bodies are logged with one field per line, the request has the base branch, and the response starts with the commit
+    if \[ -n "$merge_file" ]; then
+      case "$is_receiving $response_code $line" in
+        '0  "base": "'*)
+          local merge_base="${line#*: \"}"
+          local merge_base="${merge_base%\"*}"
+          ;;
+        '1 201 "sha": "'*)
+          local merge_sha="${line#*: \"}"
+          if \[ -n "$merge_base" ]; then \printf '%s %s\n' "${merge_base#refs/heads/}" "${merge_sha%\"*}" >"$merge_file"; fi
+          local merge_file=""
+          ;;
+      esac
     fi
     if _otel_string_starts_with "$line" "< "; then local is_receiving=1; fi
     if \[ "$is_verbose" = 1 ]; then

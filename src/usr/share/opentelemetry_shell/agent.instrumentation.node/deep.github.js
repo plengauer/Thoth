@@ -23,10 +23,19 @@ const job_repository = process.env.GITHUB_REPOSITORY || process.env.OTEL_GITHUB_
 const api_path_prefix = api_url.pathname.replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const body_path_pattern = new RegExp('^' + api_path_prefix + '/repos/[^/]+/[^/]+/(issues|pulls|releases|commits/[^/]+/comments|comments)(/|\\?|$)');
 
-const event_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/(issues|pulls)/([0-9]+)(?:/(labels|assignees|requested_reviewers)(?:/([^/?]+))?)?(?:\\?.*)?$');
+const event_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/(issues|pulls)/([0-9]+)(?:/(labels|assignees|requested_reviewers|merge)(?:/([^/?]+))?)?(?:\\?.*)?$');
 
 // creating or moving a ref is the actual push for clients that commit via the API (like renovate), the sha in the body is the one that workflows run for
 const ref_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/git/refs(/[^?]+)?(?:\\?.*)?$');
+
+// merging a pull request or a branch is a push to the base branch, but the commit is created by GitHub, so it is only known after the response
+const merge_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/(?:pulls/([0-9]+)/merge|merges)(?:\\?.*)?$');
+
+function is_merge_request(method, host, path) {
+  if (host != api_url.host && !(api_url.port == '' && host == api_url.hostname)) return false;
+  const match = merge_path_pattern.exec(path || '');
+  return !!match && String(method).toUpperCase() == (match[3] ? 'PUT' : 'POST');
+}
 
 function is_ref_request(method, host, path) {
   method = String(method).toUpperCase();
@@ -109,9 +118,13 @@ function context_id(value) {
   return String(value).toLowerCase().replace(/\s+/g, '_').replace(/^@/, '').replace(/\[bot\]$/, '').replace(/^copilot-swe-agent$/, 'copilot');
 }
 
+function can_save_context() {
+  return (process.env.GITHUB_ACTIONS || process.env.OTEL_GITHUB_ACTIONS) == 'true' && !!process.env.OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN && !!process.env.OTEL_GITHUB_ACTIONS_RESULTS_URL && !!process.env.OTEL_SHELL_GITHUB_FUNCTIONS;
+}
+
 function save_context(carrier, thing, action, ...ids) {
   const functions = process.env.OTEL_SHELL_GITHUB_FUNCTIONS;
-  if ((process.env.GITHUB_ACTIONS || process.env.OTEL_GITHUB_ACTIONS) != 'true' || !process.env.OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN || !process.env.OTEL_GITHUB_ACTIONS_RESULTS_URL || !functions) return;
+  if (!can_save_context()) return;
   const { traceparent, tracestate, b3, baggage } = context_values(carrier);
   if (!traceparent && !b3 && !baggage) return;
   const key = [ 'opentelemetry context', thing, action, ...ids.map(context_id) ].join(' ');
@@ -157,6 +170,8 @@ function register_event(method, path, text, carrier) {
       save('assigned', names(json.assignees));
     } else if (subject == 'requested_reviewers') {
       save('review_requested', names(json.reviewers), 'pr');
+    } else if (subject == 'merge') {
+      if (method == 'PUT') save('closed', null, 'pr');
     } else if (method == 'PATCH' && !subject) {
       if (json.state == 'closed') save('closed', null);
       if (json.state == 'open') save('reopened', null);
@@ -180,6 +195,54 @@ function register_ref(path, text, carrier) {
     const ref = match[3] ? 'refs' + decodeURIComponent(match[3]) : json.ref;
     if (typeof ref != 'string' || !ref.startsWith('refs/')) return;
     save_context(carrier, 'content', 'push', ref, json.sha);
+  } catch (err) {
+  }
+}
+
+function header_value(headers, name) {
+  if (Array.isArray(headers)) {
+    for (let i = 0; i + 1 < headers.length; i += 2) if (String(headers[i]).toLowerCase() == name) return String(headers[i + 1]);
+  } else if (typeof headers == 'string') {
+    for (const line of headers.split('\r\n')) if (line.toLowerCase().startsWith(name + ':')) return line.substring(name.length + 1).trim();
+  }
+  return undefined;
+}
+
+// reads from the API with the credentials of the application, which are passed via stdin so that they are not visible in the process list
+function api_get(path, authorization) {
+  const result = spawn_sync('curl', [ '-sfL', '--max-time', '10', '-H', '@-', api_url.origin + api_url.pathname.replace(/\/+$/, '') + path ], { input: authorization ? 'authorization: ' + authorization + '\n' : '', encoding: 'utf8', stdio: [ 'pipe', 'pipe', 'ignore' ], timeout: 15000, maxBuffer: 64 * 1024 * 1024 });
+  return result.status === 0 ? JSON.parse(result.stdout) : null;
+}
+
+// Registers the context of a successful merge for the commit it pushed to the base branch. The body of the response belongs to the application, so the commit is looked up.
+// This is synchronous like all the other registrations, so it is done even if the application exits right after the merge.
+function register_merge(path, text, carrier, authorization, status) {
+  try {
+    if (!can_save_context()) return;
+    const match = merge_path_pattern.exec(path || '');
+    if (!match || status != (match[3] ? 200 : 201)) return;
+    if (job_repository && (match[1] + '/' + match[2]).toLowerCase() != job_repository.toLowerCase()) return;
+    const repository_path = '/repos/' + match[1] + '/' + match[2];
+    const find = () => {
+      if (match[3]) {
+        const pull = api_get(repository_path + '/pulls/' + match[3], authorization);
+        return pull && pull.merged ? { base: pull.base.ref, sha: pull.merge_commit_sha } : null;
+      }
+      // the merge commit is the one on the base branch that has the merged commit as second parent
+      const json = JSON.parse(text);
+      const base = json.base.replace(/^refs\/heads\//, '');
+      const head = api_get(repository_path + '/commits/' + encodeURIComponent(json.head), authorization);
+      const commits = head && api_get(repository_path + '/commits?per_page=100&sha=' + encodeURIComponent(base), authorization);
+      const commit = commits && commits.find(commit => commit.parents.length == 2 && commit.parents[1].sha == head.sha);
+      return commit ? { base, sha: commit.sha } : null;
+    };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt > 0) spawn_sync('sleep', [ '1' ]);
+      const merge = find();
+      if (!merge) continue;
+      save_context(carrier, 'content', 'push', 'refs/heads/' + merge.base, merge.sha);
+      return;
+    }
   } catch (err) {
   }
 }
@@ -208,6 +271,15 @@ function to_buffer(chunk, encoding) {
   return Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof encoding == 'string' ? encoding : undefined);
 }
 
+const undici_merges = new WeakMap();
+
+function on_request_headers({ request, response }) {
+  const merge = undici_merges.get(request);
+  if (!merge) return;
+  undici_merges.delete(request);
+  register_merge(request.path, merge.text, merge.carrier, merge.authorization, response.statusCode);
+}
+
 // The context must be the one of the request, which an undici instrumentation adds to the request headers when it creates the span of the request,
 // in its own subscriber to the same channel. Subscribers are called in order, so this one is subscribed again once the instrumentations are enabled (see resubscribe).
 // For bodies that undici reads only once it sends the request (like the ones of fetch), the context is taken from the headers only then, so the order does not matter there.
@@ -216,8 +288,11 @@ function on_request_create({ request }) {
     const host = new URL(request.origin).host;
     const is_event = is_event_request(request.method, host, request.path);
     const is_ref = is_ref_request(request.method, host, request.path);
-    if (!is_body_request(request.method, host, request.path) && !is_event && !is_ref) return;
+    const is_merge = is_merge_request(request.method, host, request.path);
+    if (!is_body_request(request.method, host, request.path) && !is_event && !is_ref && !is_merge) return;
     const body = request.body;
+    const track_merge = (text, carrier) => undici_merges.set(request, { text, carrier, authorization: header_value(request.headers, 'authorization') });
+    if (is_merge) track_merge(typeof body == 'string' || body instanceof Uint8Array ? Buffer.from(body).toString() : '', header_carrier(request.headers));
     if (is_ref && (typeof body == 'string' || body instanceof Uint8Array)) register_ref(request.path, Buffer.from(body).toString(), header_carrier(request.headers));
     if (is_event && (typeof body == 'string' || body instanceof Uint8Array)) register_event(request.method, request.path, Buffer.from(body).toString(), header_carrier(request.headers));
     else if (is_event && !body) register_event(request.method, request.path, '', header_carrier(request.headers));
@@ -238,6 +313,7 @@ function on_request_create({ request }) {
         const headers = header_carrier(request.headers);
         if (is_event) register_event(request.method, request.path, original.toString(), headers.traceparent || headers.b3 ? headers : active);
         if (is_ref) register_ref(request.path, original.toString(), headers.traceparent || headers.b3 ? headers : active);
+        if (is_merge) track_merge(original.toString(), headers.traceparent || headers.b3 ? headers : active);
         const comment = context_comment(headers.traceparent || headers.b3 ? headers : active);
         const rewritten = comment == null ? null : rewrite(original.toString(), comment);
         yield rewritten == null ? original : Buffer.from(rewritten);
@@ -250,6 +326,7 @@ function on_request_create({ request }) {
 }
 
 diagnostics_channel.subscribe('undici:request:create', on_request_create);
+diagnostics_channel.subscribe('undici:request:headers', on_request_headers);
 
 module.exports.resubscribe = function () {
   diagnostics_channel.unsubscribe('undici:request:create', on_request_create);
@@ -264,17 +341,19 @@ for (const http_module of [ http, https ]) {
     let carrier;
     let is_event = false;
     let is_ref = false;
+    let is_merge = false;
     try {
       const host = request.getHeader('host') || request.host;
       is_event = is_event_request(request.method, host, request.path);
       is_ref = is_ref_request(request.method, host, request.path);
-      if (!is_body_request(request.method, host, request.path) && !is_event && !is_ref) return request;
+      is_merge = is_merge_request(request.method, host, request.path);
+      if (!is_body_request(request.method, host, request.path) && !is_event && !is_ref && !is_merge) return request;
       carrier = active_carrier();
       comment = context_comment(carrier);
     } catch (err) {
       return request;
     }
-    if (!comment && !is_event && !is_ref) return request;
+    if (!comment && !is_event && !is_ref && !is_merge) return request;
     // buffer the body until the request ends, then rewrite it and fix the content length before the headers are sent
     const chunks = [];
     const _write = request.write;
@@ -301,6 +380,15 @@ for (const http_module of [ http, https ]) {
       try {
         if (is_event) register_event(request.method, request.path, body.toString(), carrier);
         if (is_ref) register_ref(request.path, body.toString(), carrier);
+        if (is_merge) {
+          // an additional listener would keep the response from being discarded if the application does not listen, so the event is intercepted instead
+          const text = body.toString();
+          const _emit = request.emit;
+          request.emit = function (event, response, ...rest) {
+            if (event == 'response') register_merge(request.path, text, carrier, request.getHeader('authorization'), response.statusCode);
+            return _emit.call(this, event, response, ...rest);
+          };
+        }
         const rewritten = request.headersSent || !comment ? null : rewrite(body.toString(), comment);
         if (rewritten != null) {
           body = Buffer.from(rewritten);

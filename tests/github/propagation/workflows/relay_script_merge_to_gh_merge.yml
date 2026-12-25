@@ -1,0 +1,36 @@
+name: Relay script merge to gh merge
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/script_merge.txt
+jobs:
+  merge-gh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] credentials are needed to push
+        with:
+          token: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+      # creates a branch and merges it via a pull request, GitHub creates the squashed commit
+      - env:
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          branch="relay-gh-merge-$GITHUB_RUN_ID"
+          git switch --create "$branch"
+          mkdir -p trigger
+          echo "$GITHUB_RUN_ID" > trigger/gh_merge.txt
+          git add trigger/gh_merge.txt
+          git commit --message "relay gh merge"
+          git push --set-upstream origin "$branch"
+          gh pr create --base main --head "$branch" --title "Relay gh merge $GITHUB_RUN_ID" --body "Created by Relay script merge to gh merge"
+          # GitHub computes in the background whether a new pull request can be merged, and rejects merging it until then
+          attempt=1
+          until gh pr merge "$branch" --squash; do
+            [ "$attempt" -lt 10 ]
+            attempt=$((attempt + 1))
+            sleep 3
+          done
