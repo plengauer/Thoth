@@ -235,13 +235,12 @@ best_effort_caller_context() {
   done
   echo "No caller context found."
 }
-echo "::group::Determine Caller Context (best effort)"
+
 if [ -z "${OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT:-}" ] && ! [ -d "$workflow_run_dir"/caller.context ]; then
+  echo "::group::Determine Caller Context (best effort)"
   best_effort_caller_context || true
-else
-  echo "Not needed, job-level instrumentation resolved the trace."
+  echo "::endgroup::"
 fi
-echo "::endgroup::"
 
 echo "::group::Export"
 times_dir="$(mktemp -d)"
