@@ -16,6 +16,14 @@ for _ in $(\seq 1 10); do
   assert_equals "$(\cat "$expected" | \xxd -p)" "$(\cat "$actual" | \xxd -p)"
 done
 
+# check detection of listening
+for option in -l --listen -lp -lk -nlvp -vl -dl -lw5; do
+  _otel_netcat_is_listening "$option" 12345
+done
+for option in -v -nv -p --ssl -ofile.log -xlocalhost:1080 -phttp-alt; do
+  ! _otel_netcat_is_listening "$option" localhost 12345 || exit 1
+done
+
 # check simple string request
 \echo "TEST 0" >&2
 port=12345
@@ -127,3 +135,17 @@ pid="$!"
 netcat -w 10 127.0.0.1 "$port" >"$actual"
 \wait "$pid" || \true
 [ -z "$(\cat "$actual" | \xxd -p)" ] || assert_equals "$(\cat "$expected" | \xxd -p)" "$(\cat "$actual" | \xxd -p)" # get some flaky fails on this one when random internet is scanning the port
+
+# check listening with combined options
+\echo "TEST 7" >&2
+port=$((port + 1))
+netcat -lp "$port" </dev/null >"$actual" &
+pid="$!"
+\sleep 3
+\echo -n hello world | \netcat -w 1 127.0.0.1 "$port" >/dev/null
+\wait "$pid"
+assert_equals "hello world" "$(\cat "$actual")"
+span_id="$(resolve_span '.name == "netcat -lp '"$port"'"' | \jq -r '.context.span_id')"
+span="$(resolve_span '.parent_id == "'"$span_id"'"')"
+assert_equals "send/receive" "$(\echo "$span" | \jq -r '.name')"
+assert_equals "SpanKind.CONSUMER" "$(\echo "$span" | \jq -r '.kind')"
