@@ -108,7 +108,7 @@ else
   if [ "$(wc -c <"$logs_zip")" -ne 22 ] && [ -z "${INPUT___FINALLY_JOB_STATUS:-}" ]; then echo '::warning::Downloading logs failed, zip file was corrupt!'; fi
   rm -rf "$logs_zip"
 fi
-script_names="$(read_log_file '' | awk '/^[^ ]* ##\[group\]Run / { name = $0; sub(/^[^ ]* ##\[group\]Run /, "", name) } /^[^ ]* ##\[endgroup\]/ { name = "" } /^[0-9TZ:.-]+ shell: / && name != "" { print name }' | sort -u)"
+script_names="$(read_log_file '' | sed -n 's/^[^ ]* \x1b\[36;1m\(.*\)\x1b\[0m$/\1/p' | sort -u)"
 echo "::endgroup::"
 
 echo "::group::Determine Trace ID"
