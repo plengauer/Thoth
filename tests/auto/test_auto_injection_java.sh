@@ -2,7 +2,7 @@
 if ! which java; then exit 0; fi
 . ./assert.sh
 
-[ "$(java --version | head -n 1 | cut -d ' ' -f 2 | cut -d . -f 1)" -ge 8 ] || exit 0
+[ "$(java -version 2>&1 | grep ' version "' | cut -d '"' -f 2 | sed 's/^1\.//' | cut -d . -f 1)" -ge 8 ] || exit 0
 
 export OTEL_SHELL_CONFIG_INJECT_DEEP=TRUE
 . otel.sh
