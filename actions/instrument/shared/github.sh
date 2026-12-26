@@ -70,6 +70,21 @@ gh_workflow_run() {
 }
 export -f gh_workflow_run
 
+gh_head_ref() {
+  case "${3:-}" in
+    release) echo refs/tags/"$1" ;;
+    pull_request*) echo refs/heads/"$1" ;;
+    *)
+      if [ "$(gh_curl /commits/refs/tags/"$(printf '%s' "$1" | jq -Rr @uri)" -H 'Accept: application/vnd.github.sha' 2>/dev/null)" = "$2" ]; then
+        echo refs/tags/"$1"
+      else
+        echo refs/heads/"$1"
+      fi
+      ;;
+  esac
+}
+export -f gh_head_ref
+
 gh_workflow_run_logs() {
   wget -q --header="Authorization: Bearer $INPUT_GITHUB_TOKEN" "${GITHUB_API_URL:-https://api.github.com}"/repos/"$GITHUB_REPOSITORY"/actions/runs/"$1"/attempts/"$2"/logs -O "$3"
 }
