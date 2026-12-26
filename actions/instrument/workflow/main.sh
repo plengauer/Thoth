@@ -515,7 +515,7 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
     'Post '*) action_phase=post ;;
     'Set up job') action_phase=pre ;;
     'Complete job') action_phase=post ;;
-    *) ;;
+    *) unset action_phase ;;
   esac
   if [ -n "${action_phase:-}" ]; then
     action_name="${action_name#* }"
