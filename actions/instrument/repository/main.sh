@@ -172,7 +172,7 @@ case "$INPUT_EVENT_NAME" in
     ;;
 
   pull_request_review)
-    if [ "$(jq <<<"$INPUT_EVENT_BODY" .review.state -r)" = approved ]; then
+    if [ "$(jq <<<"$INPUT_EVENT_BODY" .review.state -r)" = approved ] && [ -z "$(gh_curl_paginated /issues/"$(jq <<<"$INPUT_EVENT_BODY" .pull_request.number -r)"/timeline'?per_page=100' | jq --argjson id "$(jq <<<"$INPUT_EVENT_BODY" .review.id)" '.[] | if .event == "reviewed" then { id, state } else { id: .dismissed_review.review_id, state: .dismissed_review.state } end | select(.state == "approved" and .id < $id) | .id')" ]; then
       vcs_change_time_to_approval_handle="$(otel_counter_create gauge vcs.change.time_to_approval 's' 'The amount of time since its creation it took a change (pull request/merge request/changelist) to get the first approval.')"
       observation_handle="$(otel_github_repository_observation_create "$(python3 -c "print(str(max(0, $(date -d "$(jq <<<"$INPUT_EVENT_BODY" .review.submitted_at -r)" '+%s.%N') - $(date -d "$(jq <<<"$INPUT_EVENT_BODY" .pull_request.created_at -r)" '+%s.%N'))))")")"
       otel_counter_observe "$vcs_change_time_to_approval_handle" "$observation_handle"
