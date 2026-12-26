@@ -26,17 +26,17 @@ assert_not_equals null "$(\echo "$span" | jq -r '.attributes."http.response.head
 assert_not_equals null "$(\echo "$span" | jq -r '.attributes."network.peer.address"')"
 assert_not_equals null "$(\echo "$span" | jq -r '.attributes."network.peer.port"')"
 
-$TEST_SHELL auto/wget.sh --post-data=a http://www.google.com/post || true
+$TEST_SHELL auto/wget.sh -t 1 --post-data=a http://www.google.com/post || true
 span="$(resolve_span '.attributes."url.path" == "/post"')"
 assert_equals "POST" "$(\echo "$span" | jq -r '.name')"
 assert_equals "POST" "$(\echo "$span" | jq -r '.attributes."http.request.method"')"
 
-$TEST_SHELL auto/wget.sh --method PUT http://www.google.com/put || true
+$TEST_SHELL auto/wget.sh -t 1 --method PUT http://www.google.com/put || true
 span="$(resolve_span '.attributes."url.path" == "/put"')"
 assert_equals "PUT" "$(\echo "$span" | jq -r '.name')"
 assert_equals "PUT" "$(\echo "$span" | jq -r '.attributes."http.request.method"')"
 
-$TEST_SHELL auto/wget.sh --spider http://www.google.com/spider || true
+$TEST_SHELL auto/wget.sh -t 1 --spider http://www.google.com/spider || true
 span="$(resolve_span '.attributes."url.path" == "/spider"')"
 assert_equals "HEAD" "$(\echo "$span" | jq -r '.name')"
 assert_equals "HEAD" "$(\echo "$span" | jq -r '.attributes."http.request.method"')"
