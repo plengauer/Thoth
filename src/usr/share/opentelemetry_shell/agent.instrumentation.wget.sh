@@ -162,6 +162,7 @@ _otel_pipe_wget_stderr() {
         otel_span_name "$span_handle" GET
       fi
       local time_start="$(\date +%s.%N)"
+      local response_code=""
       otel_span_attribute_typed "$span_handle" string network.protocol.name="${protocol%s}"
       otel_span_attribute_typed "$span_handle" string network.transport=tcp
       otel_span_attribute_typed "$span_handle" string network.peer.address="$ip"
@@ -213,7 +214,38 @@ _otel_pipe_wget_stderr() {
       fi
     fi
   done
-  if \[ -n "$span_handle" ]; then otel_span_end "$span_handle"; fi
+  if \[ -n "$span_handle" ]; then
+    local time_end="$(\date +%s.%N)"
+    local observation_handle="$(otel_observation_create "$(\python3 -c "print(str($time_end - $time_start))")")"
+    otel_observation_attribute_typed "$observation_handle" string network.protocol.name="${protocol%s}"
+    otel_observation_attribute_typed "$observation_handle" string server.address="$host"
+    otel_observation_attribute_typed "$observation_handle" int server.port="$port"
+    otel_observation_attribute_typed "$observation_handle" string url.scheme="$protocol"
+    otel_observation_attribute_typed "$observation_handle" string http.request.method=GET
+    otel_observation_attribute_typed "$observation_handle" int http.response.status_code="$response_code"
+    otel_counter_observe "$http_client_request_duration_handle" "$observation_handle"
+    local observation_handle="$(otel_observation_create "$(\python3 -c "print(str($time_end - $time_start))")")"
+    otel_observation_attribute_typed "$observation_handle" string network.protocol.name="${protocol%s}"
+    otel_observation_attribute_typed "$observation_handle" string server.address="$host"
+    otel_observation_attribute_typed "$observation_handle" int server.port="$port"
+    otel_observation_attribute_typed "$observation_handle" string url.scheme="$protocol"
+    otel_counter_observe "$http_client_connection_duration_handle" "$observation_handle"
+    local observation_handle="$(otel_observation_create -1)"
+    otel_observation_attribute_typed "$observation_handle" string server.address="$host"
+    otel_observation_attribute_typed "$observation_handle" int server.port="$port"
+    otel_observation_attribute_typed "$observation_handle" string url.scheme="$protocol"
+    otel_observation_attribute_typed "$observation_handle" string http.request.method=GET
+    otel_counter_observe "$http_client_active_requests_handle" "$observation_handle"
+    local observation_handle="$(otel_observation_create -1)"
+    otel_observation_attribute_typed "$observation_handle" string network.protocol.name="${protocol%s}"
+    otel_observation_attribute_typed "$observation_handle" string network.peer.address="$ip"
+    otel_observation_attribute_typed "$observation_handle" string server.address="$host"
+    otel_observation_attribute_typed "$observation_handle" int server.port="$port"
+    otel_observation_attribute_typed "$observation_handle" string url.scheme="$protocol"
+    otel_observation_attribute_typed "$observation_handle" string http.connection.state=active
+    otel_counter_observe "$http_client_open_connections_handle" "$observation_handle"
+    otel_span_end "$span_handle"
+  fi
 }
 
 _otel_alias_prepend wget _otel_propagate_wget
