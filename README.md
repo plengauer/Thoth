@@ -236,6 +236,7 @@ For private repositories only, one either must set the implicit GitHub token use
 ```yaml
 permissions:
   actions: read
+  contents: read
 ```
 When using automatic deployment, permissions are adjusted automatically.
 
