@@ -125,6 +125,8 @@ gh attestation verify ./package.deb -R plengauer/opentelemetry-bash
 ```
 
 # Documentation
+To let an AI agent onboard your repository to OpenTelemetry, tell it something like "onboard my repository `owner/repo` to `plengauer/opentelemetry-github`". It follows [skills/onboard.md](skills/onboard.md).
+
 You can either use the fully automatic instrumentation (recommended) or just import the API to do everything manually. In both cases, you can use the API to manually create customized spans and metrics. However, the automatic approach creates rich spans and logs fully automatically. We recommend to use the manual approach only to augment the automatic approach where necessary.
 
 ## Automatic Instrumentation of Shell Scrips
