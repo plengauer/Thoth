@@ -212,14 +212,14 @@ case "$INPUT_EVENT_NAME" in
       vcs_ref_lines_delta_handle="$(otel_counter_create gauge vcs.ref.lines_delta '{line}' 'The number of lines added/removed in a ref (branch) relative to the base ref')"
       vcs_ref_revisions_delta_handle="$(otel_counter_create gauge vcs.ref.revisions_delta '{revision}' 'The number of revisions ahead/behind in a ref (branch) relative to the base ref')"
       vcs_ref_time_handle="$(otel_counter_create gauge vcs.ref.time 's' 'Time a ref (branch) created from the default branch (trunk) has existed')"
-      observation_handle="$(otel_github_repository_observation_create "$(jq <compare.json .files[].additions | jq -s add)")"
+      observation_handle="$(otel_github_repository_observation_create "$(jq <compare.json .files[].additions | jq -s 'add // 0')")"
       otel_observation_attribute_typed "$observation_handle" string vcs.line_change.type=added
       otel_observation_attribute_typed "$observation_handle" string vcs.ref.base.name="$base_ref_name"
       otel_observation_attribute_typed "$observation_handle" string vcs.ref.base.type="$base_ref_type"
       otel_observation_attribute_typed "$observation_handle" string vcs.ref.head.name="$ref_name"
       otel_observation_attribute_typed "$observation_handle" string vcs.ref.head.type="$ref_type"
       otel_counter_observe "$vcs_ref_lines_delta_handle" "$observation_handle"
-      observation_handle="$(otel_github_repository_observation_create "$(jq <compare.json .files[].deletions | jq -s add)")"
+      observation_handle="$(otel_github_repository_observation_create "$(jq <compare.json .files[].deletions | jq -s 'add // 0')")"
       otel_observation_attribute_typed "$observation_handle" string vcs.line_change.type=removed
       otel_observation_attribute_typed "$observation_handle" string vcs.ref.base.name="$base_ref_name"
       otel_observation_attribute_typed "$observation_handle" string vcs.ref.base.type="$base_ref_type"
