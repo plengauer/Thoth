@@ -1416,6 +1416,7 @@ jobs:
           cat "$file"
           [ "$(yq '.env | keys | join(",")' "$file")" = OTEL_SAME ]
           [ "$(yq '[.jobs[].steps[0].env | keys | join(",")] | join(" ")' "$file")" = 'OTEL_DIFFERENT,OTEL_STEP_CONTEXT OTEL_DIFFERENT,OTEL_STEP_CONTEXT' ]
+          [ "$(yq '[.jobs[] | has("permissions")] | any' "$file")" = false ]
           [ "$(yq '[.jobs[].steps[0] | has("with")] | any' "$file")" = false ] # secrets_to_redact with only github.token is dropped, and then the empty with
       - id: is-secret-available
         run: |
