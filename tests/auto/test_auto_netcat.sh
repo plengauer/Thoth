@@ -127,3 +127,13 @@ pid="$!"
 netcat -w 10 127.0.0.1 "$port" >"$actual"
 \wait "$pid" || \true
 [ -z "$(\cat "$actual" | \xxd -p)" ] || assert_equals "$(\cat "$expected" | \xxd -p)" "$(\cat "$actual" | \xxd -p)" # get some flaky fails on this one when random internet is scanning the port
+
+\echo "TEST 7" >&2
+port=$((port + 1))
+\cat /dev/urandom | \head -c $((1024 * 1)) >"$expected" || \true
+netcat -l "$port" </dev/null >"$actual" &
+pid="$!"
+\sleep 3
+{ \printf 'POST / HTTP/1.1\r\nContent-Length: 1024\r\n\r\n' && \cat "$expected"; } | netcat -w 10 127.0.0.1 "$port"
+\wait "$pid" || \true
+assert_equals "$(\cat "$expected" | \xxd -p)" "$(\cat "$actual" | \tail -c 1024 | \xxd -p)"
