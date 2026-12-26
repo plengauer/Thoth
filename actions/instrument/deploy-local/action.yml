@@ -136,6 +136,14 @@ runs:
         fi
         echo repository="$repo" >> "$GITHUB_OUTPUT"
         echo repository_owner="${repo%/*}" >> "$GITHUB_OUTPUT"
+    - name: Backup
+      id: backup
+      if: ${{ inputs.dry_run == 'true' }}
+      shell: bash
+      run: |
+        path="$(mktemp -d)"
+        cp -a "${{ inputs.workflows_directory }}"/. "$path"
+        echo path="$path" >> "$GITHUB_OUTPUT"
     - name: Canonicalize
       shell: bash
       run: |
@@ -625,7 +633,13 @@ runs:
           done
         done
     - name: Log
-      if: ${{ inputs.dry_run == 'true' }}
+      if: ${{ always() && steps.backup.outcome == 'success' }}
+      shell: bash
+      run: git diff --no-index "${{ steps.backup.outputs.path }}" "${{ inputs.workflows_directory }}" || true
+    - name: Restore
+      if: ${{ always() && steps.backup.outcome == 'success' }}
       shell: bash
       run: |
-        git diff
+        find "${{ inputs.workflows_directory }}"/ -mindepth 1 -delete
+        cp -a "${{ steps.backup.outputs.path }}"/. "${{ inputs.workflows_directory }}"
+        rm -rf "${{ steps.backup.outputs.path }}"
