@@ -68,7 +68,16 @@ _otel_gh_url_matches() {
 }
 
 _otel_gh_percent_decode() {
-  \printf '%b' "$(\printf '%s' "$1" | \sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')"
+  \printf '%s' "$1" | LC_ALL=C \awk '
+    BEGIN { for (i = 0; i < 256; i++) bytes[sprintf("%02X", i)] = i }
+    {
+      while (match($0, /%[0-9A-Fa-f][0-9A-Fa-f]/)) {
+        printf "%s%c", substr($0, 1, RSTART - 1), bytes[toupper(substr($0, RSTART + 1, 2))]
+        $0 = substr($0, RSTART + 3)
+      }
+      printf "%s", $0
+    }
+  '
 }
 
 _otel_gh_event_save() {
