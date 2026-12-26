@@ -26,7 +26,7 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@b3da7d513f663344c9eb3f054b62e764f678a9d5 # v5.70.0
         with:
           secrets_to_redact: '["${{ github.token }}"]'
         env:
@@ -56,7 +56,7 @@ jobs:
     env:
       OTEL_KILL_SWITCH: 1
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@b3da7d513f663344c9eb3f054b62e764f678a9d5 # v5.70.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -125,7 +125,7 @@ jobs:
     env:
       OTEL_KILL_SWITCH: 1
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@b3da7d513f663344c9eb3f054b62e764f678a9d5 # v5.70.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -176,7 +176,7 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@b3da7d513f663344c9eb3f054b62e764f678a9d5 # v5.70.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -229,7 +229,7 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@b3da7d513f663344c9eb3f054b62e764f678a9d5 # v5.70.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -315,7 +315,7 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@b3da7d513f663344c9eb3f054b62e764f678a9d5 # v5.70.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
@@ -453,7 +453,7 @@ jobs:
       actions: write
       issues: write
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@b3da7d513f663344c9eb3f054b62e764f678a9d5 # v5.70.0
         env:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}

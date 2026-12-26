@@ -21,7 +21,7 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@b3da7d513f663344c9eb3f054b62e764f678a9d5 # v5.70.0
         with:
           secrets_to_redact: '${{ github.token }}
 
@@ -43,7 +43,7 @@ jobs:
         run: |
           gh extension install github/gh-aw
           gh aw compile --approve
-      - uses: plengauer/opentelemetry-github/actions/instrument/deploy-local@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/deploy-local@b3da7d513f663344c9eb3f054b62e764f678a9d5 # v5.70.0
         with:
           github_token: ${{ steps.broker.outputs.token }}
           job_level_instrumentation_exclude: 'Refresh Demos,Test Package Repositories,Shell,GitHub,Workflow Example,Experiment'
