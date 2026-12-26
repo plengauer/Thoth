@@ -1402,6 +1402,7 @@ jobs:
             printf '  %s:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: %s/actions/instrument/job@main\n        env:\n          OTEL_SAME: %s\n          OTEL_DIFFERENT: %s\n          OTEL_STEP_CONTEXT: %s\n' \
               "$job" "$GITHUB_REPOSITORY" "$d{{ secrets.FOO }}" "$job" "$d{{ matrix.foo }}" >> "$RUNNER_TEMP/deploy-minimize/test.yml"
           done
+          printf 'name: Excluded\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    env:\n      TRACEPARENT: foo\n    steps:\n      - run: echo hello\n' | tee "$RUNNER_TEMP/deploy-excluded.yml" > "$RUNNER_TEMP/deploy-minimize/excluded.yml"
       - uses: ./actions/instrument/deploy-local
         with:
           workflows_directory: ${{ runner.temp }}/deploy-minimize
@@ -1411,7 +1412,9 @@ jobs:
           check_suite_level_instrumentation: false
           repository_level_instrumentation: false
           job_level_instrumentation_copilot: false
+          job_level_instrumentation_exclude: Excluded
       - run: |
+          diff "$RUNNER_TEMP/deploy-excluded.yml" "$RUNNER_TEMP/deploy-minimize/excluded.yml"
           file="$RUNNER_TEMP/deploy-minimize/test.yml"
           cat "$file"
           [ "$(yq '.env | keys | join(",")' "$file")" = OTEL_SAME ]
