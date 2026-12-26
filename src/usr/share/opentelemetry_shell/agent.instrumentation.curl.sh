@@ -113,7 +113,7 @@ _otel_pipe_curl_stderr() {
       local ip="$(\printf '%s' "$line" | \cut -d ' ' -f 6 | \tr -d '()')"
       local port="$(\printf '%s' "$line" | \cut -d ' ' -f 8 | \tr -d '()')"
     fi
-    if \[ -n "$span_handle" ] && (_otel_string_starts_with "$line" "* shutting down connection " || _otel_string_starts_with "$line" "* closing connection " || (_otel_string_starts_with "$line" "* Connection " && _otel_string_ends_with "$line" " left intact") || _otel_string_starts_with "$line" "* Connected to " || _otel_string_starts_with "$line" "* processing: " || (\[ "$is_receiving" = 1 ] && _otel_string_starts_with "$line" "> ") ); then
+    if \[ -n "$span_handle" ] && (_otel_string_starts_with "$line" "* shutting down connection " || _otel_string_starts_with "$line" "* closing connection " || _otel_string_starts_with "$line" "* Closing connection" || (_otel_string_starts_with "$line" "* Connection " && _otel_string_ends_with "$line" " left intact") || _otel_string_starts_with "$line" "* Connected to " || _otel_string_starts_with "$line" "* processing: " || (\[ "$is_receiving" = 1 ] && _otel_string_starts_with "$line" "> ") ); then
       local time_end="$(\date +%s.%N)"
       if \[ -n "$response_code" ]; then
         \echo "END" >"$span_handle_file_forward"
@@ -498,7 +498,7 @@ _otel_curl_record_api_response_llm_openai() {
     if \[ "${status_code%"${status_code#?}"}" = "2" ]; then
       process_stdout=1
       \cat "$stdout" &
-      \tee "$stdout" | \jq '[ .object // "null", .id // "null", .model // "null", .system_fingerprint // "null", .service_tier // "null", .temperature // "null", .top_k // "null", .top_p // "null", .frequency_penalty // "null", .presence_penalty // "null", .usage.prompt_tokens // .usage.input_tokens // "null", .usage.completion_tokens // .usage.output_tokens // "null", ( if .object == "response" then ( .incomplete_details.reason // (if .status == "completed" then "stop" else .status end) // "null" ) else ( [ .choices[]? | select(.finish_reason != null) | .finish_reason ] | if length > 0 then join(",") else "null" end ) end ), ( . | tojson | @base64 ) ] | @tsv' -c -r --unbuffered | while IFS="$(\printf '\t')" read -r object id model system_fingerprint service_tier temperature top_k top_p frequency_penalty presence_penalty prompt_tokens completion_tokens finish_reasons response_base64; do
+      \tee "$stdout" | { \jq '[ .object // "null", .id // "null", .model // "null", .system_fingerprint // "null", .service_tier // "null", .temperature // "null", .top_k // "null", .top_p // "null", .frequency_penalty // "null", .presence_penalty // "null", .usage.prompt_tokens // .usage.input_tokens // "null", .usage.completion_tokens // .usage.output_tokens // "null", ( if .object == "response" then ( .incomplete_details.reason // (if .status == "completed" then "stop" else .status end) // "null" ) else ( [ .choices[]? | select(.finish_reason != null) | .finish_reason ] | if length > 0 then join(",") else "null" end ) end ), ( . | tojson | @base64 ) ] | @tsv' -c -r --unbuffered || \cat >/dev/null; } | while IFS="$(\printf '\t')" read -r object id model system_fingerprint service_tier temperature top_k top_p frequency_penalty presence_penalty prompt_tokens completion_tokens finish_reasons response_base64; do
         case "$object" in
           'response' | 'response.chunk')
             local operation_name=chat
