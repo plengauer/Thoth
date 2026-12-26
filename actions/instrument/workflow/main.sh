@@ -389,7 +389,7 @@ jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .cr
       } <"$file"
       echo "Content-Type: $content_type" >>"$headers"
       [ -n "$content_encoding" ] && echo "Content-Encoding: $content_encoding" >>"$headers"
-      echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_SIGNAL_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' >>"$headers"
+      printf '%b' "$(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_SIGNAL_HEADERS" | tr ',' '\n' | grep -v '^$' | sed -e 's/\\/\\\\/g' -e '/=.*[^ ] .*[^ ]/!s/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g' -e 's/=/: /')" >>"$headers"
       tail -n +3 "$file" | curl -s --fail --retry 8 "$OTEL_EXPORTER_OTLP_SIGNAL_ENDPOINT" --header @"$headers" --data-binary @-
       rm "$headers"
     }
