@@ -29,7 +29,7 @@ _otel_propagate_curl() {
       export LD_PRELOAD="$LD_PRELOAD:$OLD_LD_PRELOAD"
     fi
   fi
-  if _otel_string_contains "$(_otel_dollar_star "$@")" " -v "; then local is_verbose=1; else local is_verbose=0; fi
+  if _otel_curl_is_verbose "$@"; then local is_verbose=1; else local is_verbose=0; fi
   local api="$(_otel_curl_guess_api "$@")"
   if \[ -n "$api" ]; then
     local span_handle_forward="$(\mktemp -u -p "$_otel_shell_pipe_dir" opentelemetry_shell_$$.span_handle_forward.curl.pipe.XXXXXXXXXX)"
@@ -256,6 +256,23 @@ _otel_pipe_curl_stderr() {
   done
   if \[ "$terminated" = 0 ]; then \echo "TERMINATE" >"$span_handle_file_forward"; fi
   if \[ -n "$span_handle" ]; then otel_span_end "$span_handle"; fi
+}
+
+_otel_curl_is_verbose() {
+  while \[ "$#" -gt 0 ]; do
+    case "$1" in
+      --verbose) return 0 ;;
+      --*) ;;
+      -*v*)
+        case "${1%%v*}" in
+          -*[!aBfgGiIjJklLMnNOpqRsSVZ012346#:]*) ;;
+          *) return 0 ;;
+        esac
+        ;;
+    esac
+    shift
+  done
+  return 1
 }
 
 _otel_curl_guess_api() {
