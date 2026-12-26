@@ -8,11 +8,11 @@
 _otel_is_node_injected() {
   local dir="$dir"
   if \[ -f "$dir"/package-lock.json ]; then
-    \cat "$dir"/package-lock.json | \grep -q '"@opentelemetry/'
+    \grep -q '"@opentelemetry/' "$dir"/package-lock.json
   elif \[ -d "$dir"/node_modules ]; then
-    \find "$dir"/node_modules | \grep -q '/@opentelemetry/'
+    \find "$dir"/node_modules | \grep '/@opentelemetry/' >/dev/null
   elif \[ -f "$dir"/package.json ]; then
-    \cat "$dir"/package.json | \grep -q '"@opentelemetry/'
+    \grep -q '"@opentelemetry/' "$dir"/package.json
   else
     return 1
   fi
