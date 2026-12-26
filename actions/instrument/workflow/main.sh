@@ -447,7 +447,7 @@ jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .cr
   otel_counter_observe "$job_duration_counter_handle" "$observation_handle"
 
   job_span_handle="$(otel_span_start @"$job_started_at" SERVER "$job_name")"
-  otel_span_attribute_typed "$job_span_handle" string cicd.pipeline.run_id="$job_id"
+  otel_span_attribute_typed "$job_span_handle" string cicd.pipeline.run.id="$job_id"
   otel_span_attribute_typed "$job_span_handle" string cicd.pipeline.name="$job_name"
   otel_span_attribute_typed "$job_span_handle" string cicd.pipeline.action.name=RUN
   otel_span_attribute_typed "$job_span_handle" string cicd.pipeline.run.url.full="$link"/job/"$job_id"
@@ -593,9 +593,9 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
   step_span_name="${step_name,,}"
   case "$step_name" in 'Run '*) step_span_name=run ;; *) ;; esac
   step_span_handle="$(otel_span_start @"$step_started_at" INTERNAL "${action_name:-$step_span_name}")"
-  otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.id="$step_number"
+  otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.run.id="$step_number"
   otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.name="$step_name"
-  otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.url.full="$link"/job/"$job_id"'#'step:"$step_number":1
+  otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.run.url.full="$link"/job/"$job_id"'#'step:"$step_number":1
   otel_span_attribute_typed "$step_span_handle" string github.actions.type=step
   otel_span_attribute_typed "$step_span_handle" string github.actions.url.full="$link"/job/"$job_id"'#'step:"$step_number":1
   otel_span_attribute_typed "$step_span_handle" string github.actions.step.name="$step_name"
