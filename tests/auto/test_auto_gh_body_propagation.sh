@@ -21,7 +21,9 @@ done
 request() { printf '* Request to https://api.github.com%s\n> %s %s HTTP/1.1\n> Host: api.github.com\n\n< HTTP/1.1 %s OK\n\n' "$2" "$1" "$2" "$3" >&2; }
 # all GraphQL requests have the same path, the header is not one of gh, it is for the test to find the span of the request
 graphql() { printf '* Request to https://api.github.com/graphql\n> POST /graphql HTTP/1.1\n> Host: api.github.com\n> X-Test-Field: %s\n\nGraphQL query:\n\n%s Name($input: Input!) {\n  %s(input: $input) { id }\n}\nGraphQL variables: {"input":"mutation createIssue("}\n\n< HTTP/2.0 200 OK\n\n{}\n\n' "$2" "$1" "$2" >&2; }
-case "$1 $2" in
+command="$1 $2"
+if [ "$command" = 'release create' ] && [ "$3" = v2.0.0 ]; then command='release upload-then-publish'; fi
+case "$command" in
   'issue create') graphql query repository && graphql mutation createIssue && graphql mutation updateProjectV2ItemFieldValue ;;
   'issue comment') graphql query repository && graphql mutation addComment ;;
   'issue close') graphql query repository && if [ -n "$body" ]; then graphql mutation addComment; fi && graphql mutation closeIssue ;;
@@ -31,6 +33,10 @@ case "$1 $2" in
   'release create')
     request POST /repos/octocat/hello-world/releases/generate-notes 200
     request POST /repos/octocat/hello-world/releases 201
+    ;;
+  'release upload-then-publish')
+    request POST /repos/octocat/hello-world/releases 201
+    request PATCH /repos/octocat/hello-world/releases/1 200
     ;;
   'release edit')
     request GET /repos/octocat/hello-world/releases/tags/v1.0.0 200
@@ -73,6 +79,8 @@ assert_context "gh release create v1.0.1 --generate-notes" '' "$($TEST_SHELL aut
 assert_context "gh release create v1.0.2 --generate-notes --notes given" given "$($TEST_SHELL auto/gh.sh release create v1.0.2 --generate-notes --notes given)" /repos/octocat/hello-world/releases
 assert_context "gh api repos/octocat/hello-world/releases -f tag_name=v1.0.3 -F generate_release_notes=true" '' "$($TEST_SHELL auto/gh.sh api repos/octocat/hello-world/releases -f tag_name=v1.0.3 -F generate_release_notes=true)" /repos/octocat/hello-world/releases
 assert_context "gh api repos/octocat/hello-world/issues -f title=title -f body=hello" hello "$($TEST_SHELL auto/gh.sh api repos/octocat/hello-world/issues -f title=title -f body=hello)" /repos/octocat/hello-world/issues
+# with assets, gh creates a draft first and publishes it with a PATCH, which is the request that triggers the workflows
+assert_context "gh release create v2.0.0 $dir/body --notes assets" assets "$($TEST_SHELL auto/gh.sh release create v2.0.0 "$dir/body" --notes assets)" /repos/octocat/hello-world/releases/1
 # gh release edit first looks the release up by its tag, the context is the one of the PATCH that writes the notes
 assert_context "gh release edit v1.0.0 --notes edited" edited "$($TEST_SHELL auto/gh.sh release edit v1.0.0 --notes edited)" /repos/octocat/hello-world/releases/1
 \printf '{"title":"title","body":"hello"}' >"$dir/input.json"

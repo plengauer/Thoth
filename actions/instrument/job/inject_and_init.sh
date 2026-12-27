@@ -506,7 +506,13 @@ resolve_caller_context() {
       if [ "$(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" = synchronize ]; then cache_keys="$(context_cache_key content push "refs/heads/$(jq -r '.pull_request.head.ref // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)" "$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"; fi
       ;;
     pull_request_review) body_path=.review.body actions='submitted edited' ;;
-    release) body_path=.release.body actions='published created released prereleased edited' ;;
+    release)
+      body_path=.release.body actions='published created released prereleased edited'
+      # whoever publishes a draft does not write its body, so it registers its context for the release, see the gh and node.js instrumentations
+      if [[ ' published created released prereleased ' == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
+        cache_keys="$(context_cache_key release published "$(jq -r '.release.id // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"$'\n'"$(context_cache_key release published "$(jq -r '.release.tag_name // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)")"
+      fi
+      ;;
     discussion) body_path=.discussion.body actions='created edited' ;;
   esac
   if [ -n "$event_thing" ] && [[ "$event_number" =~ ^[0-9]+$ ]]; then
@@ -537,7 +543,7 @@ resolve_caller_context() {
     sudo rmdir /tmp/opentelemetry_shell.github.context 2>/dev/null || true
     [ -z "${caller_traceparent:-}${caller_b3:-}" ] || break
   done <<<"$cache_keys"
-  if [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
+  if [ -z "${caller_traceparent:-}${caller_b3:-}" ] && [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
     # context comments are only ever appended, so the last one in the body is the most recent one, see the gh and node.js instrumentations
     # this is the last comment rather than the last line, because generated release notes are put after a given body, so there it comes first
     context_comment="$(jq -r "$body_path // empty" "$GITHUB_EVENT_PATH" 2>/dev/null | grep -oE '<!-- (traceparent|tracestate|b3|baggage)=[^>]* -->' | tail -n 1 | tr ' ' '\n' || true)"
