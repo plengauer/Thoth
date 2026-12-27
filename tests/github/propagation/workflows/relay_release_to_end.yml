@@ -1,0 +1,12 @@
+name: Relay release to end
+on:
+  release:
+    types:
+      - published
+jobs:
+  observe-release:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RELEASE_NAME: ${{ github.event.release.name }}
+        run: echo "release $RELEASE_NAME published"

@@ -36,6 +36,7 @@ problems="$(jq -r --arg level "$level" '
         kind: ((f("span.kind") // "") | tostring | ascii_downcase),
         type: f("github.actions.type"),
         event: f("github.actions.event.name"),
+        ref: f("github.actions.event.ref.name"),
         conclusion: f("github.actions.conclusion"),
         method: (f("http.request.method") // ""),
         path: (f("url.path") // "")
@@ -62,7 +63,11 @@ problems="$(jq -r --arg level "$level" '
       { name: "Relay push to api commit",                         event: "push",                jobs: ["commit"] },
       { name: "Relay api commit to end",                          event: "push",                jobs: ["finish"] },
       { name: "Relay api commit to plain push",                   event: "push",                jobs: ["plain-push"] },
-      { name: "Relay plain push to end",                          event: "push",                jobs: ["observe-latest", "warm-slim", "observe-slim"] }
+      { name: "Relay plain push to end",                          event: "push",                jobs: ["observe-latest", "warm-slim", "observe-slim"] },
+      { name: "Relay push to release",                            event: "push",                jobs: ["release"] },
+      # one run per release, "ref" is the tag of the release, which is the same as its name here
+      { name: "Relay release to end",      ref: "relay-assets",   event: "release",             jobs: ["observe-release"] },
+      { name: "Relay release to end",      ref: "relay-draft",    event: "release",             jobs: ["observe-release"] }
     ] as $workflows
   | ($workflows | map(.jobs[]) | unique) as $jobnames
   | ($S | map(select((.type == "workflow" and (.name | startswith("Relay "))) or (.type == "job" and ([.name] | inside($jobnames)))))) as $R
@@ -93,7 +98,11 @@ problems="$(jq -r --arg level "$level" '
       { from: "Relay push to api commit",                       to: "Relay api commit to end",                        job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
       # nothing but plain git commands in a run step (the credentials for the cache come from the job level instrumentation), the end has one job per runner type
       { from: "Relay push to api commit",                       to: "Relay api commit to plain push",                 job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
-      { from: "Relay api commit to plain push",                 to: "Relay plain push to end",                        job: "plain-push",          exact: false }
+      { from: "Relay api commit to plain push",                 to: "Relay plain push to end",                        job: "plain-push",          exact: false },
+      { from: "Relay api commit to plain push",                 to: "Relay push to release",                          job: "plain-push",          exact: false },
+      # the parent must be the request that publishes the release, not the one that creates the draft
+      { from: "Relay push to release",                          to: "Relay release to end",     ref: "relay-assets",   job: "release",             exact: false, request: "PATCH /releases/[0-9]+" },
+      { from: "Relay push to release",                          to: "Relay release to end",     ref: "relay-draft",    job: "release",             exact: false, request: "PATCH /releases/[0-9]+" }
     ] as $edges
   # at the level low the steps are not instrumented (OTEL_GITHUB_INJECT_STEP=FALSE, decorate_action.sh runs the step bare), and the context
   # is injected by the instrumented gh/git/curl calls within the steps. So only the workflow run hop (the workflow span parents to the
@@ -110,8 +119,9 @@ problems="$(jq -r --arg level "$level" '
 
       # all workflow spans and job spans are present, and correct
       ( $workflows[] as $w
-        | ($S | map(select(.type == "workflow" and .name == $w.name))) as $ws
-        | if ($ws | length) != 1 then "workflow span \"\($w.name)\": expected exactly 1, found \($ws | length)"
+        | ($S | map(select(.type == "workflow" and .name == $w.name and ($w.ref == null or .ref == $w.ref)))) as $ws
+        | (if $w.ref == null then $w.name else "\($w.name)\" of \"\($w.ref)" end) as $title
+        | if ($ws | length) != 1 then "workflow span \"\($title)\": expected exactly 1, found \($ws | length)"
           else
             $ws[0] as $x
             | (if $x.event != $w.event then "workflow span \"\($w.name)\": expected event \($w.event), found \($x.event)" else empty end),
@@ -129,7 +139,7 @@ problems="$(jq -r --arg level "$level" '
               )
           end
       ),
-      ( $S | map(select(.type == "workflow" and (.name | startswith("Relay ")) and ([.name] | inside($workflows | map(.name)) | not)))
+      ( $S | map(select(.type == "workflow" and (.name | startswith("Relay ")) and (. as $x | $workflows | any(.name == $x.name and (.ref == null or .ref == $x.ref)) | not)))
         | .[] | "unexpected workflow span \"\(.name)\"" ),
       ( $R | map(select(.type == "job")) | map(select(.parent == "" or $by[.parent] == null or $by[.parent].type != "workflow"))
         | .[] | "job span \"\(.name)\" is not a child of a workflow span" ),
@@ -166,11 +176,11 @@ problems="$(jq -r --arg level "$level" '
       # the propagation points
       ( $edges[] | select($connected or .exact) as $e
         | ($S | map(select(.type == "workflow" and .name == $e.from))) as $from
-        | ($S | map(select(.type == "workflow" and .name == $e.to))) as $to
+        | ($S | map(select(.type == "workflow" and .name == $e.to and ($e.ref == null or .ref == $e.ref)))) as $to
         | if ($from | length) != 1 or ($to | length) != 1 then empty
           else
             $from[0] as $f | $to[0] as $t
-            | "propagation \"\($e.from)\" -> \"\($e.to)\"" as $label
+            | ("propagation \"\($e.from)\" -> \"\($e.to)\"" + (if $e.ref == null then "" else " of \"\($e.ref)\"" end)) as $label
             | if $t.parent == "" then "\($label): workflow span has no parent"
               elif $by[$t.parent] == null then "\($label): parent span of the workflow span does not exist"
               elif $e.exact then (if $t.parent != $f.id then "\($label): expected the workflow span of the triggering run as parent" else empty end)
