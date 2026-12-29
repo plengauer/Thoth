@@ -1,6 +1,9 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Helper to print a link to a trace, used by all GitHub instrumentations.
+# It derives the link from the configured export endpoint for backends it knows, and prints nothing otherwise.
+
 print_trace_link() {
   local endpoint="${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-${OTEL_EXPORTER_OTLP_ENDPOINT:-http://localhost:4318}}"
   case "$endpoint" in

@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments scripts and commands started as child processes with a POSIX shell (sh, ash, dash, ...).
+# These shells offer no convenient hook, so it writes a temporary script that loads the agent and then runs
+# the original script or command, and starts the shell with that instead.
+
 # sh => sh
 # sh -E => sh -E
 # sh -x ./script.sh foo bar => ... its complicated ...
@@ -17,21 +21,22 @@ _otel_inject_shell_args_with_copy() {
   shift
   # options and script or command string
   while \[ "$#" -gt 0 ]; do
-    if \[ "${no_more_options:-0}" != 1 ] && _otel_string_starts_with "$1" -; then
+    if \[ "${no_more_options:-0}" != 1 ] && { _otel_string_starts_with "$1" - || _otel_string_starts_with "$1" +; }; then
       case "$1" in
         --) local no_more_options=1 ;;
+        --rcfile | --init-file | -o | +o | -O | +O)
+          _otel_escape_arg "$1"
+          \echo -n " "
+          shift
+          if \[ "$#" = 0 ]; then break; fi
+          _otel_escape_arg "$1"
+          \echo -n " "
+          ;;
         --*)
           _otel_escape_arg "$1"
           \echo -n " "
           ;;
         -*file)
-          _otel_escape_arg "$1"
-          \echo -n " "
-          shift
-          _otel_escape_arg "$1"
-          \echo -n " "
-          ;;
-        -o)
           _otel_escape_arg "$1"
           \echo -n " "
           shift
@@ -78,7 +83,7 @@ _otel_inject_shell_args_with_copy() {
     \echo ". otel.sh"
     \echo "\set -- $(_otel_escape_args "$@")"
   } >>"$temporary_script"
-  if \[ "$is_script" -eq 1 ]; then \cat "$command"; else \echo "$command"; fi | if \[ "${OTEL_SHELL_CONFIG_INSTRUMENT_ABSOLUTE_PATHS:-FALSE}" = TRUE ]; then \awk '{
+  if \[ "$is_script" -eq 1 ]; then \cat "$command"; else \printf '%s\n' "$command"; fi | if \[ "${OTEL_SHELL_CONFIG_INSTRUMENT_ABSOLUTE_PATHS:-FALSE}" = TRUE ]; then \awk '{
       gsub(/^[ \t]+/, "", $0);
       if ($1 ~ /^\//) {
         print "_otel_inject " $0;

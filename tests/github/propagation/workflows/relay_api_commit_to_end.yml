@@ -1,0 +1,12 @@
+name: Relay api commit to end
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/api.txt
+jobs:
+  finish:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "api commit $GITHUB_SHA"

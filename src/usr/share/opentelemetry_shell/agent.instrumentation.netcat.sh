@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments netcat, both when connecting and when listening.
+# It creates spans around connections and wraps handlers of incoming ones. If the traffic turns out to be HTTP,
+# it parses requests and responses on the fly to propagate context and to add the usual HTTP attributes.
+
 # write | netcat 127.0.0.1 8080 | read
 # netcat -l -p 8080 | read
 # netcat -l -p 8080 -e respond

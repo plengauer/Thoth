@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Connects GitHub Agentic Workflows, which have their own telemetry, to our trace.
+# When it detects their setup, it hands over trace context and exporter configuration in the way they expect it,
+# so that their spans end up in the same trace and backend.
+
 if \[ "${GITHUB_ACTIONS:-false}" = true ]; then
   # GITHUB_ACTION is the step id if the step has one (gh-aw compiles it with `id: setup`), so also identify the setup action by its repository and path
   _otel_aw_setup_action=false

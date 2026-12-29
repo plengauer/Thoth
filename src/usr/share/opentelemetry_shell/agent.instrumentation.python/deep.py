@@ -1,3 +1,7 @@
+# Runs in front of python applications, put there by the python instrumentation.
+# It makes the trace context of the calling shell the current one, and replaces the functions that start processes,
+# so that commands run in an instrumented shell and receive the currently active trace context.
+
 import os
 # required to re-inject the environment into child processes
 import subprocess  # nosec B404

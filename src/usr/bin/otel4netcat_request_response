@@ -1,3 +1,8 @@
 #!/bin/sh -e
+
+# Runs netcat with instrumentation, just like otel4netcat (also available as otel4netcat_http).
+# It additionally promises that the traffic follows a request/response protocol like HTTP,
+# which allows the instrumentation to look into it.
+
 export OTEL_SHELL_CONFIG_NETCAT_ASSUME_REQUEST_RESPONSE=TRUE
 exec otel4netcat "$@"

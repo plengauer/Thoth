@@ -1,3 +1,7 @@
+// A java agent that instruments the subprocesses a java application starts.
+// It intercepts the creation of processes and rewrites the command to run in an instrumented shell
+// that receives the currently active trace context.
+
 import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.matcher.ElementMatchers;

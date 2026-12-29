@@ -1,2 +1,5 @@
 #!/bin/sh -e
+# Runs before the Alpine package is upgraded.
+# It translates the arguments to what the Debian script expects. The build appends that script, which does all the work.
+
 set -- upgrade "$@"

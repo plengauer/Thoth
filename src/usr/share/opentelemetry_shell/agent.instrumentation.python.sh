@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments python applications, no matter if started as script, module, command, or via stdin.
+# It puts additional code in front of the application that continues the trace and instruments subprocesses.
+# If deep injection is enabled, it also starts the application with the auto-instrumentation of OpenTelemetry.
+
 _otel_python_call_resources() {
   if \[ "${OTEL_DISABLE_RESOURCE_DETECTION:-FALSE}" = TRUE ]; then
     OTEL_EXPERIMENTAL_RESOURCE_DETECTORS="${OTEL_EXPERIMENTAL_RESOURCE_DETECTORS:-otel,process,host,os,aws_ec2,aws_ecs,aws_eks,aws_elastic_beanstalk,aws_lambda,azure_aks,azure_app_service,azure_functions,azure_vm,gcp}" _otel_call "$@" # docker and kubernetes cant be loaded like that
@@ -59,10 +63,7 @@ if __name__ == '__main__':
       local python_path="$(\printf '%s' "$python_path" | \tr ':' '\n' | \grep -vE '^/usr/share/opentelemetry_shell/agent.instrumentation.python/' | \tr '\n' ':')"
     fi
     if \[ "${my_code_source:-}" = stdin ]; then
-      {
-        \cat /usr/share/opentelemetry_shell/agent.instrumentation.python/deep.py
-        \cat
-      } | OTEL_SHELL_COMMANDLINE_OVERRIDE="$cmdline" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE="0" OTEL_SHELL_AUTO_INJECTED=TRUE PYTHONPATH="$python_path" OTEL_BSP_MAX_EXPORT_BATCH_SIZE=1 OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS="${OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS:-system.*}" _otel_python_call "$@" || local exit_code="$?"
+      _otel_python_inject_code | OTEL_SHELL_COMMANDLINE_OVERRIDE="$cmdline" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE="0" OTEL_SHELL_AUTO_INJECTED=TRUE PYTHONPATH="$python_path" OTEL_BSP_MAX_EXPORT_BATCH_SIZE=1 OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS="${OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS:-system.*}" _otel_python_call "$@" || local exit_code="$?"
     else
       OTEL_SHELL_COMMANDLINE_OVERRIDE="$cmdline" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE="0" OTEL_SHELL_AUTO_INJECTED=TRUE PYTHONPATH="$python_path" OTEL_BSP_MAX_EXPORT_BATCH_SIZE=1 OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS="${OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS:-system.*}" _otel_python_call "$@" || local exit_code="$?"
     fi
@@ -105,16 +106,20 @@ _otel_inject_opentelemetry_instrument() {
     \eval "set -- $(_otel_python_inject_args "$@")"
     if \[ "${_otel_python_code_source:-}" = stdin ]; then
       unset _otel_python_code_source
-      {
-        \cat /usr/share/opentelemetry_shell/agent.instrumentation.python/deep.py
-        \cat
-      } | OTEL_SHELL_COMMANDLINE_OVERRIDE="$cmdline" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE="0" OTEL_SHELL_AUTO_INJECTED=TRUE OTEL_BSP_MAX_EXPORT_BATCH_SIZE=1 OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS="${OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS:-system.*}" _otel_python_call "$@"
+      _otel_python_inject_code | OTEL_SHELL_COMMANDLINE_OVERRIDE="$cmdline" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE="0" OTEL_SHELL_AUTO_INJECTED=TRUE OTEL_BSP_MAX_EXPORT_BATCH_SIZE=1 OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS="${OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS:-system.*}" _otel_python_call "$@"
     else
       OTEL_SHELL_COMMANDLINE_OVERRIDE="$cmdline" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE="0" OTEL_SHELL_AUTO_INJECTED=TRUE OTEL_BSP_MAX_EXPORT_BATCH_SIZE=1 OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS="${OTEL_PYTHON_SYSTEM_METRICS_EXCLUDED_METRICS:-system.*}" _otel_python_call "$@"
     fi
   else
     _otel_call "$@"
   fi
+}
+
+_otel_python_inject_code() {
+  \cat /usr/share/opentelemetry_shell/agent.instrumentation.python/deep.py
+  \printf '%s' 'exec("""'
+  \sed 's/[\\"]/\\&/g'
+  \printf '%s\n' '""")'
 }
 
 _otel_python_inject_args() {
@@ -140,8 +145,7 @@ _otel_python_inject_args() {
       \echo -n ' '
       local arg="$1"
       shift
-      _otel_escape_arg "$(\cat /usr/share/opentelemetry_shell/agent.instrumentation.python/deep.py)
-$arg"
+      _otel_escape_arg "$(\printf '%s' "$arg" | _otel_python_inject_code)"
       _otel_python_command="$arg"
       _otel_python_code_source=cmdline
     elif \[ "$arg" = -m ]; then

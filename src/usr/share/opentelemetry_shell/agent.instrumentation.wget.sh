@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments wget by creating a client span and metrics for every HTTP request.
+# It propagates context via request headers and follows the log output of wget to fill in details like the address,
+# status, and headers of requests and responses, including redirects.
+
 # wget -O - https://www.google.at => wget -O - https://www.google.at '--header=traceparent: 00-XXXXXX-01'
 
 _otel_propagate_wget() {

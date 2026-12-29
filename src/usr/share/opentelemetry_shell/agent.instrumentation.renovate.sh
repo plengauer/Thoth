@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments Renovate, which has its own tracing.
+# When it detects that it runs as part of Renovate, it configures that tracing like ours
+# and enables deep injection, so that both end up in the same trace.
+
 if _otel_string_contains "$(_otel_resolve_command_self)" /usr/local/bin/renovate || _otel_string_contains "$(_otel_resolve_command_self)" /usr/local/sbin/renovate; then # renovate looks at some very specific env vars to enable tracing
   \export OTEL_SHELL_CONFIG_INJECT_DEEP=TRUE
   \export OTEL_SHELL_CONFIG_INSTRUMENT_ABSOLUTE_PATHS=TRUE

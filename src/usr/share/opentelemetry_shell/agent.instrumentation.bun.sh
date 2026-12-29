@@ -1,10 +1,11 @@
 #!/bin/false
 # shellcheck shell=bash
 
-# Bun is not node, but it is (mostly) compatible with it: it understands --require (an alias for --preload), it loads the same CommonJS files, and it implements child_process.
-# That means we can re-use the files and node_modules of the node instrumentation as they are.
-# Bun reports the node version it is compatible with, so the resources are selected by that version rather than by the version of bun itself.
-# Note that bun does not honor NODE_OPTIONS, so the options have to be injected into the command line.
+# Instruments bun applications by preloading the same JavaScript as the node.js instrumentation.
+# It selects the resources by the node.js version that bun claims to be compatible with,
+# and injects them via the command line.
+
+# bun does not honor NODE_OPTIONS, so the options have to be injected into the command line
 
 _otel_inject_bun_args() {
   while ! \[ "$1" = bun ] && ! \[ "$1" = "\\bun" ] && ! _otel_string_ends_with "$1" /bun; do

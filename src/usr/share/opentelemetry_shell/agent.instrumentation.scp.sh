@@ -1,6 +1,9 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments the connections scp opens to copy files.
+# It tells scp to use an instrumented ssh, so that the ssh instrumentation takes care of spans and context.
+
 # scp ./file.txt user@host.example.com:/tmp/ => OTEL4SH_PREFIX_COMMAND=ssh scp -S otel4sh ./file.txt user@host.example.com:/tmp/
 # scp -S /opt/ssh ./file.txt host:/tmp/ => OTEL4SH_PREFIX_COMMAND=/opt/ssh scp -S otel4sh ./file.txt host:/tmp/
 # scp only accepts an executable (not a command string) via -S and has no environment variable to override it,

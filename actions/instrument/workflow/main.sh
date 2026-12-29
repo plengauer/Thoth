@@ -1,4 +1,10 @@
 #!/bin/bash
+
+# The workflow-level instrumentation, exports a completed workflow run from the outside.
+# It reads the run with its jobs, steps, logs, and artifacts from the GitHub API, and rebuilds it as trace, logs,
+# and metrics. Jobs with job-level instrumentation report on their own and are not duplicated. They share their context
+# as artifacts, so that everything ends up in one trace. Telemetry they could not export themselves is forwarded.
+
 set -e
 
 . ../shared/github.sh
@@ -153,9 +159,10 @@ best_effort_context_from_body() {
   best_effort_context_save "$(sed -n 's/^traceparent=//p' <<<"$body" | head -n 1)" "$(sed -n 's/^tracestate=//p' <<<"$body" | head -n 1)" "$(sed -n 's/^b3=//p' <<<"$body" | head -n 1)"
 }
 best_effort_caller_context() {
-  local event head_sha created_at pull_requests things keys context key
+  local event head_sha head_branch created_at pull_requests things keys context key
   event="$(jq <"$workflow_json" -r '.event // empty')"
   head_sha="$(jq <"$workflow_json" -r '.head_sha // empty')"
+  head_branch="$(jq <"$workflow_json" -r '.head_branch // empty')"
   created_at="$(jq <"$workflow_json" -r '.created_at // .run_started_at // empty')"
   pull_requests="$(jq <"$workflow_json" -r '[.pull_requests[]?.number | tostring] | join(" ")')"
   case "$event" in
@@ -201,7 +208,13 @@ best_effort_caller_context() {
     done >>"$keys" || true
   fi
   case "$event" in
-    push | pull_request | pull_request_target | dynamic) [ -z "$head_sha" ] || printf '%s\n' "$(best_effort_context_key content push "$head_sha")" >>"$keys" ;;
+    push | pull_request | pull_request_target | dynamic)
+      if [ -n "$head_sha" ] && [ -n "$head_branch" ]; then
+        printf '%s\n' "$(best_effort_context_key content push "refs/heads/$head_branch" "$head_sha")" >>"$keys"
+        # the name of a pushed tag is reported as the branch of the run
+        [ "$event" != push ] || printf '%s\n' "$(best_effort_context_key content push "refs/tags/$head_branch" "$head_sha")" >>"$keys"
+      fi
+      ;;
   esac
   local candidates
   candidates="$(cat "$keys")"
@@ -333,7 +346,7 @@ fi
 otel_span_activate "$workflow_span_handle"
 [ -z "${INPUT_DEBUG}" ] || echo "span workflow $TRACEPARENT $(jq <"$workflow_json" -r .name)" >&2
 if [ "$(jq <"$workflow_json" .conclusion -r)" = failure ]; then otel_span_error "$workflow_span_handle"; fi
-echo ::notice title=Observability Information::"Trace ID: $(echo "$TRACEPARENT" | cut -d - -f 2), Span ID: $(echo "$TRACEPARENT" | cut -d - -f 3), Trace Deep Link: $(print_trace_link "$workflow_started_at" || echo unavailable) , GitHub Workflow Run: $link/attempts/$(jq <"$workflow_json" -r .run_attempt)"
+echo ::notice title=Observability Information::"Trace ID: $(echo "$TRACEPARENT" | cut -d - -f 2), Span ID: $(echo "$TRACEPARENT" | cut -d - -f 3), Trace Deep Link: $(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="${INTERNAL_OTEL_TRACE_LINK_ENDPOINT:-${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}}" print_trace_link "$workflow_started_at" || echo unavailable) , GitHub Workflow Run: $link/attempts/$(jq <"$workflow_json" -r .run_attempt)"
 otel_span_end "$workflow_span_handle" @"$workflow_ended_at"
 
 jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .created_at, .started_at, .completed_at, .name] | @tsv' | while IFS=$'\t' read -r TRACEPARENT job_id job_conclusion job_created_at job_started_at job_completed_at job_name; do

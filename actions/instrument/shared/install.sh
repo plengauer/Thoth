@@ -1,4 +1,9 @@
 #!/bin/sh -e
+
+# Installs everything the GitHub instrumentations need on the runner.
+# This includes some common tools and the package itself, either the one that belongs to the version of the action,
+# or a custom one. If one way to get the package fails, it falls back to another.
+
 export GITHUB_ACTION_REPOSITORY="${GITHUB_ACTION_REPOSITORY:-"$GITHUB_REPOSITORY"}"
 
 ensure_installed() { for item in "$@"; do type "${item%%;*}" 1>/dev/null 2>/dev/null || echo "${item#*;}"; done | sort -u | xargs -r sudo apt-get -o Dpkg::Options::=--force-unsafe-io -y install; }

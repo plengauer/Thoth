@@ -1,3 +1,7 @@
+// Preloaded into node.js applications that already bring their own OpenTelemetry SDK.
+// It does not add any instrumentation, it only makes the trace context of the calling shell the root context,
+// so that the spans of the application end up in the same trace.
+
 const opentelemetry_api = require('@opentelemetry/api');
 const context_async_hooks = require("@opentelemetry/context-async-hooks");
 const semver = require("semver");

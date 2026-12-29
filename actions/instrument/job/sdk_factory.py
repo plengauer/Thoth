@@ -1,3 +1,7 @@
+# Speeds up the start of SDK processes within a GitHub job.
+# Every instrumented script needs its own SDK process, and loading it takes a while.
+# So this loads the SDK only once, waits for requests on a named pipe, and forks a ready-to-use SDK process for each.
+
 import sys
 import os
 

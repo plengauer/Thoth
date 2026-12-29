@@ -1,4 +1,9 @@
 #!/bin/sh -e
+
+# Handles a single incoming connection of a listening netcat (available as otel4netcat_handler).
+# Netcat starts it instead of the original handler. It creates a span for the connection and runs the original handler
+# instrumented within. If the traffic is declared to be request/response based, it also continues the trace of the caller.
+
 . otelapi.sh
 handler_command_string="_otel_inject $(_otel_escape_args "$@")"
 netcat_command_string="$OTEL_SHELL_NETCAT_COMMAND"

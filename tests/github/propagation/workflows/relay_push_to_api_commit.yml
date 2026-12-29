@@ -1,0 +1,24 @@
+name: Relay push to api commit
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/relay.txt
+jobs:
+  commit:
+    runs-on: ubuntu-latest
+    steps:
+      # creates the commit via the api (tree, commit, ref update) like renovate does it with an app token, so no git push happens at all
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = 'heads/main';
+            const head = (await github.rest.git.getRef({ owner, repo, ref })).data.object.sha;
+            const base = (await github.rest.git.getCommit({ owner, repo, commit_sha: head })).data.tree.sha;
+            const tree = await github.rest.git.createTree({ owner, repo, base_tree: base, tree: [ { path: 'trigger/api.txt', mode: '100644', type: 'blob', content: process.env.GITHUB_RUN_ID + '\n' } ] });
+            const commit = await github.rest.git.createCommit({ owner, repo, message: 'relay via api', tree: tree.data.sha, parents: [ head ] });
+            await github.rest.git.updateRef({ owner, repo, ref, sha: commit.data.sha });
+            console.log('pushed commit ' + commit.data.sha);

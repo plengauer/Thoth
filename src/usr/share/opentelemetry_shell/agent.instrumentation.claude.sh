@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments Claude Code, which has its own telemetry.
+# It enables that telemetry, configures it like ours, and passes on the trace context.
+# It also registers a wrapper for the shell tool, so that commands started by the model are instrumented as well.
+
 _otel_inject_claude() {
   local cmdline
   cmdline="$(_otel_dollar_star "$@")"

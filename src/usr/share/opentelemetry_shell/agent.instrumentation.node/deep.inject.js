@@ -1,3 +1,7 @@
+// Preloaded into node.js applications to instrument the subprocesses they start.
+// It replaces the functions that create child processes, so that commands run in an instrumented shell
+// and receive the currently active trace context. It also loads the GitHub and Renovate specific extensions.
+
 const process = require('process');
 const child_process = require('child_process');
 const _spawn = child_process.spawn;
@@ -14,6 +18,7 @@ delete process.env.OTEL_SHELL_AUTO_INJECTED;
 if (process.platform != 'linux') return;
 
 require('./deep.github.js');
+try { require('./deep.renovate.js'); } catch (err) { /* never break the application because of propagation */ }
 
 child_process.spawn = function(command, args, options) {
   return otel_spawn(command, args, options, _spawn);

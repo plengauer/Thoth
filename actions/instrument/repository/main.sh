@@ -1,4 +1,9 @@
 #!/bin/bash
+
+# The repository-level instrumentation, exports metrics about the repository itself.
+# It runs on repository events like pushes, pull requests, and reviews, reads the event and the GitHub API,
+# and records metrics like the number of changes, branches, and contributors, or how long changes take to get merged.
+
 set -e
 export OTEL_PROPAGATORS=tracecontext
 if [ -n "${INPUT_DEBUG:-}" ]; then cat "$GITHUB_EVENT_PATH" >&2; fi

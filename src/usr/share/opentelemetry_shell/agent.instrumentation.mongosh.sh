@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments mongosh, the MongoDB shell, by creating a client span for every database operation in its scripts.
+# It finds out about server and database from arguments and connection strings, and recognizes operations
+# and collections by looking at the script. Errors are extracted from the output of the client.
+
 # mongosh mongodb://db.example.com/shop --eval 'db.orders.find({status: "open"})' => span "find orders" (CLIENT, db.system.name=mongodb, server.address=db.example.com)
 
 _otel_trace_mongosh() {

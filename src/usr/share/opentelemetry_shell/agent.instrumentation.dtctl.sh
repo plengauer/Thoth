@@ -1,6 +1,9 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments dtctl, the command line tool for Dynatrace.
+# It switches on the extended observability that dtctl offers on its own.
+
 _otel_inject_dtctl() {
   (
     \export DTCTL_EXTENDED_OBSERVABILITY=1

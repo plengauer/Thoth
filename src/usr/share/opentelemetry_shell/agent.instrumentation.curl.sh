@@ -1,6 +1,11 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments curl by creating a client span and metrics for every HTTP request.
+# It propagates context via request headers and follows the verbose output of curl to fill in details like the address,
+# status, and headers of requests and responses, including redirects.
+# Calls to well-known LLM APIs additionally get the generative AI attributes, like model, token usage, and messages.
+
 # curl -v https://www.google.at => curl -v https://www.google.at -H 'traceparent: 00-XXXXXX-01'
 
 _otel_propagate_curl() {

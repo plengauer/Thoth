@@ -1,6 +1,9 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments applets that are called explicitly via busybox.
+# It runs the applet from within an instrumented busybox shell, so that it is treated like any other command.
+
 _otel_inject_busybox() {
   if \[ "$#" -gt 0 ] && _otel_string_starts_with "$1" -; then
     _otel_call "$@"

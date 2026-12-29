@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments bash scripts and commands started as child processes.
+# It rewrites the call so that the new bash loads the agent first and then runs the original script, command, or stdin,
+# while keeping options, arguments, and the visible command line as they were.
+
 # bash => bash
 # bash -E => bash -E
 # bash -x ./script.sh foo bar => bash -x -c '. /otel.sh; . ./script.sh "$@"' ./my_script.sh foo bar
@@ -16,21 +20,22 @@ _otel_inject_shell_args_with_c_flag() {
   # options and script or command string
   local found_inner=0
   while \[ "$#" -gt 0 ]; do
-    if \[ "${no_more_options:-0}" != 1 ] && _otel_string_starts_with "$1" -; then
+    if \[ "${no_more_options:-0}" != 1 ] && { _otel_string_starts_with "$1" - || _otel_string_starts_with "$1" +; }; then
       case "$1" in
         --) local no_more_options=1 ;;
+        --rcfile | --init-file | -o | +o | -O | +O)
+          _otel_escape_arg "$1"
+          \echo -n " "
+          shift
+          if \[ "$#" = 0 ]; then break; fi
+          _otel_escape_arg "$1"
+          \echo -n " "
+          ;;
         --*)
           _otel_escape_arg "$1"
           \echo -n " "
           ;;
         -*file)
-          _otel_escape_arg "$1"
-          \echo -n " "
-          shift
-          _otel_escape_arg "$1"
-          \echo -n " "
-          ;;
-        -o)
           _otel_escape_arg "$1"
           \echo -n " "
           shift

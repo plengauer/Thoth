@@ -1,3 +1,7 @@
+// A java agent that keeps traces of gradle builds together.
+// The gradle client hands the actual build over to a daemon, which usually runs already and cannot know the context.
+// This agent hooks into the communication of both to create spans and to carry the trace context across.
+
 import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.matcher.ElementMatchers;

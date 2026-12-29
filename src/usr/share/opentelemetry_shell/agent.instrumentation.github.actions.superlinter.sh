@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments the super-linter action, which runs lots of linters in parallel.
+# When it detects that it runs as part of the action, it patches the scripts in the container,
+# so that the individual linters are visible in the trace.
+
 if \[ "${GITHUB_ACTIONS:-false}" = true ] && \[ "${GITHUB_ACTION_REPOSITORY:-}" = super-linter/super-linter ] && \[ -d /action/lib/ ] && ! \[ -r /action/lib/.otel ]; then
   \touch /action/lib/.otel
   # \export OTEL_SHELL_CONFIG_OBSERVE_SUBPROCESSES=FALSE

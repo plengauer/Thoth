@@ -1,6 +1,10 @@
 #!/bin/false
 # shellcheck shell=bash
 
+# Instruments the containers that GitHub Agentic Workflows start with docker compose.
+# It patches the compose file right before it is used, to mount the agent, to pass trace context and configuration,
+# and to wrap the entrypoints.
+
 if \[ "${GITHUB_ACTIONS:-false}" = true ] && \[ "${GITHUB_AW:-false}" = true ] && \type yq 1>/dev/null 2>/dev/null; then
   _otel_inject_docker_compose_up() {
     local compose_file=""
