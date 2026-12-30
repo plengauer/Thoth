@@ -2,7 +2,7 @@ name: Relay script merge to gh merge
 on:
   push:
     branches:
-      - main
+      - relay-merge-target
     paths:
       - trigger/script_merge.txt
 jobs:
@@ -26,7 +26,7 @@ jobs:
           git add trigger/gh_merge.txt
           git commit --message "relay gh merge"
           git push --set-upstream origin "$branch"
-          gh pr create --base main --head "$branch" --title "Relay gh merge $GITHUB_RUN_ID" --body "Created by Relay script merge to gh merge"
+          gh pr create --base relay-merge-target --head "$branch" --title "Relay gh merge $GITHUB_RUN_ID" --body "Created by Relay script merge to gh merge"
           # GitHub computes in the background whether a new pull request can be merged, and rejects merging it until then
           attempt=1
           until gh pr merge "$branch" --squash; do

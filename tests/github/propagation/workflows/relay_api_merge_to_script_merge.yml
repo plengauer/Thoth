@@ -2,7 +2,7 @@ name: Relay api merge to script merge
 on:
   push:
     branches:
-      - main
+      - relay-merge-target
     paths:
       - trigger/api_merge.txt
 jobs:
@@ -16,10 +16,10 @@ jobs:
           script: |
             const { owner, repo } = context.repo;
             const branch = 'relay-script-merge-' + process.env.GITHUB_RUN_ID;
-            const head = (await github.rest.git.getRef({ owner, repo, ref: 'heads/main' })).data.object.sha;
+            const head = (await github.rest.git.getRef({ owner, repo, ref: 'heads/relay-merge-target' })).data.object.sha;
             await github.rest.git.createRef({ owner, repo, ref: 'refs/heads/' + branch, sha: head });
             await github.rest.repos.createOrUpdateFileContents({ owner, repo, branch, path: 'trigger/script_merge.txt', message: 'relay script merge', content: Buffer.from(process.env.GITHUB_RUN_ID + '\n').toString('base64') });
-            const pull_number = (await github.rest.pulls.create({ owner, repo, base: 'main', head: branch, title: 'Relay script merge ' + process.env.GITHUB_RUN_ID, body: 'Created by Relay api merge to script merge' })).data.number;
+            const pull_number = (await github.rest.pulls.create({ owner, repo, base: 'relay-merge-target', head: branch, title: 'Relay script merge ' + process.env.GITHUB_RUN_ID, body: 'Created by Relay api merge to script merge' })).data.number;
             // GitHub computes in the background whether a new pull request can be merged, and rejects merging it until then
             for (let attempt = 1; ; attempt++) {
               try {

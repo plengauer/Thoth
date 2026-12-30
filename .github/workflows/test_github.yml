@@ -1793,6 +1793,7 @@ jobs:
           STEPS_RESOLVE_CONFIG_OUTPUTS_REPOSITORY: ${{ steps.resolve-config.outputs.repository }}
         run: |
           repository="$STEPS_RESOLVE_CONFIG_OUTPUTS_USER/$STEPS_RESOLVE_CONFIG_OUTPUTS_REPOSITORY"
+          stalled=0
           for _ in $(seq 120); do
             runs="$(gh run list --repo "$repository" --limit 100 --json workflowName,status,conclusion)"
             echo "$runs" | jq -r '.[] | [.workflowName, .status, .conclusion] | @tsv'
@@ -1814,9 +1815,17 @@ jobs:
             # one export per workflow with more than one job
             [ "$(echo "$runs" | jq '[.[] | select(.workflowName == "OpenTelemetry" and .status == "completed")] | length')" -ge "$(echo "$EXPECTED_EXPORTED_WORKFLOWS" | tr '|' '\n' | wc -l)" ] || complete=false
             [ "$complete" = false ] || break
+            # nothing is left that could continue the chain, a workflow was never triggered
+            if echo "$runs" | jq -e 'all(.[]; .status == "completed")' > /dev/null; then stalled=$((stalled + 1)); else stalled=0; fi
+            [ "$stalled" -lt 10 ] || break
             sleep 30
           done
           [ "$complete" = true ] && exit 0
+          echo '::error::The chain did not complete'
+          echo "$EXPECTED_WORKFLOWS" | tr '|' '\n' | while IFS= read -r name; do
+            echo "$runs" | jq -r --arg name "$name" '[.[] | select(.workflowName == $name and .status == "completed")] | length | select(. != 1) | "\($name): expected exactly 1 completed run, found \(.)"'
+          done
+          gh pr list --repo "$repository" --state all --json number,state,mergeable,baseRefName,headRefName || true
           # diagnostics, the test repository is deleted afterwards
           gh api "repos/$repository/branches" --jq '.[].name' || true
           gh run list --repo "$repository" --workflow relay_issue_close_to_renovate.yml --limit 1 --json databaseId --jq '.[].databaseId' | while read -r run_id; do

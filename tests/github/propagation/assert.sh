@@ -99,7 +99,7 @@ problems="$(jq -r --arg level "$level" '
       { from: "Relay push to api commit",                       to: "Relay api commit to plain push",                 job: "commit",              exact: false, request: "PATCH /git/refs/.+" },
       { from: "Relay api commit to plain push",                 to: "Relay plain push to end",                        job: "plain-push",          exact: false },
       { from: "Relay api commit to plain push",                 to: "Relay plain push to api merge",                  job: "plain-push",          exact: false },
-      # merging a branch pushes a commit to the base branch that is created by GitHub, by merging directly via the api, or a pull request via github-script and gh
+      # merging a branch pushes a commit to the base branch (not main, see the workflow) that is created by GitHub, by merging directly via the api, or a pull request via github-script and gh
       { from: "Relay plain push to api merge",                  to: "Relay api merge to script merge",                job: "merge-api",           exact: false, request: "POST /merges" },
       { from: "Relay api merge to script merge",                to: "Relay script merge to gh merge",                 job: "merge-script",        exact: false, request: "PUT /pulls/[0-9]+/merge" },
       { from: "Relay script merge to gh merge",                 to: "Relay gh merge to end",                          job: "merge-gh",            exact: false, request: "POST /graphql" }

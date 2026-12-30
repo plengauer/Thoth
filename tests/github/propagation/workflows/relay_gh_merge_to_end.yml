@@ -2,7 +2,7 @@ name: Relay gh merge to end
 on:
   push:
     branches:
-      - main
+      - relay-merge-target
     paths:
       - trigger/gh_merge.txt
 jobs:
