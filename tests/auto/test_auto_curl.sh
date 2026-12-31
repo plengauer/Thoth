@@ -78,3 +78,11 @@ assert_equals "200" "$(\echo "$span" | jq -r '.attributes."http.response.status_
 # assert_not_equals null "$(\echo "$span" | jq -r '.attributes."http.response.header.content-type"')" # bing often doesnt reply with content-type header
 assert_not_equals null "$(\echo "$span" | jq -r '.attributes."network.peer.address"')"
 assert_not_equals null "$(\echo "$span" | jq -r '.attributes."network.peer.port"')"
+
+$TEST_SHELL auto/curl.sh -H 'Cookie: session=secret' 'http://www.google.com/?cookie'
+
+span="$(resolve_span '.attributes."url.query" == "cookie"')"
+assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.header.host"')"
+assert_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.header.cookie"')"
+assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.response.header.content-type"')"
+assert_equals "null" "$(\echo "$span" | jq -r '.attributes."http.response.header.set-cookie"')"
