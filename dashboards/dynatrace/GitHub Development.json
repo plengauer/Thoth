@@ -1,0 +1,142 @@
+{
+  "version": 21,
+  "variables": [
+    {
+      "version": 2,
+      "key": "Repository",
+      "type": "query",
+      "visible": true,
+      "editable": true,
+      "input": "timeseries sum(github.actions.jobs), by: { github.repository.name }\n| summarize distinctRepositoryNames = collectDistinct(github.repository.name)\n| expand distinctRepositoryNames\n| sort distinctRepositoryNames",
+      "multiple": true,
+      "defaultValue": [
+        "3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*"
+      ]
+    },
+    {
+      "version": 2,
+      "key": "Branch",
+      "type": "query",
+      "visible": true,
+      "editable": true,
+      "input": "timeseries sum(github.actions.jobs), filter: { in(github.repository.name, array($Repository)) }, by: { github.actions.event.ref.name }\n| summarize distinctRepositoryNames = collectDistinct(github.actions.event.ref.name)\n| expand distinctRepositoryNames\n| sort distinctRepositoryNames",
+      "multiple": true,
+      "defaultValue": [
+        "3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*"
+      ]
+    }
+  ],
+  "tiles": {
+    "35": {
+      "type": "markdown",
+      "content": "![](https://avatars.githubusercontent.com/u/44036562?s=200&v=4)"
+    },
+    "50": {
+      "title": "Contributors",
+      "type": "data",
+      "query": "timeseries max(vcs.contributor.count), filter: { in(github.repository.name, $Repository) }",
+      "visualization": "lineChart",
+      "visualizationSettings": {
+        "chartSettings": {
+          "leftYAxisSettings": {
+            "label": "%",
+            "isLabelVisible": true
+          },
+          "xAxisLabel": "timeframe",
+          "xAxisScaling": "analyzedTimeframe",
+          "colorPalette": "swamps",
+          "fieldMapping": {
+            "leftAxisValues": [
+              "C",
+              "max(vcs.contributor.count)"
+            ],
+            "timestamp": "timeframe"
+          },
+          "curve": "smooth",
+          "legend": {
+            "hidden": true
+          }
+        },
+        "dataMapping": {
+          "displayedFields": [
+            "github.api.resource",
+            "max(vcs.contributor.count)"
+          ]
+        },
+        "coloring": {
+          "colorRules": [
+            {
+              "field": "DT.name",
+              "comparator": "= *value*",
+              "value": "",
+              "type": "string",
+              "colorMode": "color-palette",
+              "colorPalette": "swamps"
+            }
+          ]
+        },
+        "autoSelectVisualization": false
+      },
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "51": {
+      "type": "data",
+      "title": "Repositories",
+      "query": "timeseries sum(vcf.repository.count)",
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      },
+      "visualizationSettings": {
+        "autoSelectVisualization": true,
+        "table": {
+          "hideColumnsForLargeResults": true
+        }
+      },
+      "visualization": "table",
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      }
+    }
+  },
+  "layouts": {
+    "35": {
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 5
+    },
+    "50": {
+      "x": 14,
+      "y": 0,
+      "w": 10,
+      "h": 5
+    },
+    "51": {
+      "x": 4,
+      "y": 0,
+      "w": 10,
+      "h": 5
+    }
+  },
+  "importedWithCode": false,
+  "settings": {},
+  "annotations": []
+}

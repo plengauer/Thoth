@@ -91,6 +91,7 @@ _otel_netcat_parse_request() {
   local in_tracestate=""
   local in_b3=""
   local in_baggage=""
+  local content_length=""
   local line="$(\printf '%s' "$line" | _otel_binary_write | \tr -d '\r')"
   local protocol="$(\printf '%s' "$line" | \cut -sd ' ' -f 3)"
   local method="$(\printf '%s' "$line" | \cut -sd ' ' -f 1)"
@@ -100,14 +101,14 @@ _otel_netcat_parse_request() {
     local line="$(\printf '%s' "$line" | \tr -d '\r')"
     if \[ "${#line}" = 0 ]; then break; fi
     \echo "$line" >>"$headers"
+    local key="$(\printf '%s' "$line" | \cut -d ' ' -f 1 | \tr -d : | \tr '[:upper:]' '[:lower:]')"
+    local value="$(\printf '%s' "$line" | \cut -d ' ' -f 2-)"
+    if \[ "$key" = 'content-length' ]; then local content_length="$value"; fi
     if \[ "$is_server_side" = 1 ]; then
-      local key="$(\printf '%s' "$line" | \cut -d ' ' -f 1 | \tr -d : | \tr '[:upper:]' '[:lower:]')"
-      local value="$(\printf '%s' "$line" | \cut -d ' ' -f 2-)"
       if \[ "$key" = traceparent ]; then local in_traceparent="$value"; fi
       if \[ "$key" = tracestate ]; then local in_tracestate="$value"; fi
       if \[ "$key" = b3 ]; then local in_b3="$value"; fi
       if \[ "$key" = baggage ]; then local in_baggage="${in_baggage:+$in_baggage,}$value"; fi
-      if \[ "$key" = 'content-length' ]; then local content_length="$value"; fi
     fi
   done
   if { \[ -n "$in_traceparent" ] && _otel_propagator_enabled tracecontext; } || { \[ -n "$in_b3" ] && _otel_propagator_enabled b3; }; then
@@ -151,8 +152,8 @@ _otel_netcat_parse_request() {
     otel_span_attribute_typed "$span_handle" +string[1] http.request.header."$key"="$value"
   done <"$headers"
   \printf '\r\n'
-  if \[ -n "${length:-}" ]; then # TODO this should transparently pipe the entire request through, even if it is not in line with content-length (or content-length hasn't been set at all)
-    \head -c "$length"
+  if \[ -n "$content_length" ]; then # TODO this should transparently pipe the entire request through, even if it is not in line with content-length (or content-length hasn't been set at all)
+    \head -c "$content_length"
   fi
   \rm "$headers" 2>/dev/null
 }

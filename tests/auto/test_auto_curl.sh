@@ -84,3 +84,11 @@ for options in "-v" "--verbose" "-sv" "-vs"; do
   assert_not_equals "0" "$($TEST_SHELL auto/curl.sh http://www.google.com/ "$options" 2>&1 >/dev/null | \grep -c '^< ')"
 done
 assert_equals "0" "$($TEST_SHELL auto/curl.sh -s -H "x: -v " -o/dev/null http://www.google.com/ 2>&1 >/dev/null | \grep -c '^< ')"
+
+$TEST_SHELL auto/curl.sh -H 'Cookie: session=secret' 'http://www.google.com/?cookie'
+
+span="$(resolve_span '.attributes."url.query" == "cookie"')"
+assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.header.host"')"
+assert_equals "null" "$(\echo "$span" | jq -r '.attributes."http.request.header.cookie"')"
+assert_not_equals "null" "$(\echo "$span" | jq -r '.attributes."http.response.header.content-type"')"
+assert_equals "null" "$(\echo "$span" | jq -r '.attributes."http.response.header.set-cookie"')"
