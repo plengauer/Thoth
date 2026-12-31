@@ -134,6 +134,7 @@ _otel_gh_event_register() {
   local things=""
   local close_action=""
   local is_pr_command=0
+  local is_merge_command=0
   case "${2:-} ${3:-}" in
     'issue edit') local things=issue ;;
     'issue close') local things=issue close_action=closed ;;
@@ -141,7 +142,7 @@ _otel_gh_event_register() {
     'pr edit') local things=pr is_pr_command=1 ;;
     'pr close') local things=pr close_action=closed ;;
     'pr reopen') local things=pr close_action=reopened ;;
-    'pr merge') local things=pr close_action=closed ;;
+    'pr merge') local things=pr close_action=closed is_merge_command=1 ;;
     'pr ready') local things=pr close_action=ready_for_review ;;
     'release edit') local things=release ;;
     'api '*) local things=api ;;
@@ -188,7 +189,8 @@ _otel_gh_event_register() {
     esac
     if \[ -z "$field" ]; then
       case "$arg" in
-        --add-assignee | --remove-assignee | --add-label | --remove-label | --add-reviewer | --remove-reviewer | -R | --repo | -X | --method | -f | -F | --field | --raw-field | -t | --title | -b | --body | -B | --base | -m | --milestone | -c | --comment | -r | --reason | --body-file | -H | --header | --input | --jq | -q | -p | --project | --add-project | --remove-project | -s | --subject) local previous="$arg" ;;
+        -m | -r | -s) if \[ "$is_merge_command" = 0 ]; then local previous="$arg"; fi ;;
+        --add-assignee | --remove-assignee | --add-label | --remove-label | --add-reviewer | --remove-reviewer | -R | --repo | -X | --method | -f | -F | --field | --raw-field | -t | --title | -b | --body | -B | --base | --milestone | -c | --comment | --reason | --body-file | -H | --header | --input | --jq | -q | -p | --project | --add-project | --remove-project | --subject) local previous="$arg" ;;
         --tag | --target | --discussion-category | -n | --notes | --notes-file) if \[ "$things" = release ]; then local previous="$arg"; fi ;;
         --tag=*) local tag="${arg#*=}" ;;
         --draft=false) local publishes=1 ;;
