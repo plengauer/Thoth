@@ -8,6 +8,10 @@ import os
 import time
 from datetime import datetime, timezone
 
+# fall back to _OTEL_* for unset OTEL_* before the SDK and exporters read the environment
+for key in [key for key in os.environ if key.startswith('_OTEL_')]:
+    os.environ.setdefault(key[1:], os.environ[key])
+
 initialized_traces = False
 initialized_metrics = False
 initialized_logs = False
