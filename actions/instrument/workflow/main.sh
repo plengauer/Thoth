@@ -71,6 +71,10 @@ if [ "$INPUT_WORKFLOW_RUN_ID" != "$(jq <"$workflow_json" .id)" ] || [ "$INPUT_WO
 if [ "$(jq <"$workflow_json" -r .status)" != completed ]; then echo "::error ::Workflow not completed yet." && exit 1; fi
 echo "::endgroup::"
 
+echo "::group::Resolving Workflow Ref"
+workflow_head_ref="$(gh_head_ref "$(jq <"$workflow_json" -r .head_branch)" "$(jq <"$workflow_json" -r .head_sha)" "$(jq <"$workflow_json" -r .event)")"
+echo "::endgroup::"
+
 echo "::group::Resolving Workflow Name"
 workflow_name="$(gh_curl /actions/workflows/"$(jq <"$workflow_json" -r .workflow_id)" | jq -r .name)"
 echo "::endgroup::"
@@ -101,13 +105,14 @@ if jq -s -e 'any(.[]; .conclusion != "skipped" and (.started_at == null or .star
 fi
 if [ -r "$logs_zip" ] && unzip -t "$logs_zip" 1>/dev/null 2>/dev/null; then
   read_log_file() {
-    unzip -Z1 "$logs_zip" | grep '.txt$' | grep -E "$(printf '%s' "$1" | sed 's/[.[\(*^$+?{|]/\\\\&/g')" | xargs -d '\n' -r unzip -p "$logs_zip" | sed "s/^$(printf '\xef\xbb\xbf')//"
+    unzip -Z1 "$logs_zip" | grep '.txt$' | grep -E "^$(printf '%s' "$1" | sed 's/[.[\()*^$+?{|]/\\&/g')" | sed 's/[][*?\\]/\\&/g' | xargs -d '\n' -r unzip -p "$logs_zip" | sed "s/^$(printf '\xef\xbb\xbf')//"
   }
 else
   read_log_file() { true; }
   if [ "$(wc -c <"$logs_zip")" -ne 22 ] && [ -z "${INPUT___FINALLY_JOB_STATUS:-}" ]; then echo '::warning::Downloading logs failed, zip file was corrupt!'; fi
   rm -rf "$logs_zip"
 fi
+script_names="$(read_log_file '' | sed -n 's/^[^ ]* \x1b\[36;1m\(.*\)\x1b\[0m$/\1/p' | sort -u)"
 echo "::endgroup::"
 
 echo "::group::Determine Trace ID"
@@ -245,13 +250,12 @@ best_effort_caller_context() {
   done
   echo "No caller context found."
 }
-echo "::group::Determine Caller Context (best effort)"
+
 if [ -z "${OTEL_ID_GENERATOR_OVERRIDE_TRACEPARENT:-}" ] && ! [ -d "$workflow_run_dir"/caller.context ]; then
+  echo "::group::Determine Caller Context (best effort)"
   best_effort_caller_context || true
-else
-  echo "Not needed, job-level instrumentation resolved the trace."
+  echo "::endgroup::"
 fi
-echo "::endgroup::"
 
 echo "::group::Export"
 times_dir="$(mktemp -d)"
@@ -268,7 +272,7 @@ _otel_resource_attributes_process() {
   _otel_resource_attribute string github.repository.owner.name="$(jq <"$workflow_json" -r .repository.owner.login)"
   _otel_resource_attribute string github.actions.workflow.id="$(jq <"$workflow_json" -r .workflow_id)"
   _otel_resource_attribute string github.actions.workflow.name="$workflow_name"
-  _otel_resource_attribute string github.actions.workflow.ref="$(jq <"$workflow_json" -r .repository.owner.login)"/"$(jq <"$workflow_json" -r .repository.name)"/"$(jq <"$workflow_json" -r .path)"@refs/heads/"$(jq <"$workflow_json" -r .head_branch)"
+  _otel_resource_attribute string github.actions.workflow.ref="$(jq <"$workflow_json" -r .repository.owner.login)"/"$(jq <"$workflow_json" -r .repository.name)"/"$(jq <"$workflow_json" -r .path)"@"$workflow_head_ref"
   _otel_resource_attribute string github.actions.workflow.sha="$(jq <"$workflow_json" -r .head_sha)"
   printf '%s' "$repo_properties" | jq -r '.[] | select(.value != null and .value != "") | [.property_name, .value] | @tsv' | while IFS=$'\t' read -r key value; do
     _otel_resource_attribute string "github.repository.property.$key=$value"
@@ -302,7 +306,7 @@ link="${GITHUB_SERVER_URL:-https://github.com}"/"$(jq <"$workflow_json" -r .repo
 workflow_started_at="$(jq <"$workflow_json" -r .run_started_at)"
 workflow_ended_at="$(jq <"$jobs_json" -r '.completed_at | select(. != null and . != "")' | sort -r | head -n 1)"
 workflow_ended_at="${workflow_ended_at:-$(jq <"$workflow_json" -r '.updated_at // .run_started_at')}"
-last_log_timestamp="$(read_log_file '.txt' | cut -d ' ' -f 1 | sort | tail -n 1 || true)"
+last_log_timestamp="$(read_log_file '' | cut -d ' ' -f 1 | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+Z$' | sort | tail -n 1 || true)"
 if [ "$last_log_timestamp" '>' "$workflow_ended_at" ]; then workflow_ended_at="$last_log_timestamp"; fi
 
 observation_handle="$(otel_observation_create 1)"
@@ -313,7 +317,7 @@ otel_observation_attribute_typed "$observation_handle" string github.actions.wor
 otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$(jq <"$workflow_json" .actor.id)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$(jq <"$workflow_json" -r .actor.login)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$(jq <"$workflow_json" -r .event)"
-otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="refs/heads/$(jq <"$workflow_json" -r .head_branch)"
+otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$workflow_head_ref"
 otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$(jq <"$workflow_json" -r .head_branch)"
 otel_counter_observe "$workflow_run_counter_handle" "$observation_handle"
 
@@ -325,7 +329,7 @@ otel_observation_attribute_typed "$observation_handle" string github.actions.wor
 otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$(jq <"$workflow_json" .actor.id)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$(jq <"$workflow_json" -r .actor.login)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$(jq <"$workflow_json" -r .event)"
-otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="refs/heads/$(jq <"$workflow_json" -r .head_branch)"
+otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$workflow_head_ref"
 otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$(jq <"$workflow_json" -r .head_branch)"
 otel_counter_observe "$workflow_duration_counter_handle" "$observation_handle"
 
@@ -342,7 +346,7 @@ otel_span_attribute_typed "$workflow_span_handle" string github.actions.conclusi
 otel_span_attribute_typed "$workflow_span_handle" int github.actions.actor.id="$(jq <"$workflow_json" .actor.id)"
 otel_span_attribute_typed "$workflow_span_handle" string github.actions.actor.name="$(jq <"$workflow_json" -r .actor.login)"
 otel_span_attribute_typed "$workflow_span_handle" string github.actions.event.name="$(jq <"$workflow_json" -r .event)"
-otel_span_attribute_typed "$workflow_span_handle" string github.actions.event.ref="refs/heads/$(jq <"$workflow_json" -r .head_branch)"
+otel_span_attribute_typed "$workflow_span_handle" string github.actions.event.ref="$workflow_head_ref"
 otel_span_attribute_typed "$workflow_span_handle" string github.actions.event.ref.sha="$(jq <"$workflow_json" -r .head_sha)"
 otel_span_attribute_typed "$workflow_span_handle" string github.actions.event.ref.name="$(jq <"$workflow_json" -r .head_branch)"
 workflow_triggering_actor="$(jq <"$workflow_json" -r '.triggering_actor.login // empty')"
@@ -399,7 +403,7 @@ jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .cr
       } <"$file"
       echo "Content-Type: $content_type" >>"$headers"
       [ -n "$content_encoding" ] && echo "Content-Encoding: $content_encoding" >>"$headers"
-      echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_SIGNAL_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' >>"$headers"
+      printf '%b' "$(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_SIGNAL_HEADERS" | tr ',' '\n' | grep -v '^$' | sed -e 's/\\/\\\\/g' -e '/=.*[^ ] .*[^ ]/!s/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g' -e 's/=/: /')" >>"$headers"
       tail -n +3 "$file" | curl -s --fail --retry 8 "$OTEL_EXPORTER_OTLP_SIGNAL_ENDPOINT" --header @"$headers" --data-binary @-
       rm "$headers"
     }
@@ -409,7 +413,7 @@ jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .cr
   fi
   if [ "$job_started_at" '<' "$workflow_started_at" ] || jq <"$artifacts_json" -r .name | grep -q '^opentelemetry_job_'"$job_id"'$'; then continue; fi
   job_log_file="$(printf '%s' "${job_name//\//_}" | tr -d ':')"
-  last_log_timestamp="$(read_log_file "$job_log_file" | tail -n 1 | cut -d ' ' -f 1 || true)"
+  last_log_timestamp="$(read_log_file "$job_log_file"/ | tail -n 1 | cut -d ' ' -f 1 || true)"
   if [ -n "$last_log_timestamp" ] && [ "$last_log_timestamp" '>' "$job_completed_at" ]; then job_completed_at="$last_log_timestamp"; fi
 
   observation_handle="$(otel_observation_create "$(python3 -c "print(str(max(0, $(date -d "$job_completed_at" '+%s.%N') - $(date -d "$job_started_at" '+%s.%N'))))")")"
@@ -437,7 +441,7 @@ jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .cr
   otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$(jq <"$workflow_json" .actor.id)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$(jq <"$workflow_json" -r .actor.login)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$(jq <"$workflow_json" -r .event)"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="refs/heads/$(jq <"$workflow_json" -r .head_branch)"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$workflow_head_ref"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$(jq <"$workflow_json" -r .head_branch)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.name="$job_name"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.conclusion="$job_conclusion"
@@ -450,7 +454,7 @@ jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .cr
   otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$(jq <"$workflow_json" .actor.id)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$(jq <"$workflow_json" -r .actor.login)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$(jq <"$workflow_json" -r .event)"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="refs/heads/$(jq <"$workflow_json" -r .head_branch)"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$workflow_head_ref"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$(jq <"$workflow_json" -r .head_branch)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.name="$job_name"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.conclusion="$job_conclusion"
@@ -525,13 +529,13 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
     'Post '*) action_phase=post ;;
     'Set up job') action_phase=pre ;;
     'Complete job') action_phase=post ;;
-    *) ;;
+    *) unset action_phase ;;
   esac
   if [ -n "${action_phase:-}" ]; then
     action_name="${action_name#* }"
     action_name="${action_name#Run }"
   fi
-  if echo "$action_name" | grep -qE '^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*(@[^[:space:]]+)?$'; then
+  if echo "$action_name" | grep -qE '^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*(@[^[:space:]]+)?$' && ! printf '%s\n' "$script_names" | grep -qxF -- "$action_name"; then
     if _otel_string_contains "$action_name" @; then
       action_tag="${action_name##*@}"
       action_name="${action_name%%@*}"
@@ -548,7 +552,7 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
   otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$(jq <"$workflow_json" .actor.id)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$(jq <"$workflow_json" -r .actor.login)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$(jq <"$workflow_json" -r .event)"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="refs/heads/$(jq <"$workflow_json" -r .head_branch)"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$workflow_head_ref"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$(jq <"$workflow_json" -r .head_branch)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.name="$job_name"
   otel_observation_attribute_typed "$observation_handle" string github.actions.step.name="$step_name"
@@ -561,7 +565,7 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
   otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$(jq <"$workflow_json" .actor.id)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$(jq <"$workflow_json" -r .actor.login)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$(jq <"$workflow_json" -r .event)"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="refs/heads/$(jq <"$workflow_json" -r .head_branch)"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$workflow_head_ref"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$(jq <"$workflow_json" -r .head_branch)"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.name="$job_name"
   otel_observation_attribute_typed "$observation_handle" string github.actions.step.name="$step_name"
@@ -575,7 +579,7 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
     otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$(jq <"$workflow_json" .actor.id)"
     otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$(jq <"$workflow_json" -r .actor.login)"
     otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$(jq <"$workflow_json" -r .event)"
-    otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="refs/heads/$(jq <"$workflow_json" -r .head_branch)"
+    otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$workflow_head_ref"
     otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$(jq <"$workflow_json" -r .head_branch)"
     otel_observation_attribute_typed "$observation_handle" string github.actions.job.name="$job_name"
     otel_observation_attribute_typed "$observation_handle" string github.actions.step.name="$step_name"
@@ -590,7 +594,7 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
     otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$(jq <"$workflow_json" .actor.id)"
     otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$(jq <"$workflow_json" -r .actor.login)"
     otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$(jq <"$workflow_json" -r .event)"
-    otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="refs/heads/$(jq <"$workflow_json" -r .head_branch)"
+    otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$workflow_head_ref"
     otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$(jq <"$workflow_json" -r .head_branch)"
     otel_observation_attribute_typed "$observation_handle" string github.actions.job.name="$job_name"
     otel_observation_attribute_typed "$observation_handle" string github.actions.step.name="$step_name"

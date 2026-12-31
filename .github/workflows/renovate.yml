@@ -63,7 +63,6 @@ jobs:
         with:
           secrets_to_redact: |-
             ${{ github.token }}
-            ${{ github.token }}
       - id: broker
         uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
@@ -132,7 +131,6 @@ jobs:
         with:
           secrets_to_redact: |-
             ${{ github.token }}
-            ${{ github.token }}
       - id: broker
         uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
@@ -181,7 +179,7 @@ jobs:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
         with:
-          secrets_to_redact: '["${{ github.token }}","${{ github.token }}"]'
+          secrets_to_redact: '${{ github.token }}'
       - id: broker
         uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
@@ -234,7 +232,7 @@ jobs:
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
         with:
-          secrets_to_redact: '["${{ github.token }}","${{ github.token }}"]'
+          secrets_to_redact: '${{ github.token }}'
       - id: broker
         uses: plengauer/github-token-broker@dc6a7c95ca9b0508e71b780bd538a0eadedbf313 # v0.1.1
         with:
@@ -360,6 +358,14 @@ jobs:
       actions: read
       id-token: write
     steps:
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+        with:
+          secrets_to_redact: |-
+            ${{ github.token }}
+            ${{ secrets.DYNATRACE_MCP_TOKEN }}
       - run: |
           export DTCTL_INSTALL_DIR="$HOME"/.local/bin
           wget https://raw.githubusercontent.com/Dynatrace/dtctl/main/install.sh -O - | sh
