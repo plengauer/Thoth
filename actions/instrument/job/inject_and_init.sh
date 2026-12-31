@@ -436,7 +436,24 @@ fi
 echo "::endgroup::"
 
 echo "::group::Calculate Resource Attributes"
-export OTEL_RESOURCE_ATTRIBUTES=github.repository.id="$GITHUB_REPOSITORY_ID",github.repository.name="${GITHUB_REPOSITORY#*/}",github.repository.owner.id="$GITHUB_REPOSITORY_OWNER_ID",github.repository.owner.name="$GITHUB_REPOSITORY_OWNER",github.actions.workflow.ref="${INPUT___JOB_WORKFLOW_REF:-$GITHUB_WORKFLOW_REF}",github.actions.workflow.sha="${INPUT___JOB_WORKFLOW_SHA:-$GITHUB_WORKFLOW_SHA}",github.actions.workflow.name="$GITHUB_WORKFLOW",github.actions.workflow.caller.ref="$GITHUB_WORKFLOW_REF",github.actions.workflow.caller.sha="$GITHUB_WORKFLOW_SHA",github.actions.workflow.caller.name="$GITHUB_WORKFLOW"${OTEL_RESOURCE_ATTRIBUTES:+,$OTEL_RESOURCE_ATTRIBUTES}
+pull_request_head_ref="$(jq -r '.pull_request.head.ref // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+pull_request_head_sha="$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+if [ -n "$pull_request_head_ref" ]; then
+  export OTEL_GITHUB_REF=refs/heads/"$pull_request_head_ref" OTEL_GITHUB_REF_NAME="$pull_request_head_ref"
+else
+  export OTEL_GITHUB_REF="${GITHUB_REF:-}" OTEL_GITHUB_REF_NAME="${GITHUB_REF_NAME:-}"
+fi
+job_workflow_ref="${INPUT___JOB_WORKFLOW_REF:-$GITHUB_WORKFLOW_REF}"
+job_workflow_sha="${INPUT___JOB_WORKFLOW_SHA:-$GITHUB_WORKFLOW_SHA}"
+caller_workflow_ref="$GITHUB_WORKFLOW_REF"
+caller_workflow_sha="$GITHUB_WORKFLOW_SHA"
+case "$job_workflow_ref" in *@"$GITHUB_REF") job_workflow_ref="${job_workflow_ref%@"$GITHUB_REF"}@$OTEL_GITHUB_REF" ;; esac
+case "$caller_workflow_ref" in *@"$GITHUB_REF") caller_workflow_ref="${caller_workflow_ref%@"$GITHUB_REF"}@$OTEL_GITHUB_REF" ;; esac
+if [ -n "$pull_request_head_sha" ]; then
+  [ "$job_workflow_sha" != "$GITHUB_SHA" ] || job_workflow_sha="$pull_request_head_sha"
+  [ "$caller_workflow_sha" != "$GITHUB_SHA" ] || caller_workflow_sha="$pull_request_head_sha"
+fi
+export OTEL_RESOURCE_ATTRIBUTES=github.repository.id="$GITHUB_REPOSITORY_ID",github.repository.name="${GITHUB_REPOSITORY#*/}",github.repository.owner.id="$GITHUB_REPOSITORY_OWNER_ID",github.repository.owner.name="$GITHUB_REPOSITORY_OWNER",github.actions.workflow.ref="$job_workflow_ref",github.actions.workflow.sha="$job_workflow_sha",github.actions.workflow.name="$GITHUB_WORKFLOW",github.actions.workflow.caller.ref="$caller_workflow_ref",github.actions.workflow.caller.sha="$caller_workflow_sha",github.actions.workflow.caller.name="$GITHUB_WORKFLOW"${OTEL_RESOURCE_ATTRIBUTES:+,$OTEL_RESOURCE_ATTRIBUTES}
 [ -z "${INPUT___JOB_WORKFLOW_REPOSITORY:-}" ] || OTEL_RESOURCE_ATTRIBUTES="$OTEL_RESOURCE_ATTRIBUTES,github.actions.workflow.repository=$INPUT___JOB_WORKFLOW_REPOSITORY"
 [ -z "${INPUT___JOB_WORKFLOW_FILE_PATH:-}" ] || OTEL_RESOURCE_ATTRIBUTES="$OTEL_RESOURCE_ATTRIBUTES,github.actions.workflow.file_path=$INPUT___JOB_WORKFLOW_FILE_PATH"
 export OTEL_RESOURCE_ATTRIBUTES
@@ -692,8 +709,8 @@ root4job_end() {
   otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$GITHUB_ACTOR_ID"
   otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$GITHUB_ACTOR"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$GITHUB_EVENT_NAME"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="/refs/heads/$GITHUB_REF_NAME"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$GITHUB_REF_NAME"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$OTEL_GITHUB_REF"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$OTEL_GITHUB_REF_NAME"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.name="$GITHUB_JOB"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.environment="$GITHUB_JOB_ENVIRONMENT"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.conclusion="$conclusion"
@@ -705,8 +722,8 @@ root4job_end() {
   otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$GITHUB_ACTOR_ID"
   otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$GITHUB_ACTOR"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$GITHUB_EVENT_NAME"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="/refs/heads/$GITHUB_REF_NAME"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$GITHUB_REF_NAME"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$OTEL_GITHUB_REF"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$OTEL_GITHUB_REF_NAME"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.name="$GITHUB_JOB"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.environment="$GITHUB_JOB_ENVIRONMENT"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.conclusion="$conclusion"
