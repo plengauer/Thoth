@@ -138,7 +138,7 @@ case "$INPUT_EVENT_NAME" in
         observation_handle="$(otel_github_repository_observation_create -1)"
         otel_observation_attribute_typed "$observation_handle" string vcs.change.state=open
         otel_counter_observe "$vcs_change_count_handle" "$observation_handle"
-        if [ -n "$(jq <<<"$INPUT_EVENT_BODY" '.pull_request.merge_commit_sha // empty' -r)" ]; then
+        if [ "$(jq <<<"$INPUT_EVENT_BODY" .pull_request.merged -r)" = true ]; then
           observation_handle="$(otel_github_repository_observation_create "$duration_opened")"
           otel_observation_attribute_typed "$observation_handle" string vcs.ref.base.name="$base_ref"
           otel_observation_attribute_typed "$observation_handle" string vcs.ref.base.revision="$base_sha"
@@ -155,15 +155,9 @@ case "$INPUT_EVENT_NAME" in
         fi
         ;;
       reopened)
-        if [ -n "$(jq <<<"$INPUT_EVENT_BODY" '.pull_request.merge_commit_sha // empty' -r)" ]; then
-          observation_handle="$(otel_github_repository_observation_create -1)"
-          otel_observation_attribute_typed "$observation_handle" string vcs.change.state=merged
-          otel_counter_observe "$vcs_change_count_handle" "$observation_handle"
-        else
-          observation_handle="$(otel_github_repository_observation_create -1)"
-          otel_observation_attribute_typed "$observation_handle" string vcs.change.state=closed
-          otel_counter_observe "$vcs_change_count_handle" "$observation_handle"
-        fi
+        observation_handle="$(otel_github_repository_observation_create -1)"
+        otel_observation_attribute_typed "$observation_handle" string vcs.change.state=closed
+        otel_counter_observe "$vcs_change_count_handle" "$observation_handle"
         observation_handle="$(otel_github_repository_observation_create 1)"
         otel_observation_attribute_typed "$observation_handle" string vcs.change.state=open
         otel_counter_observe "$vcs_change_count_handle" "$observation_handle"
