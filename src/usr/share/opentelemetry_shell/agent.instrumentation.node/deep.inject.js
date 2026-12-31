@@ -33,7 +33,7 @@ function otel_spawn(command, args, options, original) {
     options = args;
     args = [];
   }
-  if (options && options.stdio && Array.isArray(options.stdio) && options.stdio.length > 3) return _spawn(command, args, options);
+  if (options && options.stdio && Array.isArray(options.stdio) && options.stdio.length > 3) return original(command, args, options);
   options = options ? options : {};
   options.env = options.env ? options.env : { ... process.env };
   const clean_command = command;
@@ -67,7 +67,7 @@ function otel_exec(command, options, callback, original) {
     callback = options;
     options = {};
   }
-  if (options && options.stdio && Array.isArray(options.stdio) && options.stdio.length > 3) return _exec(command, options, callback);
+  if (options && options.stdio && Array.isArray(options.stdio) && options.stdio.length > 3) return original(command, options, callback);
   const clean_command = command;
   if (command.includes('/')) command = '_otel_inject ' + command;
   options = options ? options : {};
