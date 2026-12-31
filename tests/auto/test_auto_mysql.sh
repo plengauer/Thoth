@@ -18,6 +18,7 @@ for i in 1 2 4 8 16 32; do
   if \mariadb -S "$socket" -uroot -e 'select 1' >/dev/null 2>&1; then break; fi
   \sleep "$i"
 done
+if ! \mariadb -S "$socket" -uroot -e 'select 1' >/dev/null; then \cat "$dir/mariadbd.log" >&2; exit 1; fi
 \mariadb -S "$socket" -uroot -e 'create database app; create table app.users (id int, name varchar(20)); insert into app.users values (7, "bob"), (8, "alice")'
 
 if \mysql --version | \grep -q MariaDB; then system=mariadb; else system=mysql; fi
