@@ -45,8 +45,8 @@ _otel_propagate_wget() {
     unset OTEL_SHELL_INJECT_HTTP_HANDLE_FILE
     unset OTEL_SHELL_INJECT_HTTP_SDK_PIPE
   fi
-  \wait "$stderr_pid" || true
   \rm "$stderr_pipe"
+  \wait "$stderr_pid" || true
   if \[ "$job_control" = 1 ]; then \set -m; fi
   return "$exit_code"
 }
@@ -112,7 +112,7 @@ _otel_pipe_wget_stderr() {
         otel_observation_attribute_typed "$observation_handle" int server.port="$port"
         otel_observation_attribute_typed "$observation_handle" string url.scheme="$protocol"
         otel_observation_attribute_typed "$observation_handle" string http.request.method=GET
-        otel_observation_attribute_typed "$observation_handle" int http.response.status_code="$response_code"
+        if \[ -n "$response_code" ]; then otel_observation_attribute_typed "$observation_handle" int http.response.status_code="$response_code"; fi
         otel_counter_observe "$http_client_request_duration_handle" "$observation_handle"
         local observation_handle="$(otel_observation_create "$(\python3 -c "print(str($time_end - $time_start))")")"
         otel_observation_attribute_typed "$observation_handle" string network.protocol.name="${protocol%s}"
@@ -151,10 +151,12 @@ _otel_pipe_wget_stderr() {
       otel_observation_attribute_typed "$observation_handle" string url.scheme="$protocol"
       otel_observation_attribute_typed "$observation_handle" string http.request.method=GET
       otel_counter_observe "$http_client_active_requests_handle" "$observation_handle"
-      if \[ -n "$span_handle_file" ]; then
-        while ! \[ -f "$span_handle_file" ]; do \sleep 1; done
-        local span_handle="$(\cat "$span_handle_file")"
-        \rm "$span_handle_file"
+      if \[ -n "$span_handle_file" ] && ! _otel_string_contains "$line" ' failed: '; then
+        while ! \[ -f "$span_handle_file" ] && \[ -p "$stderr_pipe" ]; do \sleep 1; done
+        if \[ -f "$span_handle_file" ]; then
+          local span_handle="$(\cat "$span_handle_file")"
+          \rm "$span_handle_file"
+        fi
       fi
       if \[ -z "$span_handle" ]; then
         local span_handle="$(otel_span_start CLIENT GET)"
@@ -162,6 +164,7 @@ _otel_pipe_wget_stderr() {
         otel_span_name "$span_handle" GET
       fi
       local time_start="$(\date +%s.%N)"
+      local response_code=""
       otel_span_attribute_typed "$span_handle" string network.protocol.name="${protocol%s}"
       otel_span_attribute_typed "$span_handle" string network.transport=tcp
       otel_span_attribute_typed "$span_handle" string network.peer.address="$ip"
