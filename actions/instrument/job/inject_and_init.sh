@@ -47,10 +47,10 @@ if [ -n "$INPUT___JOB_ID" ]; then
   echo "Resolved GitHub job id to $GITHUB_JOB_ID"
 else
   GITHUB_JOB_ID="$(gh_jobs "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" | jq --unbuffered -r '. | .jobs[] | [.id, .name] | @tsv' | sed 's/\t/ /g' | grep " $OTEL_SHELL_GITHUB_JOB"'$' | cut -d ' ' -f 1)"
-  if [ "$(printf '%s' "$GITHUB_JOB_ID" | wc -l)" -le 1 ]; then
+  if [ "$(printf '%s' "$GITHUB_JOB_ID" | wc -l)" -eq 0 ]; then
     echo "Guessing GitHub job id to be $GITHUB_JOB_ID" >&2
     export GITHUB_JOB_ID
-  else echo ::warning ::Could not guess GitHub job id.; fi
+  else GITHUB_JOB_ID=""; echo ::warning ::Could not guess GitHub job id.; fi
 fi
 if [ -n "${GITHUB_JOB_ID:-}" ]; then
   environment="$(gh_deployment_environment "$GITHUB_SHA" "$GITHUB_JOB_ID" 2>/dev/null || true)"
