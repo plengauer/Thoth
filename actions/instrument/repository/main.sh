@@ -201,14 +201,13 @@ case "$INPUT_EVENT_NAME" in
       [ -z "$base" ] || base="refs/heads/$base"
       [ "$base" != "$ref" ] || base=
     fi
-    if [ -n "$base" ]; then
+    if [ -n "$base" ] && gh_curl /compare/"$base"..."$(jq <<<"$INPUT_EVENT_BODY" '.head_commit.id // .after' -r)" >compare.json; then
       [ "${base#refs/tags/}" = "$base" ] && base_ref_type=branch || base_ref_type=tag
       [ "${ref#refs/tags/}" = "$ref" ] && ref_type=branch || ref_type=tag
       base_ref_name="${base#refs/heads/}"
       base_ref_name="${base_ref_name#refs/tags/}"
       ref_name="${ref#refs/heads/}"
       ref_name="${ref_name#refs/tags/}"
-      curl --no-progress-meter --fail --retry 16 --header "Authorization: Bearer $INPUT_GITHUB_TOKEN" "${GITHUB_API_URL:-https://api.github.com}"/repos/"$GITHUB_REPOSITORY"/compare/"$base"..."$ref" >compare.json
       vcs_ref_lines_delta_handle="$(otel_counter_create gauge vcs.ref.lines_delta '{line}' 'The number of lines added/removed in a ref (branch) relative to the base ref')"
       vcs_ref_revisions_delta_handle="$(otel_counter_create gauge vcs.ref.revisions_delta '{revision}' 'The number of revisions ahead/behind in a ref (branch) relative to the base ref')"
       vcs_ref_time_handle="$(otel_counter_create gauge vcs.ref.time 's' 'Time a ref (branch) created from the default branch (trunk) has existed')"
