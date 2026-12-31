@@ -47,7 +47,7 @@ _otel_is_docker_detach_option() {
     --detach) return 0 ;;
     --detach=true) return 0 ;;
     --detach=*) return 1 ;;
-    -*[!itd-]*) return 1 ;;
+    -*[!itdP-]*) return 1 ;;
     -*d*) return 0 ;;
     *) return 1 ;;
   esac

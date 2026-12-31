@@ -123,6 +123,10 @@ span="$(resolve_span '.name == "echo hello world 10" and .attributes."shell.comm
 assert_equals "SpanKind.INTERNAL" "$(\echo "$span" | \jq -r '.kind')"
 assert_not_equals null "$(\echo "$span" | \jq -r '.parent_id')"
 
+assert_equals 'a\b "c"' "$(python3 -c 'from __future__ import annotations
+print("a\\b \"c\"")')"
+assert_equals 'a\b "c"' "$(printf '%s\n' 'from __future__ import annotations' 'print("a\\b \"c\"")' | python3)"
+
 export OTEL_SHELL_CONFIG_INJECT_DEEP=TRUE
 echo "$TRACEPARENT"
 

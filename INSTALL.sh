@@ -29,7 +29,7 @@ extract_release_version() {
 }
 curl -L --no-progress-meter https://api.github.com/repos/plengauer/opentelemetry-shell/releases/latest | jq '.assets[]? | select(.name | endswith("'"$extension"'"))' | jq -s | case "$extension" in
   deb) jq 'if . | any(.name | endswith("_all.deb")) then .[] | select(.name | endswith("_'"$(arch | sed s/x86_64/amd64/g | sed s/aarch64/arm64/g | sed 's/le$/el/g')"'.deb")) else .[0] end' ;;
-  rpm) jq 'if . | any(.name | endswith(".noarch.rpm")) then .[] | select(.name | endswith("_'"$(arch)"'.rpm")) else .[0] end' ;;
+  rpm) jq 'if . | any(.name | endswith(".noarch.rpm")) then .[] | select(.name | endswith(".'"$(arch)"'.rpm")) else .[0] end' ;;
   apk) jq '.[0]' ;;
   *) echo "Here be dragons" >&2 ;;
 esac | jq -r '.browser_download_url // empty' | xargs -r wget -O "$package" || true

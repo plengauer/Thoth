@@ -94,6 +94,7 @@ _otel_pipe_curl_stderr() {
   local host=""
   local ip=""
   local port=""
+  local is_tls=0
   local response_code=""
   local is_receiving=1
   local terminated=0
@@ -104,7 +105,11 @@ _otel_pipe_curl_stderr() {
   local http_client_connection_duration_handle="$(otel_counter_create histogram http.client.connection.duration s '0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,30,60,120,300' 'The duration of the successfully established outbound HTTP connections')"
   local http_client_active_requests="$(otel_counter_create up_down_counter http.client.active_requests '{request}' 'Number of active HTTP requests')"
   while \read -r line; do
-    if _otel_string_starts_with "$line" "* Connected to "; then # * Connected to www.google.at (142.250.185.131) port 80
+    if _otel_string_starts_with "$line" "*   Trying "; then
+      local is_tls=0
+    elif _otel_string_starts_with "$line" "* SSL connection using "; then
+      local is_tls=1
+    elif _otel_string_starts_with "$line" "* Connected to "; then # * Connected to www.google.at (142.250.185.131) port 80
       local host="$(\printf '%s' "$line" | \cut -d ' ' -f 4)"
       local ip="$(\printf '%s' "$line" | \cut -d ' ' -f 5 | \tr -d '()')"
       local port="$(\printf '%s' "$line" | \cut -d ' ' -f 7)"
@@ -161,7 +166,7 @@ _otel_pipe_curl_stderr() {
       local time_start="$(\date +%s.%N)"
       local protocol="$(\printf '%s' "$line" | \cut -d ' ' -f 4 | \cut -d / -f 1 | \tr '[:upper:]' '[:lower:]')"
       local version="$(\printf '%s' "$line" | \cut -d ' ' -f 4 | \cut -d / -f 2)"
-      if \[ "$protocol" = http ] && \[ "$port" = 443 ]; then local protocol=https; fi
+      if \[ "$protocol" = http ] && (\[ "$is_tls" = 1 ] || \[ "$port" = 443 ]); then local protocol=https; fi
       local path_and_query="$(\printf '%s' "$line" | \cut -d ' ' -f 3)"
       local method="$(\printf '%s' "$line" | \cut -d ' ' -f 2)"
       local response_code=""
@@ -242,9 +247,9 @@ _otel_pipe_curl_stderr() {
         otel_observation_attribute_typed "$observation_handle" int http.response.status_code="$response_code"
         otel_counter_observe "$http_client_response_body_size_handle" "$observation_handle"
       fi
-      if _otel_string_starts_with "$line" "> " && _otel_string_contains "$line" ": " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "authorization: " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "token: " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "key: "; then
+      if _otel_string_starts_with "$line" "> " && _otel_string_contains "$line" ": " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "authorization: " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "token: " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "key: " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "cookie: "; then
         otel_span_attribute_typed "$span_handle" +string[1] http.request.header."$(\printf '%s' "$line" | \cut -d ' ' -f 2 | \tr -d ':' | \tr '[:upper:]' '[:lower:]')"="$(\printf '%s' "$line" | \cut -d ' ' -f 3-)"
-      elif _otel_string_starts_with "$line" "< " && _otel_string_contains "$line" ": "; then
+      elif _otel_string_starts_with "$line" "< " && _otel_string_contains "$line" ": " && ! _otel_string_contains "$(\printf '%s' "$line" | \tr '[:upper:]' '[:lower:]')" "cookie: "; then
         otel_span_attribute_typed "$span_handle" +string[1] http.response.header."$(\printf '%s' "$line" | \cut -d ' ' -f 2 | \tr -d ':' | \tr '[:upper:]' '[:lower:]')"="$(\printf '%s' "$line" | \cut -d ' ' -f 3-)"
       fi
     fi
