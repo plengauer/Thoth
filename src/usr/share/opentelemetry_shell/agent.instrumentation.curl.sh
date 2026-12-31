@@ -17,12 +17,14 @@ _otel_propagate_curl() {
     *) local job_control=0 ;;
   esac
   local file=/usr/share/opentelemetry_shell/agent.instrumentation.http/libinjecthttpheader.so
+  local is_injected=0
   # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
   if \[ -f "$file" ] && ! \ldd "$file" 2>/dev/null | \grep -q 'not found' && ! (\[ "$_otel_shell" = 'busybox sh' ] && \help | \tail -n +3 | \grep -q curl); then
     # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
     export OTEL_SHELL_INJECT_HTTP_SDK_PIPE="$_otel_remote_sdk_pipe"
     # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
     export OTEL_SHELL_INJECT_HTTP_HANDLE_FILE="$(\mktemp -u -p "$_otel_shell_pipe_dir" opentelemetry_shell_$$.curl.handle.XXXXXXXXXX)"
+    is_injected=1
     local OLD_LD_PRELOAD="${LD_PRELOAD:-}"
     export LD_PRELOAD="$file"
     if \[ -n "$OLD_LD_PRELOAD" ]; then
@@ -45,7 +47,7 @@ _otel_propagate_curl() {
   \set -- "$@" -v --no-progress-meter
   local exit_code=0
   if \[ -n "$api" ]; then _otel_call_curl_api "$span_handle_forward" "$api" "$@"; else _otel_call "$@"; fi 2>"$stderr_pipe" || exit_code="$?"
-  if \[ -f "$file" ]; then
+  if \[ "$is_injected" = 1 ]; then
     if \[ -n "${OLD_LD_PRELOAD:-}" ]; then
       export LD_PRELOAD="$OLD_LD_PRELOAD"
     else
