@@ -47,10 +47,10 @@ if [ -n "$INPUT___JOB_ID" ]; then
   echo "Resolved GitHub job id to $GITHUB_JOB_ID"
 else
   GITHUB_JOB_ID="$(gh_jobs "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" | jq --unbuffered -r '. | .jobs[] | [.id, .name] | @tsv' | sed 's/\t/ /g' | grep " $OTEL_SHELL_GITHUB_JOB"'$' | cut -d ' ' -f 1)"
-  if [ "$(printf '%s' "$GITHUB_JOB_ID" | wc -l)" -le 1 ]; then
+  if [ "$(printf '%s' "$GITHUB_JOB_ID" | wc -l)" -eq 0 ]; then
     echo "Guessing GitHub job id to be $GITHUB_JOB_ID" >&2
     export GITHUB_JOB_ID
-  else echo ::warning ::Could not guess GitHub job id.; fi
+  else GITHUB_JOB_ID=""; echo ::warning ::Could not guess GitHub job id.; fi
 fi
 if [ -n "${GITHUB_JOB_ID:-}" ]; then
   environment="$(gh_deployment_environment "$GITHUB_SHA" "$GITHUB_JOB_ID" 2>/dev/null || true)"
@@ -417,7 +417,7 @@ relocated_binary_dir="$GITHUB_ACTION_PATH/relocated_bin"
 mkdir -p "$new_binary_dir" "$relocated_binary_dir"
 echo "$new_binary_dir" >>"$GITHUB_PATH"
 if type sh; then run gcc -o "$new_binary_dir"/sh forward.c -DEXECUTABLE="$(which sh)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which sh)"; fi
-if type ash; then run gcc -o "$new_binary_dir"/dash forward.c -DEXECUTABLE="$(which ash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which ash)"; fi
+if type ash; then run gcc -o "$new_binary_dir"/ash forward.c -DEXECUTABLE="$(which ash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which ash)"; fi
 if type dash; then run gcc -o "$new_binary_dir"/dash forward.c -DEXECUTABLE="$(which dash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which dash)"; fi
 if type bash; then run gcc -o "$new_binary_dir"/bash forward.c -DEXECUTABLE="$(which bash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which bash)"; fi
 for node_path in $(find -L "$(readlink -f /proc/*/exe | grep '/Runner.Worker$' | rev | cut -d / -f 4- | rev)" -maxdepth 5 -path '*/externals/node*/bin/node' -type f -print0 2>/dev/null | xargs -0 -r readlink -f | sort -u); do
