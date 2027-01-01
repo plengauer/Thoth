@@ -1,5 +1,5 @@
 // Preloaded into node.js applications to propagate trace context via GitHub.
-// Whenever the application writes to the GitHub REST API, it appends the context as invisible comment to issues, pull
+// Whenever the application writes to the GitHub API, it appends the context as invisible comment to issues, pull
 // requests, reviews, comments, and releases, or registers it in the GitHub Actions cache, so that triggered workflows can
 // continue the trace. It hooks into the HTTP core of node.js, because actions are bundled and libraries cannot be patched.
 // The GitHub CLI instrumentation does the same for shell scripts.
@@ -28,6 +28,12 @@ const event_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([
 // creating or moving a ref is the actual push for clients that commit via the API (like renovate), the sha in the body is the one that workflows run for
 const ref_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/git/refs(/[^?]+)?(?:\\?.*)?$');
 
+// statuses and check runs have no place for a context, but their link leads to the run that reported them, and to its context
+const link_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/(statuses/[^/?]+|check-runs)(?:\\?.*)?$');
+
+// some changes of pull requests are only possible via GraphQL
+const graphql_path_pattern = /^(\/api)?\/graphql(\?.*)?$/;
+
 function is_ref_request(method, host, path) {
   method = String(method).toUpperCase();
   if (method != 'POST' && method != 'PATCH') return false;
@@ -39,12 +45,14 @@ function is_ref_request(method, host, path) {
 function is_event_request(method, host, path) {
   if (![ 'POST', 'PUT', 'PATCH', 'DELETE' ].includes(String(method).toUpperCase())) return false;
   if (host != api_url.host && !(api_url.port == '' && host == api_url.hostname)) return false;
+  if (graphql_path_pattern.test(path || '')) return true;
   return event_path_pattern.test(path || '');
 }
 
 function is_body_request(method, host, path) {
   if (![ 'POST', 'PATCH', 'PUT' ].includes(String(method).toUpperCase())) return false;
   if (host != api_url.host && !(api_url.port == '' && host == api_url.hostname)) return false;
+  if (String(method).toUpperCase() == 'POST' && (link_path_pattern.test(path || '') || graphql_path_pattern.test(path || ''))) return true;
   return body_path_pattern.test(path || '');
 }
 
@@ -132,8 +140,26 @@ function names(value) {
   return (Array.isArray(value) ? value : value == null ? [] : [ value ]).map(entry => typeof entry == 'string' ? entry : entry && (entry.name || entry.login)).filter(entry => typeof entry == 'string' && entry && !entry.includes('/') && entry != '@me');
 }
 
+// the mutations of the given fields with their input, which is either a variable or an object without nested ones
+function graphql_mutations(query, fields) {
+  return Array.from(query.matchAll(new RegExp('\\b(' + fields + ')\\s*\\(\\s*input\\s*:\\s*(?:\\$(\\w+)|\\{([^{}]*)\\})', 'g')));
+}
+
+// GraphQL identifies pull requests by an id that is not their number
+function register_graphql_event(text, carrier) {
+  const json = JSON.parse(text);
+  if (!json || typeof json.query != 'string') return;
+  const variables = json.variables || {};
+  for (const [ , field, variable, object ] of graphql_mutations(json.query, 'enablePullRequestAutoMerge|markPullRequestReadyForReview')) {
+    const match = /\bpullRequestId\s*:\s*(?:\$(\w+)|"([^"]+)")/.exec(object || '');
+    const id = variable ? (variables[variable] || {}).pullRequestId : match && (match[2] || variables[match[1]]);
+    if (typeof id == 'string' && /^[\w=-]+$/.test(id)) save_context(carrier, 'pr', field == 'enablePullRequestAutoMerge' ? 'auto_merge_enabled' : 'ready_for_review', id);
+  }
+}
+
 function register_event(method, path, text, carrier) {
   try {
+    if (graphql_path_pattern.test(path || '')) return register_graphql_event(text, carrier);
     const match = event_path_pattern.exec(path || '');
     if (!match || !job_repository || (match[1] + '/' + match[2]).toLowerCase() != job_repository.toLowerCase()) return;
     let json = {};
@@ -184,8 +210,53 @@ function register_ref(path, text, carrier) {
   }
 }
 
-// returns the rewritten payload, or null if it has neither a string body field nor generated release notes without a body
-function rewrite(text, comment) {
+function run_url(owner, repository) {
+  const variable = name => process.env[name] || process.env['OTEL_' + name];
+  if (variable('GITHUB_ACTIONS') != 'true' || !variable('GITHUB_RUN_ID') || !job_repository || (owner + '/' + repository).toLowerCase() != job_repository.toLowerCase()) return null;
+  return (variable('GITHUB_SERVER_URL') || 'https://github.com') + '/' + job_repository + '/actions/runs/' + variable('GITHUB_RUN_ID') + '/attempts/' + (variable('GITHUB_RUN_ATTEMPT') || 1);
+}
+
+function append_comment(body, comment) {
+  return body ? body + '\n\n' + comment : comment;
+}
+
+// adds the context to the body of an approval, returns whether that was possible
+function rewrite_graphql(json, comment) {
+  const [ mutation ] = graphql_mutations(json.query, 'addPullRequestReview|submitPullRequestReview');
+  if (!mutation) return false;
+  const variables = json.variables || {};
+  const is_body = value => value == null || typeof value == 'string';
+  const [ text, , variable, object ] = mutation;
+  if (variable) {
+    const input = variables[variable];
+    if (!input || input.event != 'APPROVE' || !is_body(input.body)) return false;
+    input.body = append_comment(input.body, comment);
+    return true;
+  }
+  const event = /\bevent\s*:\s*(?:(APPROVE)\b|\$(\w+))/.exec(object);
+  if (!event || (event[1] || variables[event[2]]) != 'APPROVE') return false;
+  const body = /\bbody\s*:\s*\$(\w+)/.exec(object);
+  if (body) {
+    const has_default = new RegExp('\\$' + body[1] + '\\s*:\\s*String\\s*=').test(json.query);
+    if (!is_body(variables[body[1]]) || (variables[body[1]] == null && has_default)) return false;
+    json.variables = { ...variables, [body[1]]: append_comment(variables[body[1]], comment) };
+    return true;
+  }
+  const escaped = JSON.stringify(comment).slice(1, -1);
+  let rewritten = ' body: "' + escaped + '",' + object;
+  if (/\bbody\b/.test(object)) {
+    const literal = /\bbody\s*:\s*"(?:[^"\\]|\\.)*(?="(?!"))/.exec(object);
+    if (!literal) return false;
+    const end = literal.index + literal[0].length;
+    rewritten = object.slice(0, end) + '\\n\\n' + escaped + object.slice(end);
+  }
+  const start = mutation.index + text.length - 1 - object.length;
+  json.query = json.query.slice(0, start) + rewritten + json.query.slice(start + object.length);
+  return true;
+}
+
+// returns the rewritten payload, or null if there is no body to extend (approvals and releases with generated notes get one if they have none)
+function rewrite(path, text, comment) {
   let json;
   try {
     json = JSON.parse(text);
@@ -193,9 +264,17 @@ function rewrite(text, comment) {
     return null;
   }
   if (!json || typeof json != 'object' || Array.isArray(json)) return null;
-  if (typeof json.body == 'string') {
-    json.body = json.body ? json.body + '\n\n' + comment : comment;
-  } else if (json.generate_release_notes === true && json.body == null) {
+  const link = link_path_pattern.exec(path || '');
+  if (link) {
+    const field = link[3] == 'check-runs' ? 'details_url' : 'target_url';
+    const url = run_url(link[1], link[2]);
+    if (json[field] || !url) return null;
+    json[field] = url;
+  } else if (graphql_path_pattern.test(path || '')) {
+    if (typeof json.query != 'string' || !rewrite_graphql(json, comment)) return null;
+  } else if (typeof json.body == 'string') {
+    json.body = append_comment(json.body, comment);
+  } else if ((json.generate_release_notes === true || json.event === 'APPROVE') && json.body == null) {
     // the API puts a given body in front of the generated notes, so the context comment ends up first rather than last in that case
     json.body = comment;
   } else {
@@ -224,7 +303,7 @@ function on_request_create({ request }) {
     if (typeof body == 'string' || body instanceof Uint8Array) {
       const comment = context_comment(header_carrier(request.headers));
       if (!comment) return;
-      const rewritten = rewrite(Buffer.from(body).toString(), comment);
+      const rewritten = rewrite(request.path, Buffer.from(body).toString(), comment);
       if (rewritten == null) return;
       request.body = Buffer.from(rewritten);
       if (request.contentLength != null) request.contentLength = request.body.length;
@@ -239,7 +318,7 @@ function on_request_create({ request }) {
         if (is_event) register_event(request.method, request.path, original.toString(), headers.traceparent || headers.b3 ? headers : active);
         if (is_ref) register_ref(request.path, original.toString(), headers.traceparent || headers.b3 ? headers : active);
         const comment = context_comment(headers.traceparent || headers.b3 ? headers : active);
-        const rewritten = comment == null ? null : rewrite(original.toString(), comment);
+        const rewritten = comment == null ? null : rewrite(request.path, original.toString(), comment);
         yield rewritten == null ? original : Buffer.from(rewritten);
       })();
       request.contentLength = null;
@@ -301,7 +380,7 @@ for (const http_module of [ http, https ]) {
       try {
         if (is_event) register_event(request.method, request.path, body.toString(), carrier);
         if (is_ref) register_ref(request.path, body.toString(), carrier);
-        const rewritten = request.headersSent || !comment ? null : rewrite(body.toString(), comment);
+        const rewritten = request.headersSent || !comment ? null : rewrite(request.path, body.toString(), comment);
         if (rewritten != null) {
           body = Buffer.from(rewritten);
           if (request.getHeader('content-length') != null) request.setHeader('content-length', body.length);

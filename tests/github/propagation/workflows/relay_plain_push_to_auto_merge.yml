@@ -1,0 +1,41 @@
+name: Relay plain push to auto merge
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/plain.txt
+jobs:
+  auto-merge:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      statuses: write
+    steps:
+      # the only condition of the base branch is the status that is reported last (see the ruleset in test_github.yml), so it is always the cause of the merge.
+      # the branches are created with the token of the job, which never triggers workflows, but the auto-merge must be enabled with another one, because the
+      # merge is done on behalf of whoever enabled it, and its push must trigger a workflow
+      - env:
+          GITHUB_JOB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          base=relay-auto-merge
+          head="relay-auto-merge-$GITHUB_RUN_ID"
+          for branch in "$base" "$head"; do
+            GH_TOKEN="$GITHUB_JOB_TOKEN" gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$GITHUB_SHA"
+          done
+          sha="$(GH_TOKEN="$GITHUB_JOB_TOKEN" gh api -X PUT "repos/$GH_REPO/contents/trigger/auto_merge.txt" -f message="relay auto merge" -f branch="$head" -f content="$(printf '%s\n' "$GITHUB_RUN_ID" | base64)" --jq .commit.sha)"
+          url="$(gh pr create --base "$base" --head "$head" --title "Relay auto merge $GITHUB_RUN_ID" --body "Created by Relay plain push to auto merge")"
+          number="${url##*/}"
+          enabled=false
+          for _ in $(seq 30); do
+            gh pr merge "$number" --auto --squash || true
+            enabled="$(gh api "repos/$GH_REPO/pulls/$number" --jq '.auto_merge != null and .merged == false')"
+            [ "$enabled" != true ] || break
+            sleep 5
+          done
+          [ "$enabled" = true ]
+          sleep 5 # timestamps only have a resolution of seconds
+          GH_TOKEN="$GITHUB_JOB_TOKEN" gh api "repos/$GH_REPO/statuses/$sha" -f state=success -f context=relay-gate -f target_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
