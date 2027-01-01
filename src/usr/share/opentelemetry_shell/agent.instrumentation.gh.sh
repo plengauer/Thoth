@@ -68,7 +68,7 @@ _otel_gh_url_matches() {
 }
 
 _otel_gh_percent_decode() {
-  \printf '%b' "$(\printf '%s' "$1" | \sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')"
+  \python3 -I -c 'import sys, urllib.parse; sys.stdout.write(urllib.parse.unquote(sys.argv[1]))' "$1"
 }
 
 _otel_gh_is_graphql() {
