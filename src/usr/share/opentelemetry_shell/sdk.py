@@ -399,7 +399,7 @@ def handle(scope, version, command, arguments):
         context = extract_context(traceparent, '', b3)
         context = get_current_span(context).get_span_context()
         for span_id, span in spans.items():
-            if span.context.span_id == context.span_id:
+            if span.get_span_context().span_id == context.span_id:
                 with open(response_path, 'w') as response:
                     response.write(str(span_id))
                     return
@@ -440,7 +440,8 @@ def handle(scope, version, command, arguments):
         if value == '':
             return
         span : Span = spans[span_id]
-        span.set_attribute(key, convert_type(type, value, span.attributes.get(key)))
+        if span.is_recording():  # spans that are not sampled have no attributes to read
+            span.set_attribute(key, convert_type(type, value, span.attributes.get(key)))
     elif command == 'SPAN_TRACEPARENT' or command == 'SPAN_B3':
         from opentelemetry.sdk.trace import Span
         from opentelemetry.trace import set_span_in_context
