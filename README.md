@@ -237,7 +237,7 @@ permissions:
   actions: read
   contents: read
 ```
-When using automatic deployment, permissions are adjusted automatically.
+When using automatic deployment, permissions are adjusted automatically wherever a workflow or job already declares some. Jobs without any declared permissions are left on the defaults of the repository.
 
 ## Context Propagation
 
