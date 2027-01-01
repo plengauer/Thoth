@@ -70,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ steps.broker.outputs.token }}
       - if: steps.push.outputs.pushed == 'false'
         id: open-pr
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        uses: peter-evans/create-pull-request@9f65713476493cc4f5e5936bffc153e912e103d6 # v8.1.6
         with:
           token: ${{ steps.broker.outputs.token }}
           commit-message: "recompile agentic workflows"
