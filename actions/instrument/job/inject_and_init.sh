@@ -50,7 +50,10 @@ else
   if [ "$(printf '%s' "$GITHUB_JOB_ID" | wc -l)" -eq 0 ]; then
     echo "Guessing GitHub job id to be $GITHUB_JOB_ID" >&2
     export GITHUB_JOB_ID
-  else GITHUB_JOB_ID=""; echo ::warning ::Could not guess GitHub job id.; fi
+  else
+    GITHUB_JOB_ID=""
+    echo ::warning ::Could not guess GitHub job id.
+  fi
 fi
 if [ -n "${GITHUB_JOB_ID:-}" ]; then
   environment="$(gh_deployment_environment "$GITHUB_SHA" "$GITHUB_JOB_ID" 2>/dev/null || true)"
@@ -584,7 +587,10 @@ download_workflow_run_context() {
   gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"
 }
 while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
-  if [ "$count" = 1 ] && gh_curl /actions/runs/"$GITHUB_RUN_ID"/artifacts'?per_page=1' --no-fail 2>/dev/null | grep -qF 'Resource not accessible by'; then echo "::warning ::Cannot sync trace id via artifacts, the token is missing the 'actions: read' permission. Add it to the permissions of this job."; break; fi
+  if [ "$count" = 1 ] && gh_curl /actions/runs/"$GITHUB_RUN_ID"/artifacts'?per_page=1' --no-fail 2>/dev/null | grep -qF 'Resource not accessible by'; then
+    echo "::warning ::Cannot sync trace id via artifacts, the token is missing the 'actions: read' permission. Add it to the permissions of this job."
+    break
+  fi
   if [ "$count" -gt 0 ]; then sleep $count; fi
   # whatever an unusable download left behind must not end up in the upload
   rm -rf "${opentelemetry_root_dir:?}"/*
