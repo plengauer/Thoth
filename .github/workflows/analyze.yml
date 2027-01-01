@@ -92,6 +92,8 @@ jobs:
       #     sarif_file: megalinter-reports/megalinter-report.sarif
       #     category: megalinter
       - if: always() && github.ref_name == 'main' && hashFiles('megalinter-reports/megalinter-report.sarif') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           \unalias -a
           set -x
