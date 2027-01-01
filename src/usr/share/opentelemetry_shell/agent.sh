@@ -555,7 +555,7 @@ _otel_start_script() {
     otel_span_attribute_typed "$_root_span_handle" int ssh.port="$(\echo "$SSH_CONNECTION" | \cut -d ' ' -f 4)"
     otel_span_attribute_typed "$_root_span_handle" string network.peer.ip="$(\echo "$SSH_CLIENT" | \cut -d ' ' -f 1)"
     otel_span_attribute_typed "$_root_span_handle" int network.peer.port="$(\echo "$SSH_CLIENT" | \cut -d ' ' -f 2)"
-  elif \[ -n "${SERVER_SOFTWARE:-}" ] && \[ -n "${SCRIPT_NAME:-}" ] && \[ -n "${SERVER_NAME:-}" ] && \[ -n "${SERVER_PROTOCOL:-}" ] && ! \[ "${OTEL_SHELL_AUTO_INJECTED:FALSE}" = "TRUE" ] && \[ "${PPID:-}" != 0 ] && \[ "$(\cat "/proc/$PPID/cmdline" | \tr '\000' ' ' | \cut -d ' ' -f 1 | _otel_path_2_name)" = "python3" ]; then
+  elif \[ -n "${SERVER_SOFTWARE:-}" ] && \[ -n "${SCRIPT_NAME:-}" ] && \[ -n "${SERVER_NAME:-}" ] && \[ -n "${SERVER_PROTOCOL:-}" ] && ! \[ "${OTEL_SHELL_AUTO_INJECTED:-FALSE}" = "TRUE" ] && \[ "${PPID:-}" != 0 ] && \[ "$(\cat "/proc/$PPID/cmdline" | \tr '\000' ' ' | \cut -d ' ' -f 1 | _otel_path_2_name)" = "python3" ]; then
     _root_span_handle="$(otel_span_start SERVER GET)"
     otel_span_attribute_typed "$_root_span_handle" string network.protocol.name=http
     otel_span_attribute_typed "$_root_span_handle" string network.transport=tcp

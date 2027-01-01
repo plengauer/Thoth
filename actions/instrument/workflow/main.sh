@@ -200,7 +200,8 @@ best_effort_caller_context() {
           | select([ "assigned", "unassigned", "labeled", "unlabeled", "review_requested", "review_request_removed", "closed", "reopened", "ready_for_review", "converted_to_draft" ] | index($action))
           | (if .issue.pull_request then "pr" else "issue" end) as $thing
           | select($things | index($thing))
-          | select(($numbers | length) == 0 or ($numbers | index(.issue.number)))
+          | .issue.number as $number
+          | select(($numbers | length) == 0 or ($numbers | index($number)))
           | (($created - (.created_at | fromdateiso8601))) as $delta
           | select($delta >= -10 and $delta <= 120)
           | { delta: (if $delta < 0 then -$delta else $delta end), thing: $thing, action: $action, number: .issue.number, id: (.assignee.login // .label.name // .requested_reviewer.login // "") }
@@ -232,6 +233,16 @@ best_effort_caller_context() {
       return 0
     fi
   done <<<"$candidates"
+  if [ "$event" = push ] && [ -n "$head_sha" ] && [ -n "$head_branch" ]; then
+    local auto_merge_dir
+    auto_merge_dir="$(mktemp -d)"
+    if gh_auto_merge_context "$head_sha" "$head_branch" "$auto_merge_dir" && best_effort_context_save "$(cat "$auto_merge_dir"/traceparent 2>/dev/null || true)" "$(cat "$auto_merge_dir"/tracestate 2>/dev/null || true)" "$(cat "$auto_merge_dir"/b3 2>/dev/null || true)"; then
+      rm -rf "$auto_merge_dir"
+      echo "Caller context found for the auto-merge of $head_sha"
+      return 0
+    fi
+    rm -rf "$auto_merge_dir"
+  fi
   for number in $pull_requests; do
     if best_effort_context_from_body "$number"; then
       echo "Caller context found in the body of #$number"
@@ -353,7 +364,7 @@ if [ "$(jq <"$workflow_json" .conclusion -r)" = failure ]; then otel_span_error 
 echo ::notice title=Observability Information::"Trace ID: $(echo "$TRACEPARENT" | cut -d - -f 2), Span ID: $(echo "$TRACEPARENT" | cut -d - -f 3), Trace Deep Link: $(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="${INTERNAL_OTEL_TRACE_LINK_ENDPOINT:-${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}}" print_trace_link "$workflow_started_at" || echo unavailable) , GitHub Workflow Run: $link/attempts/$(jq <"$workflow_json" -r .run_attempt)"
 otel_span_end "$workflow_span_handle" @"$workflow_ended_at"
 
-jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .created_at, .started_at, .completed_at, .name] | @tsv' | while IFS=$'\t' read -r TRACEPARENT job_id job_conclusion job_created_at job_started_at job_completed_at job_name; do
+jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .created_at, .started_at, .completed_at, .name] | map(if . == null or . == "" then "null" else . end) | @tsv' | while IFS=$'\t' read -r TRACEPARENT job_id job_conclusion job_created_at job_started_at job_completed_at job_name; do
   if [ "$job_conclusion" = skipped ]; then continue; fi
   if jq <"$artifacts_json" -r .name | grep -qE '^opentelemetry_job_'"$job_id"'_signals_.*$'; then
     # shellcheck disable=SC2329 # the function is invoked indirectly by the sourced instrumentation library or by the test harness
@@ -451,7 +462,7 @@ jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .cr
   otel_counter_observe "$job_duration_counter_handle" "$observation_handle"
 
   job_span_handle="$(otel_span_start @"$job_started_at" SERVER "$job_name")"
-  otel_span_attribute_typed "$job_span_handle" string cicd.pipeline.run_id="$job_id"
+  otel_span_attribute_typed "$job_span_handle" string cicd.pipeline.run.id="$job_id"
   otel_span_attribute_typed "$job_span_handle" string cicd.pipeline.name="$job_name"
   otel_span_attribute_typed "$job_span_handle" string cicd.pipeline.action.name=RUN
   otel_span_attribute_typed "$job_span_handle" string cicd.pipeline.run.url.full="$link"/job/"$job_id"
@@ -482,7 +493,7 @@ jq <"$jobs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .cr
   fi
   otel_span_activate "$job_span_handle"
   [ -z "${INPUT_DEBUG}" ] || echo "span job $TRACEPARENT $job_name" >&2
-  jq <"$jobs_json" -r --unbuffered '. | select(.id == '"$job_id"') | .steps[] | ["'"$TRACEPARENT"'", "'"$job_id"'", .number, .conclusion, if .started_at == null or .started_at == "" then "null" else .started_at end, if .completed_at == null or .completed_at == "" then "null" else .completed_at end, .name] | @tsv'
+  jq <"$jobs_json" -r --unbuffered '. | select(.id == '"$job_id"') | .steps[] | ["'"$TRACEPARENT"'", "'"$job_id"'", .number, .conclusion, .started_at, .completed_at, .name] | map(if . == null or . == "" then "null" else . end) | @tsv'
   otel_span_deactivate "$job_span_handle"
   case "$job_conclusion" in
     failure)
@@ -597,9 +608,9 @@ done | while IFS=$'\t' read -r TRACEPARENT job_id step_number step_conclusion st
   step_span_name="${step_name,,}"
   case "$step_name" in 'Run '*) step_span_name=run ;; *) ;; esac
   step_span_handle="$(otel_span_start @"$step_started_at" INTERNAL "${action_name:-$step_span_name}")"
-  otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.id="$step_number"
+  otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.run.id="$step_number"
   otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.name="$step_name"
-  otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.url.full="$link"/job/"$job_id"'#'step:"$step_number":1
+  otel_span_attribute_typed "$step_span_handle" string cicd.pipeline.task.run.url.full="$link"/job/"$job_id"'#'step:"$step_number":1
   otel_span_attribute_typed "$step_span_handle" string github.actions.type=step
   otel_span_attribute_typed "$step_span_handle" string github.actions.url.full="$link"/job/"$job_id"'#'step:"$step_number":1
   otel_span_attribute_typed "$step_span_handle" string github.actions.step.name="$step_name"

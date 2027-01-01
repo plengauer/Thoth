@@ -50,7 +50,10 @@ else
   if [ "$(printf '%s' "$GITHUB_JOB_ID" | wc -l)" -eq 0 ]; then
     echo "Guessing GitHub job id to be $GITHUB_JOB_ID" >&2
     export GITHUB_JOB_ID
-  else GITHUB_JOB_ID=""; echo ::warning ::Could not guess GitHub job id.; fi
+  else
+    GITHUB_JOB_ID=""
+    echo ::warning ::Could not guess GitHub job id.
+  fi
 fi
 if [ -n "${GITHUB_JOB_ID:-}" ]; then
   environment="$(gh_deployment_environment "$GITHUB_SHA" "$GITHUB_JOB_ID" 2>/dev/null || true)"
@@ -490,7 +493,7 @@ context_cache_key() {
 }
 resolve_caller_context() {
   unset caller_traceparent caller_tracestate caller_b3 caller_baggage
-  local body_path='' actions='' context_comment='' triggering_run_dir='' cache_keys='' cache_key='' cache_dir='' event_action='' event_number='' event_thing='' event_id=''
+  local body_path='' actions='' context_comment='' triggering_run_dir='' auto_merge_dir='' cache_keys='' cache_key='' cache_dir='' event_action='' event_number='' event_thing='' event_id=''
   case "$GITHUB_EVENT_NAME" in
     workflow_run)
       # the context in the artifact of the triggering run is the one of its workflow span (see the workflow-level instrumentation), which becomes the parent
@@ -566,6 +569,17 @@ resolve_caller_context() {
     sudo rmdir /tmp/opentelemetry_shell.github.context 2>/dev/null || true
     [ -z "${caller_traceparent:-}${caller_b3:-}" ] || break
   done <<<"$cache_keys"
+  if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$cache_keys" ] && [ -z "${caller_traceparent:-}${caller_b3:-}" ] && [[ "$GITHUB_REF" == refs/heads/* ]]; then
+    # nobody pushed the commit of an auto-merge, so the context is the one of whatever made the pull request mergeable
+    auto_merge_dir="$(mktemp -d)"
+    if gh_auto_merge_context "$GITHUB_SHA" "${GITHUB_REF#refs/heads/}" "$auto_merge_dir"; then
+      caller_traceparent="$(cat "$auto_merge_dir"/traceparent 2>/dev/null || true)"
+      caller_tracestate="$(cat "$auto_merge_dir"/tracestate 2>/dev/null || true)"
+      caller_b3="$(cat "$auto_merge_dir"/b3 2>/dev/null || true)"
+      caller_baggage="$(cat "$auto_merge_dir"/baggage 2>/dev/null || true)"
+    fi
+    rm -rf "$auto_merge_dir"
+  fi
   if [ -z "${caller_traceparent:-}${caller_b3:-}" ] && [ -n "$body_path" ] && [[ " $actions " == *" $(jq -r '.action // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true) "* ]]; then
     # context comments are only ever appended, so the last one in the body is the most recent one, see the gh and node.js instrumentations
     # this is the last comment rather than the last line, because generated release notes are put after a given body, so there it comes first
@@ -590,6 +604,10 @@ download_workflow_run_context() {
   gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"
 }
 while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
+  if [ "$count" = 1 ] && gh_curl /actions/runs/"$GITHUB_RUN_ID"/artifacts'?per_page=1' --no-fail 2>/dev/null | grep -qF 'Resource not accessible by'; then
+    echo "::warning ::Cannot sync trace id via artifacts, the token is missing the 'actions: read' permission. Add it to the permissions of this job."
+    break
+  fi
   if [ "$count" -gt 0 ]; then sleep $count; fi
   # whatever an unusable download left behind must not end up in the upload
   rm -rf "${opentelemetry_root_dir:?}"/*
@@ -883,7 +901,7 @@ root4job() {
   otel_counter_observe "$cicd_pipeline_run_active_handle" "$observation_handle"
   time_start="$(date +%s.%N)"
   span_handle="$(otel_span_start SERVER "${OTEL_SHELL_GITHUB_JOB:-$GITHUB_JOB}")"
-  otel_span_attribute_typed "$span_handle" string cicd.pipeline.run_id="${GITHUB_JOB_ID:-}"
+  otel_span_attribute_typed "$span_handle" string cicd.pipeline.run.id="${GITHUB_JOB_ID:-}"
   otel_span_attribute_typed "$span_handle" string cicd.pipeline.name="${OTEL_SHELL_GITHUB_JOB:-$GITHUB_JOB}"
   otel_span_attribute_typed "$span_handle" string cicd.pipeline.action.name=RUN
   otel_span_attribute_typed "$span_handle" string github.actions.type=job

@@ -17,12 +17,14 @@ _otel_propagate_curl() {
     *) local job_control=0 ;;
   esac
   local file=/usr/share/opentelemetry_shell/agent.instrumentation.http/libinjecthttpheader.so
+  local is_injected=0
   # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
   if \[ -f "$file" ] && ! \ldd "$file" 2>/dev/null | \grep -q 'not found' && ! (\[ "$_otel_shell" = 'busybox sh' ] && \help | \tail -n +3 | \grep -q curl); then
     # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
     export OTEL_SHELL_INJECT_HTTP_SDK_PIPE="$_otel_remote_sdk_pipe"
     # shellcheck disable=SC2154 # the variable is assigned by the sourced instrumentation library or provided by the environment
     export OTEL_SHELL_INJECT_HTTP_HANDLE_FILE="$(\mktemp -u -p "$_otel_shell_pipe_dir" opentelemetry_shell_$$.curl.handle.XXXXXXXXXX)"
+    is_injected=1
     local OLD_LD_PRELOAD="${LD_PRELOAD:-}"
     export LD_PRELOAD="$file"
     if \[ -n "$OLD_LD_PRELOAD" ]; then
@@ -45,7 +47,7 @@ _otel_propagate_curl() {
   \set -- "$@" -v --no-progress-meter
   local exit_code=0
   if \[ -n "$api" ]; then _otel_call_curl_api "$span_handle_forward" "$api" "$@"; else _otel_call "$@"; fi 2>"$stderr_pipe" || exit_code="$?"
-  if \[ -f "$file" ]; then
+  if \[ "$is_injected" = 1 ]; then
     if \[ -n "${OLD_LD_PRELOAD:-}" ]; then
       export LD_PRELOAD="$OLD_LD_PRELOAD"
     else
@@ -118,16 +120,14 @@ _otel_pipe_curl_stderr() {
       local ip="$(\printf '%s' "$line" | \cut -d ' ' -f 6 | \tr -d '()')"
       local port="$(\printf '%s' "$line" | \cut -d ' ' -f 8 | \tr -d '()')"
     fi
-    if \[ -n "$span_handle" ] && (_otel_string_starts_with "$line" "* shutting down connection " || _otel_string_starts_with "$line" "* closing connection " || (_otel_string_starts_with "$line" "* Connection " && _otel_string_ends_with "$line" " left intact") || _otel_string_starts_with "$line" "* Connected to " || _otel_string_starts_with "$line" "* processing: " || (\[ "$is_receiving" = 1 ] && _otel_string_starts_with "$line" "> ") ); then
+    if \[ -n "$span_handle" ] && (_otel_string_starts_with "$line" "* shutting down connection " || _otel_string_starts_with "$line" "* closing connection " || _otel_string_starts_with "$line" "* Closing connection" || (_otel_string_starts_with "$line" "* Connection " && _otel_string_ends_with "$line" " left intact") || _otel_string_starts_with "$line" "* Connected to " || _otel_string_starts_with "$line" "* processing: " || (\[ "$is_receiving" = 1 ] && _otel_string_starts_with "$line" "> ") ); then
       local time_end="$(\date +%s.%N)"
-      if \[ -n "$response_code" ]; then
-        \echo "END" >"$span_handle_file_forward"
-        local terminated=1
-      else
-        \echo "TERMINATE" >"$span_handle_file_forward"
-        local terminated=1
-      fi
-      otel_span_end "$span_handle"
+      {
+        if \[ -n "$response_code" ]; then \echo "END"; else \echo "TERMINATE"; fi >"$span_handle_file_forward"
+        otel_span_end "$span_handle"
+      } &
+      local terminated=1
+      local span_handle_file_forward=/dev/null
       local span_handle=""
       local observation_handle="$(otel_observation_create "$(\python3 -c "print(str($time_end - $time_start))")")"
       otel_observation_attribute_typed "$observation_handle" string network.protocol.name="${protocol%s}"
@@ -261,6 +261,7 @@ _otel_pipe_curl_stderr() {
   done
   if \[ "$terminated" = 0 ]; then \echo "TERMINATE" >"$span_handle_file_forward"; fi
   if \[ -n "$span_handle" ]; then otel_span_end "$span_handle"; fi
+  \wait
 }
 
 _otel_curl_guess_api() {
@@ -270,11 +271,11 @@ _otel_curl_guess_api() {
         \echo llm_openai
         break
         ;;
-      'https://models.github.ai/inference/*')
+      'https://models.github.ai/inference/'*)
         \echo llm_openai
         break
         ;;
-      'https://models.github.ai/*/inference/*')
+      'https://models.github.ai/'*'/inference/'*)
         \echo llm_openai
         break
         ;;
@@ -302,7 +303,7 @@ _otel_call_curl_api() {
   case "$request" in
     @-) \tee "$request_file" | { _otel_call "$@" || \echo "$?" >"$exit_code_file"; } ;;
     @*)
-      \cat <"${request#@}" >"$request_file"
+      if \[ -f "${request#@}" ]; then \cat <"${request#@}"; fi >"$request_file"
       { _otel_call "$@" || \echo "$?" >"$exit_code_file"; }
       ;;
     *)
@@ -321,8 +322,12 @@ _otel_call_curl_api() {
 _otel_curl_get_input_type() {
   while \[ "$#" -ge 2 ]; do
     case "$1" in
-      -d | --data | --data-*)
+      -d | --data | --data-* | --json)
         \echo "$2"
+        break
+        ;;
+      -d*)
+        \echo "${1#-d}"
         break
         ;;
     esac
@@ -503,7 +508,7 @@ _otel_curl_record_api_response_llm_openai() {
     if \[ "${status_code%"${status_code#?}"}" = "2" ]; then
       process_stdout=1
       \cat "$stdout" &
-      \tee "$stdout" | \jq '[ .object // "null", .id // "null", .model // "null", .system_fingerprint // "null", .service_tier // "null", .temperature // "null", .top_k // "null", .top_p // "null", .frequency_penalty // "null", .presence_penalty // "null", .usage.prompt_tokens // .usage.input_tokens // "null", .usage.completion_tokens // .usage.output_tokens // "null", ( if .object == "response" then ( .incomplete_details.reason // (if .status == "completed" then "stop" else .status end) // "null" ) else ( [ .choices[]? | select(.finish_reason != null) | .finish_reason ] | if length > 0 then join(",") else "null" end ) end ), ( . | tojson | @base64 ) ] | @tsv' -c -r --unbuffered | while IFS="$(\printf '\t')" read -r object id model system_fingerprint service_tier temperature top_k top_p frequency_penalty presence_penalty prompt_tokens completion_tokens finish_reasons response_base64; do
+      \tee "$stdout" | { \jq '[ .object // "null", .id // "null", .model // "null", .system_fingerprint // "null", .service_tier // "null", .temperature // "null", .top_k // "null", .top_p // "null", .frequency_penalty // "null", .presence_penalty // "null", .usage.prompt_tokens // .usage.input_tokens // "null", .usage.completion_tokens // .usage.output_tokens // "null", ( if .object == "response" then ( .incomplete_details.reason // (if .status == "completed" then "stop" else .status end) // "null" ) else ( [ .choices[]? | select(.finish_reason != null) | .finish_reason ] | if length > 0 then join(",") else "null" end ) end ), ( . | tojson | @base64 ) ] | @tsv' -c -r --unbuffered || \cat >/dev/null; } | while IFS="$(\printf '\t')" read -r object id model system_fingerprint service_tier temperature top_k top_p frequency_penalty presence_penalty prompt_tokens completion_tokens finish_reasons response_base64; do
         case "$object" in
           'response' | 'response.chunk')
             local operation_name=chat
@@ -573,10 +578,10 @@ _otel_curl_record_api_response_llm_openai() {
     fi
     local drain_pid=
     if \[ "$process_stdout" = 0 ]; then
-      \cat &
+      { \cat <&3 & } 3<&0
       drain_pid=$!
     fi
-    IFS= \read -r _ <"$span_handle_file"
+    until IFS= \read -r _ <"$span_handle_file"; do \true; done
     \[ -z "$drain_pid" ] || wait "$drain_pid"
     break
   done
