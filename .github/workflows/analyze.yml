@@ -93,7 +93,8 @@ jobs:
       #     category: megalinter
       - if: always() && github.ref_name == 'main' && hashFiles('megalinter-reports/megalinter-report.sarif') != ''
         run: |
+          set -x
           for sarif in megalinter-reports/sarif/*.sarif; do
             gzip -c "$sarif" | base64 -w0 | jq -R '{"commit_sha": env.GITHUB_SHA, "ref": env.GITHUB_REF, "sarif": .}' \
-              | gh api  -X POST --input - /repos/"$GITHUB_REPOSITORY"/code-scanning/sarifs
+              | gh api -X POST --input - /repos/"$GITHUB_REPOSITORY"/code-scanning/sarifs
           done
