@@ -136,6 +136,14 @@ runs:
         fi
         echo repository="$repo" >> "$GITHUB_OUTPUT"
         echo repository_owner="${repo%/*}" >> "$GITHUB_OUTPUT"
+    - name: Backup
+      id: backup
+      if: ${{ inputs.dry_run == 'true' }}
+      shell: bash
+      run: |
+        path="$(mktemp -d)"
+        cp -a "${{ inputs.workflows_directory }}"/. "$path"
+        echo path="$path" >> "$GITHUB_OUTPUT"
     - name: Canonicalize
       shell: bash
       run: |
@@ -251,7 +259,7 @@ runs:
               echo "$name"
             fi
           done \
-            | ([ -n "${{ inputs.workflow_level_instrumentation_exclude }}" ] && grep -qvF "$(echo "${{ inputs.workflow_level_instrumentation_exclude }}" | tr ',' '\n' | tr ':' '\n' | tr ';' '\n')" || cat) \
+            | ([ -n "${{ inputs.workflow_level_instrumentation_exclude }}" ] && grep -vF "$(echo "${{ inputs.workflow_level_instrumentation_exclude }}" | tr ',' '\n' | tr ':' '\n' | tr ';' '\n')" || cat) \
             | { grep -vxFf "$excluded_names_file" || true; }
           seq 1 10 | xargs -I '{}' curl -s --fail --retry 8 --header "Authorization: Bearer ${{ inputs.github_token }}" "${GITHUB_API_URL:-https://api.github.com}"/repos/${{ github.repository }}/actions/workflows'?per_page=100&page={}' | jq '.workflows[] | select(.path | startswith("dynamic/")) | .name' -r
           echo Copilot # this one should be prefilled because it's very common and new
@@ -290,6 +298,7 @@ runs:
             runs-on: ubuntu-latest
             permissions:
               checks: read
+              contents: read
             steps:
               - uses: ${{ steps.determine-repository.outputs.repository }}/actions/instrument/checksuite@${{ steps.determine-instrumentation-version.outputs.version }}
         ' > "$path"
@@ -505,6 +514,7 @@ runs:
         (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
           cat "$workflow_file" | yq '.jobs | keys[]' | while read -r job_name; do
             [ "$(cat "$workflow_file" | yq ".jobs.$job_name.steps")" != null ] || continue
+            if [ -z "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/*") | .uses')" ]; then continue; fi
             if [ "$(cat "$workflow_file" | yq ".jobs.$job_name.permissions.actions")" = read ] || [ "$(cat "$workflow_file" | yq ".jobs.$job_name.permissions.actions")" = write ]; then
               :
             elif [ "$(cat "$workflow_file" | yq ".permissions.actions")" = read ] || [ "$(cat "$workflow_file" | yq ".permissions.actions")" = write ]; then
@@ -514,7 +524,22 @@ runs:
             elif [ "$(cat "$workflow_file" | yq ".permissions")" != null ]; then
               yq -i ".permissions.actions = \"read\"" "$workflow_file"
             else
-              yq -i ".jobs.$job_name.permissions.actions = \"read\"" "$workflow_file"
+              echo "::notice::Job $job_name in $workflow_file declares no permissions, leaving it on the defaults of the repository. If the repository is private and its default permissions are restricted, declare all permissions the job needs, including 'actions: read'."
+            fi
+          done
+        done
+    - name: "Modify permissions for workflow-level and check suite-level instrumentations"
+      shell: bash
+      run: |
+        repository=${{ steps.determine-repository.outputs.repository }}
+        (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
+          cat "$workflow_file" | yq '.jobs | keys[]' | while read -r job_name; do
+            uses="$(cat "$workflow_file" | yq ".jobs.$job_name.steps[] | select((.uses // \"\" | test(\"^$repository/actions/instrument/(workflow|checksuite)@\")) or .with.is_finally_job == true) | .uses")"
+            [ -n "$uses" ] || continue
+            if [ "$(cat "$workflow_file" | yq ".jobs.$job_name.permissions | tag")" = '!!map' ]; then
+              [ "$(cat "$workflow_file" | yq ".jobs.$job_name.permissions.contents")" != null ] || yq -i ".jobs.$job_name.permissions.contents = \"read\"" "$workflow_file"
+            elif [ "$(cat "$workflow_file" | yq ".jobs.$job_name.permissions")" = null ] && [ "$(cat "$workflow_file" | yq ".permissions | tag")" = '!!map' ]; then
+              [ "$(cat "$workflow_file" | yq ".permissions.contents")" != null ] || yq -i ".permissions.contents = \"read\"" "$workflow_file"
             fi
           done
         done
@@ -524,6 +549,7 @@ runs:
       run: |
         (ls "${{ inputs.workflows_directory }}"/*.yaml "${{ inputs.workflows_directory }}"/*.yml 2> /dev/null || true) | while read -r workflow_file; do
           cat "$workflow_file" | yq '.jobs | keys[]' | while read -r job_name; do
+            if [ -z "$(cat "$workflow_file" | yq '.jobs.'"$job_name"'.steps[] | select(.uses == "${{ steps.determine-repository.outputs.repository }}/actions/instrument/job@*") | .uses')" ]; then continue; fi
             for key in TRACEPARENT TRACESTATE B3 BAGGAGE; do
               yq -i "del(.jobs.$job_name.env.$key)" "$workflow_file"
               yq -i "del(.jobs.$job_name.steps[].env.$key)" "$workflow_file"
@@ -625,7 +651,13 @@ runs:
           done
         done
     - name: Log
-      if: ${{ inputs.dry_run == 'true' }}
+      if: ${{ always() && steps.backup.outcome == 'success' }}
+      shell: bash
+      run: git diff --no-index "${{ steps.backup.outputs.path }}" "${{ inputs.workflows_directory }}" || true
+    - name: Restore
+      if: ${{ always() && steps.backup.outcome == 'success' }}
       shell: bash
       run: |
-        git diff
+        find "${{ inputs.workflows_directory }}"/ -mindepth 1 -delete
+        cp -a "${{ steps.backup.outputs.path }}"/. "${{ inputs.workflows_directory }}"
+        rm -rf "${{ steps.backup.outputs.path }}"

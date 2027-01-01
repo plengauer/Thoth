@@ -56,7 +56,6 @@ A simple command like `curl http://www.google.at` on an AWS EC2 will produce a s
         "http.response.header.server": [ "gws" ],
         "http.response.header.x-xss-protection": [ "0" ],
         "http.response.header.x-frame-options": [ "SAMEORIGIN" ],
-        "http.response.header.set-cookie": [ "AEC=AQTF6HxUMJNiGOP4fGxONroFJ61uidlU9uiGQsHcvRug4cz-d5iOLWCN7Q; expires=Fri, 04-Oct-2024 15:27:35 GMT; path=/; domain=.google.at; Secure; HttpOnly; SameSite=lax" ],
         "http.response.header.accept-ranges": [ "none" ],
         "http.response.header.vary": [ "Accept-Encoding" ],
         "http.response.header.transfer-encoding": [ "chunked" ],
@@ -236,8 +235,9 @@ For private repositories only, one either must set the implicit GitHub token use
 ```yaml
 permissions:
   actions: read
+  contents: read
 ```
-When using automatic deployment, permissions are adjusted automatically.
+When using automatic deployment, permissions are adjusted automatically wherever a workflow or job already declares some. Jobs without any declared permissions are left on the defaults of the repository.
 
 ## Context Propagation
 

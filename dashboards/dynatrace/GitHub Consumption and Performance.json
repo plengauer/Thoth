@@ -1,8 +1,8 @@
 {
-  "version": 21,
+  "version": 22,
   "variables": [
     {
-      "version": 2,
+      "version": 3,
       "key": "Repository",
       "type": "query",
       "visible": true,
@@ -11,10 +11,11 @@
       "multiple": true,
       "defaultValue": [
         "3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*"
-      ]
+      ],
+      "name": "Repository"
     },
     {
-      "version": 2,
+      "version": 3,
       "key": "Branch",
       "type": "query",
       "visible": true,
@@ -23,10 +24,11 @@
       "multiple": true,
       "defaultValue": [
         "3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*"
-      ]
+      ],
+      "name": "Branch"
     },
     {
-      "version": 2,
+      "version": 3,
       "key": "Trigger",
       "type": "query",
       "visible": true,
@@ -34,10 +36,11 @@
       "multiple": true,
       "defaultValue": [
         "3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*"
-      ]
+      ],
+      "name": "Trigger"
     },
     {
-      "version": 2,
+      "version": 3,
       "key": "Actor",
       "type": "query",
       "visible": true,
@@ -46,7 +49,8 @@
       "multiple": true,
       "defaultValue": [
         "3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*"
-      ]
+      ],
+      "name": "Actor"
     }
   ],
   "tiles": {
@@ -63,8 +67,6 @@
         "chartSettings": {
           "legend": {
             "hidden": true
-          },
-          "categoryOverrides": {
           },
           "categoricalBarChartSettings": {
             "categoryAxisLabel": "github.actions.workflow.name",
@@ -101,6 +103,7 @@
             "decimals": 2,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1741214575059
           }
         ]
@@ -128,8 +131,6 @@
         "chartSettings": {
           "legend": {
             "hidden": true
-          },
-          "categoryOverrides": {
           },
           "categoricalBarChartSettings": {
             "categoryAxisLabel": "github.actions.job.name",
@@ -169,6 +170,7 @@
             "decimals": 2,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1741214585744
           }
         ]
@@ -196,8 +198,6 @@
         "chartSettings": {
           "legend": {
             "hidden": true
-          },
-          "categoryOverrides": {
           },
           "categoricalBarChartSettings": {
             "categoryAxisLabel": "github.actions.step.name",
@@ -234,6 +234,7 @@
             "decimals": 2,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1741214619049
           }
         ]
@@ -261,8 +262,6 @@
         "chartSettings": {
           "legend": {
             "hidden": true
-          },
-          "categoryOverrides": {
           },
           "categoricalBarChartSettings": {
             "categoryAxisLabel": "github.actions.action.name",
@@ -299,6 +298,7 @@
             "decimals": 2,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1741214632200
           }
         ]
@@ -326,8 +326,6 @@
         "chartSettings": {
           "legend": {
             "hidden": true
-          },
-          "categoryOverrides": {
           },
           "categoricalBarChartSettings": {
             "categoryAxisLabel": "github.actions.event.name",
@@ -367,6 +365,7 @@
             "decimals": 2,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1741214544659
           }
         ]
@@ -433,6 +432,7 @@
             "decimals": 2,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1741214524592
           }
         ]
@@ -460,8 +460,6 @@
         "chartSettings": {
           "legend": {
             "hidden": true
-          },
-          "categoryOverrides": {
           },
           "categoricalBarChartSettings": {
             "categoryAxisLabel": "github.actions.actor.name",
@@ -501,6 +499,7 @@
             "decimals": 2,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1741214554873
           }
         ]
@@ -528,8 +527,6 @@
         "chartSettings": {
           "legend": {
             "hidden": true
-          },
-          "categoryOverrides": {
           },
           "categoricalBarChartSettings": {
             "categoryAxisLabel": "github.repository.name",
@@ -569,6 +566,7 @@
             "decimals": 2,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1741214467028
           }
         ]
@@ -634,6 +632,7 @@
             "decimals": 2,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1741214651957
           }
         ]
@@ -654,7 +653,7 @@
     "49": {
       "title": "Slowest Job Runs",
       "type": "data",
-      "query": "fetch spans\n| filter github.actions.type == \"job\"\n| filter in(github.repository.name, $Repository)\n| lookup [\n  fetch spans | filter github.actions.type == \"workflow\"\n], sourceField:span.parent_id, lookupField:span.id, prefix: \"parent.\"\n| filter trace.id == parent.trace.id\n| filter in(parent.github.actions.event.ref.name, $Branch)\n| filter in(parent.github.actions.event.name, array($Trigger))\n| filter in(parent.github.actions.actor.name, array($Actor))\n| sort duration desc\n| limit 25\n| fieldsAdd github.actions.workflow.name = parent.github.actions.workflow.name",
+      "query": "fetch spans\n| filter github.actions.type == \"job\"\n| filter in(github.repository.name, $Repository)\n| lookup [\n  fetch spans | filter github.actions.type == \"workflow\"\n], sourceField:span.parent_id, lookupField:span.id, prefix: \"parent.\"\n| filter trace.id == parent.trace.id\n| filter in(parent.github.actions.event.ref.name, $Branch)\n| filter in(parent.github.actions.event.name, array($Trigger))\n| filter in(parent.github.actions.actor.name, array($Actor))\n| sort duration desc\n| limit 25\n| fieldsAdd github.actions.workflow.name = parent.github.actions.workflow.name\n| fieldsKeep trace.id, span.id, duration, github.actions.workflow.name, github.actions.job.name, github.actions.conclusion, github.actions.url.full",
       "visualization": "table",
       "visualizationSettings": {
         "table": {
@@ -696,12 +695,6 @@
               "parent.github.actions.workflow_run.conclusion"
             ],
             [
-              "parent.span.status_code"
-            ],
-            [
-              "parent.dt.failure_detection.results"
-            ],
-            [
               "github.actions.job.matrix.version"
             ],
             [
@@ -720,12 +713,6 @@
               "request.is_failed"
             ],
             [
-              "github.actions.url"
-            ],
-            [
-              "parent.github.actions.url"
-            ],
-            [
               "cicd.pipeline.task.name"
             ],
             [
@@ -736,6 +723,18 @@
             ],
             [
               "github.actions.job.matrix.secret_redaction_strategy"
+            ],
+            [
+              "github.actions.workflow.id"
+            ],
+            [
+              "github.actions.job.matrix.language"
+            ],
+            [
+              "github.actions.job.matrix.build-mode"
+            ],
+            [
+              "github.actions.job.matrix.architecture"
             ],
             [
               "trace.id"
@@ -762,190 +761,19 @@
               "parent.end_time"
             ],
             [
-              "dt.ingest.size"
-            ],
-            [
-              "dt.retain.size"
-            ],
-            [
-              "dt.openpipeline.pipelines"
-            ],
-            [
-              "telemetry.sdk.language"
-            ],
-            [
               "otel.scope.name"
             ],
             [
-              "telemetry.sdk.version"
-            ],
-            [
-              "github.actions.workflow.ref"
-            ],
-            [
-              "otel.scope.version"
-            ],
-            [
-              "github.actions.job.id"
-            ],
-            [
-              "github.actions.workflow.sha"
-            ],
-            [
-              "span.parent_id"
-            ],
-            [
-              "github.actions.type"
-            ],
-            [
-              "span.name"
-            ],
-            [
-              "github.repository.id"
-            ],
-            [
-              "service.name"
-            ],
-            [
-              "telemetry.sdk.name"
-            ],
-            [
-              "span.kind"
-            ],
-            [
-              "dt.openpipeline.source"
-            ],
-            [
-              "dt.entity.service"
+              "github.actions.runner.name"
             ],
             [
               "github.repository.owner.id"
             ],
             [
-              "github.repository.owner.name"
+              "span.parent_id"
             ],
             [
-              "github.repository.name"
-            ],
-            [
-              "parent.dt.ingest.size"
-            ],
-            [
-              "parent.github.actions.event.ref.name"
-            ],
-            [
-              "parent.github.actions.workflow_run.number"
-            ],
-            [
-              "parent.github.actions.workflow_run.attempt"
-            ],
-            [
-              "parent.dt.retain.size"
-            ],
-            [
-              "parent.github.actions.event.ref.sha"
-            ],
-            [
-              "parent.dt.openpipeline.pipelines"
-            ],
-            [
-              "parent.github.actions.workflow.name"
-            ],
-            [
-              "parent.github.actions.actor.id"
-            ],
-            [
-              "parent.telemetry.sdk.language"
-            ],
-            [
-              "parent.otel.scope.name"
-            ],
-            [
-              "parent.telemetry.sdk.version"
-            ],
-            [
-              "parent.github.actions.workflow.ref"
-            ],
-            [
-              "parent.otel.scope.version"
-            ],
-            [
-              "parent.github.actions.workflow_run.id"
-            ],
-            [
-              "parent.github.actions.workflow.sha"
-            ],
-            [
-              "parent.github.actions.actor.name"
-            ],
-            [
-              "parent.github.actions.type"
-            ],
-            [
-              "parent.span.name"
-            ],
-            [
-              "parent.github.repository.id"
-            ],
-            [
-              "parent.service.name"
-            ],
-            [
-              "parent.github.actions.workflow.id"
-            ],
-            [
-              "parent.telemetry.sdk.name"
-            ],
-            [
-              "parent.span.kind"
-            ],
-            [
-              "parent.dt.openpipeline.source"
-            ],
-            [
-              "parent.dt.entity.service"
-            ],
-            [
-              "parent.duration"
-            ],
-            [
-              "parent.github.repository.owner.id"
-            ],
-            [
-              "parent.github.actions.event.ref"
-            ],
-            [
-              "parent.github.repository.owner.name"
-            ],
-            [
-              "parent.github.repository.name"
-            ],
-            [
-              "parent.github.actions.event.name"
-            ],
-            [
-              "dt.smartscape.service"
-            ],
-            [
-              "parent.dt.smartscape.service"
-            ],
-            [
-              "dt.service.name"
-            ],
-            [
-              "dt.endpoint_detection.rule_id"
-            ],
-            [
-              "parent.dt.service.name"
-            ],
-            [
-              "parent.github.actions.conclusion"
-            ],
-            [
-              "parent.dt.endpoint_detection.rule_id"
-            ],
-            [
-              "cicd.pipeline.run_id"
+              "telemetry.sdk.language"
             ],
             [
               "cicd.pipeline.run.url.full"
@@ -954,46 +782,19 @@
               "cicd.pipeline.result"
             ],
             [
-              "cicd.pipeline.action.name"
+              "dt.smartscape.service"
             ],
             [
-              "cicd.pipeline.name"
-            ],
-            [
-              "parent.github.actions.url.full"
-            ],
-            [
-              "parent.dt.failure_detection.verdict"
-            ],
-            [
-              "parent.request.is_root_span"
-            ],
-            [
-              "parent.dt.failure_detection.ruleset_id"
-            ],
-            [
-              "parent.endpoint.name"
-            ],
-            [
-              "parent.request.is_failed"
-            ],
-            [
-              "github.actions.workflow.id"
-            ],
-            [
-              "parent.transaction.is_root_span"
-            ],
-            [
-              "parent.transaction.is_failed"
-            ],
-            [
-              "parent.transaction.is_endpoint_request"
-            ],
-            [
-              "github.actions.runner.name"
+              "telemetry.sdk.version"
             ],
             [
               "host.name"
+            ],
+            [
+              "dt.entity.service"
+            ],
+            [
+              "github.actions.workflow.ref"
             ],
             [
               "azure.location"
@@ -1005,13 +806,34 @@
               "github.actions.runner.arch"
             ],
             [
+              "github.repository.owner.name"
+            ],
+            [
               "cloud.provider"
             ],
             [
               "azure.vm.scaleset.name"
             ],
             [
+              "github.actions.workflow.sha"
+            ],
+            [
+              "github.repository.id"
+            ],
+            [
+              "span.name"
+            ],
+            [
+              "cicd.pipeline.run_id"
+            ],
+            [
+              "dt.service.name"
+            ],
+            [
               "github.actions.runner.os"
+            ],
+            [
+              "github.actions.type"
             ],
             [
               "os.type"
@@ -1023,10 +845,22 @@
               "github.actions.runner.environment"
             ],
             [
+              "telemetry.sdk.name"
+            ],
+            [
               "os.version"
             ],
             [
+              "dt.openpipeline.source"
+            ],
+            [
+              "github.actions.job.id"
+            ],
+            [
               "service.instance.id"
+            ],
+            [
+              "span.kind"
             ],
             [
               "cloud.resource_id"
@@ -1035,19 +869,187 @@
               "azure.vm.sku"
             ],
             [
+              "cicd.pipeline.action.name"
+            ],
+            [
               "cloud.platform"
             ],
             [
               "host.id"
             ],
             [
-              "github.actions.job.matrix.language"
+              "service.name"
             ],
             [
-              "github.actions.job.matrix.build-mode"
+              "github.repository.name"
             ],
             [
-              "github.actions.job.matrix.architecture"
+              "otel.scope.version"
+            ],
+            [
+              "cicd.pipeline.name"
+            ],
+            [
+              "dt.endpoint_detection.rule_id"
+            ],
+            [
+              "dt.ingest.size"
+            ],
+            [
+              "dt.openpipeline.pipelines"
+            ],
+            [
+              "dt.retain.size"
+            ],
+            [
+              "parent.github.actions.workflow_run.number"
+            ],
+            [
+              "parent.github.actions.workflow.name"
+            ],
+            [
+              "parent.otel.scope.name"
+            ],
+            [
+              "parent.github.repository.owner.id"
+            ],
+            [
+              "parent.github.actions.conclusion"
+            ],
+            [
+              "parent.telemetry.sdk.language"
+            ],
+            [
+              "parent.transaction.is_root_span"
+            ],
+            [
+              "parent.request.is_root_span"
+            ],
+            [
+              "parent.github.actions.actor.id"
+            ],
+            [
+              "parent.dt.smartscape.service"
+            ],
+            [
+              "parent.dt.failure_detection.ruleset_id"
+            ],
+            [
+              "parent.telemetry.sdk.version"
+            ],
+            [
+              "parent.dt.entity.service"
+            ],
+            [
+              "parent.github.actions.workflow.ref"
+            ],
+            [
+              "parent.github.actions.event.ref.name"
+            ],
+            [
+              "parent.request.is_failed"
+            ],
+            [
+              "parent.github.repository.owner.name"
+            ],
+            [
+              "parent.github.actions.workflow.sha"
+            ],
+            [
+              "parent.github.repository.id"
+            ],
+            [
+              "parent.span.name"
+            ],
+            [
+              "parent.dt.service.name"
+            ],
+            [
+              "parent.github.actions.type"
+            ],
+            [
+              "parent.github.actions.actor.name"
+            ],
+            [
+              "parent.telemetry.sdk.name"
+            ],
+            [
+              "parent.duration"
+            ],
+            [
+              "parent.dt.failure_detection.verdict"
+            ],
+            [
+              "parent.dt.openpipeline.source"
+            ],
+            [
+              "parent.github.actions.url.full"
+            ],
+            [
+              "parent.span.kind"
+            ],
+            [
+              "parent.github.actions.workflow.id"
+            ],
+            [
+              "parent.github.actions.event.name"
+            ],
+            [
+              "parent.github.actions.event.ref"
+            ],
+            [
+              "parent.service.name"
+            ],
+            [
+              "parent.endpoint.name"
+            ],
+            [
+              "parent.transaction.is_failed"
+            ],
+            [
+              "parent.github.repository.name"
+            ],
+            [
+              "parent.otel.scope.version"
+            ],
+            [
+              "parent.github.actions.event.ref.sha"
+            ],
+            [
+              "parent.github.actions.workflow_run.id"
+            ],
+            [
+              "parent.transaction.is_endpoint_request"
+            ],
+            [
+              "parent.dt.endpoint_detection.rule_id"
+            ],
+            [
+              "parent.github.actions.workflow_run.attempt"
+            ],
+            [
+              "parent.dt.ingest.size"
+            ],
+            [
+              "parent.dt.openpipeline.pipelines"
+            ],
+            [
+              "parent.dt.retain.size"
+            ],
+            [
+              "github.actions.url"
+            ],
+            [
+              "span.status_code"
+            ],
+            [
+              "parent.github.actions.url"
+            ],
+            [
+              "parent.span.status_code"
+            ],
+            [
+              "parent.dt.failure_detection.results"
             ]
           ],
           "hideColumnsForLargeResults": false,
@@ -1067,114 +1069,12 @@
           ],
           "columnOrder": [
             "[\"trace.id\"]",
-            "[\"span.id\"]",
-            "[\"start_time\"]",
-            "[\"end_time\"]",
-            "[\"parent.trace.id\"]",
-            "[\"parent.span.id\"]",
-            "[\"parent.start_time\"]",
-            "[\"parent.end_time\"]",
             "[\"github.actions.workflow.name\"]",
-            "[\"dt.ingest.size\"]",
-            "[\"dt.retain.size\"]",
-            "[\"dt.openpipeline.pipelines\"]",
-            "[\"telemetry.sdk.language\"]",
-            "[\"otel.scope.name\"]",
-            "[\"telemetry.sdk.version\"]",
-            "[\"github.actions.workflow.ref\"]",
-            "[\"otel.scope.version\"]",
-            "[\"github.actions.job.id\"]",
             "[\"github.actions.job.name\"]",
-            "[\"github.actions.workflow.sha\"]",
-            "[\"span.parent_id\"]",
-            "[\"github.actions.type\"]",
-            "[\"span.name\"]",
-            "[\"github.repository.id\"]",
-            "[\"service.name\"]",
-            "[\"telemetry.sdk.name\"]",
-            "[\"span.kind\"]",
-            "[\"dt.openpipeline.source\"]",
-            "[\"dt.entity.service\"]",
-            "[\"duration\"]",
-            "[\"github.repository.owner.id\"]",
-            "[\"github.repository.owner.name\"]",
-            "[\"github.repository.name\"]",
-            "[\"parent.dt.ingest.size\"]",
-            "[\"parent.github.actions.event.ref.name\"]",
-            "[\"parent.github.actions.workflow_run.number\"]",
-            "[\"parent.github.actions.workflow_run.attempt\"]",
-            "[\"parent.dt.retain.size\"]",
-            "[\"parent.github.actions.event.ref.sha\"]",
-            "[\"parent.dt.openpipeline.pipelines\"]",
-            "[\"parent.github.actions.workflow.name\"]",
-            "[\"parent.github.actions.actor.id\"]",
-            "[\"parent.telemetry.sdk.language\"]",
-            "[\"parent.otel.scope.name\"]",
-            "[\"parent.telemetry.sdk.version\"]",
-            "[\"parent.github.actions.workflow.ref\"]",
-            "[\"parent.otel.scope.version\"]",
-            "[\"parent.github.actions.workflow_run.id\"]",
-            "[\"parent.github.actions.workflow.sha\"]",
-            "[\"parent.github.actions.actor.name\"]",
-            "[\"parent.github.actions.type\"]",
-            "[\"parent.span.name\"]",
-            "[\"parent.github.repository.id\"]",
-            "[\"parent.service.name\"]",
-            "[\"parent.github.actions.workflow.id\"]",
-            "[\"parent.telemetry.sdk.name\"]",
-            "[\"parent.span.kind\"]",
-            "[\"parent.dt.openpipeline.source\"]",
-            "[\"parent.dt.entity.service\"]",
-            "[\"parent.duration\"]",
-            "[\"parent.github.repository.owner.id\"]",
-            "[\"parent.github.actions.event.ref\"]",
-            "[\"parent.github.repository.owner.name\"]",
-            "[\"parent.github.repository.name\"]",
-            "[\"parent.github.actions.event.name\"]",
-            "[\"dt.smartscape.service\"]",
-            "[\"parent.dt.smartscape.service\"]",
-            "[\"dt.service.name\"]",
             "[\"github.actions.conclusion\"]",
-            "[\"dt.endpoint_detection.rule_id\"]",
-            "[\"parent.dt.service.name\"]",
-            "[\"parent.github.actions.conclusion\"]",
-            "[\"parent.dt.endpoint_detection.rule_id\"]",
-            "[\"cicd.pipeline.run_id\"]",
-            "[\"cicd.pipeline.run.url.full\"]",
+            "[\"duration\"]",
             "[\"github.actions.url.full\"]",
-            "[\"cicd.pipeline.result\"]",
-            "[\"cicd.pipeline.action.name\"]",
-            "[\"cicd.pipeline.name\"]",
-            "[\"parent.github.actions.url.full\"]",
-            "[\"parent.dt.failure_detection.verdict\"]",
-            "[\"parent.request.is_root_span\"]",
-            "[\"parent.dt.failure_detection.ruleset_id\"]",
-            "[\"parent.endpoint.name\"]",
-            "[\"parent.request.is_failed\"]",
-            "[\"github.actions.workflow.id\"]",
-            "[\"parent.transaction.is_root_span\"]",
-            "[\"parent.transaction.is_failed\"]",
-            "[\"parent.transaction.is_endpoint_request\"]",
-            "[\"cicd.pipeline.task.name\"]",
-            "[\"github.actions.runner.name\"]",
-            "[\"host.name\"]",
-            "[\"azure.location\"]",
-            "[\"cloud.region\"]",
-            "[\"github.actions.runner.arch\"]",
-            "[\"cloud.provider\"]",
-            "[\"azure.vm.scaleset.name\"]",
-            "[\"cicd.pipeline.task.type\"]",
-            "[\"github.actions.job.matrix.version\"]",
-            "[\"github.actions.runner.os\"]",
-            "[\"os.type\"]",
-            "[\"host.type\"]",
-            "[\"github.actions.runner.environment\"]",
-            "[\"os.version\"]",
-            "[\"service.instance.id\"]",
-            "[\"cloud.resource_id\"]",
-            "[\"azure.vm.sku\"]",
-            "[\"cloud.platform\"]",
-            "[\"host.id\"]"
+            "[\"span.id\"]"
           ]
         },
         "autoSelectVisualization": false
@@ -1198,7 +1098,15 @@
       "query": "timeseries p95=percentile(http.client.request.duration_bucket, 95), filter: { in(github.repository.name, array($Repository)) }, by: { server.address }\n| summarize p95=sum(arrayAvg(p95)), by: server.address\n| sort p95 desc\n| limit 5",
       "visualization": "categoricalBarChart",
       "visualizationSettings": {
-        "autoSelectVisualization": false,
+        "chartSettings": {
+          "legend": {
+            "hidden": true
+          },
+          "categoricalBarChartSettings": {
+            "isCategoryLabelVisible": false,
+            "isValueLabelVisible": false
+          }
+        },
         "coloring": {
           "colorRules": [
             {
@@ -1211,11 +1119,7 @@
             }
           ]
         },
-        "chartSettings": {
-          "legend": {
-            "hidden": true
-          }
-        },
+        "autoSelectVisualization": false,
         "unitsOverrides": [
           {
             "identifier": "p95",
@@ -1225,6 +1129,7 @@
             "decimals": null,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1772723294605
           }
         ]
@@ -1249,7 +1154,15 @@
       "query": "timeseries p95=percentile(http.client.request.body.size_bucket, 95), filter: { in(github.repository.name, array($Repository)) }, by: { server.address }\n| summarize p95=sum(arrayAvg(p95)), by: server.address\n| sort p95 desc\n| limit 5",
       "visualization": "categoricalBarChart",
       "visualizationSettings": {
-        "autoSelectVisualization": false,
+        "chartSettings": {
+          "legend": {
+            "hidden": true
+          },
+          "categoricalBarChartSettings": {
+            "isCategoryLabelVisible": false,
+            "isValueLabelVisible": false
+          }
+        },
         "coloring": {
           "colorRules": [
             {
@@ -1262,11 +1175,7 @@
             }
           ]
         },
-        "chartSettings": {
-          "legend": {
-            "hidden": true
-          }
-        },
+        "autoSelectVisualization": false,
         "unitsOverrides": [
           {
             "identifier": "p95",
@@ -1276,6 +1185,7 @@
             "decimals": null,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1772723294605
           }
         ]
@@ -1300,7 +1210,15 @@
       "query": "timeseries p95=percentile(http.client.response.body.size_bucket, 95), filter: { in(github.repository.name, array($Repository)) }, by: { server.address }\n| summarize p95=sum(arrayAvg(p95)), by: server.address\n| sort p95 desc\n| limit 5",
       "visualization": "categoricalBarChart",
       "visualizationSettings": {
-        "autoSelectVisualization": false,
+        "chartSettings": {
+          "legend": {
+            "hidden": true
+          },
+          "categoricalBarChartSettings": {
+            "isCategoryLabelVisible": false,
+            "isValueLabelVisible": false
+          }
+        },
         "coloring": {
           "colorRules": [
             {
@@ -1313,11 +1231,7 @@
             }
           ]
         },
-        "chartSettings": {
-          "legend": {
-            "hidden": true
-          }
-        },
+        "autoSelectVisualization": false,
         "unitsOverrides": [
           {
             "identifier": "p95",
@@ -1327,6 +1241,7 @@
             "decimals": null,
             "suffix": "",
             "delimiter": false,
+            "cascade": null,
             "added": 1772723294605
           }
         ]
@@ -1354,6 +1269,10 @@
         "chartSettings": {
           "legend": {
             "hidden": true
+          },
+          "categoricalBarChartSettings": {
+            "isCategoryLabelVisible": false,
+            "isValueLabelVisible": false
           }
         },
         "coloring": {
@@ -1378,6 +1297,7 @@
             "decimals": 0,
             "suffix": "tokens",
             "delimiter": true,
+            "cascade": null,
             "added": 1772801989376
           }
         ]
@@ -1429,6 +1349,7 @@
             "decimals": 0,
             "suffix": "",
             "delimiter": true,
+            "cascade": null,
             "added": 1772837239093
           },
           {
@@ -1439,6 +1360,7 @@
             "decimals": 0,
             "suffix": "",
             "delimiter": true,
+            "cascade": null,
             "added": 1772837291739
           },
           {
@@ -1449,6 +1371,7 @@
             "decimals": 0,
             "suffix": "",
             "delimiter": true,
+            "cascade": null,
             "added": 1772837303571
           }
         ]
@@ -1567,8 +1490,6 @@
     }
   },
   "importedWithCode": false,
-  "settings": {
-  },
-  "annotations": [
-  ]
+  "settings": {},
+  "annotations": []
 }

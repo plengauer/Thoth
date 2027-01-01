@@ -98,7 +98,7 @@ _otel_sdk_communicate() {
     local IFS=' '
     _otel_sdk_communicate "$(\printf '%s' "$*" | \tr '\n' ' ')"
   else
-    \echo "$@" >&7
+    \echo "$@" >&"$_otel_remote_sdk_fd"
   fi
 }
 
@@ -449,7 +449,7 @@ otel_observe() {
   unset OTEL_SHELL_COMMAND_OVERRIDE
   unset OTEL_SHELL_SPAN_ATTRIBUTES_OVERRIDE
   unset OTEL_SHELL_COMMAND_TYPE_OVERRIDE
-  unset OTEL_SHELL_COMMAND_OVERRIDE
+  unset OTEL_SHELL_SPAN_KIND_OVERRIDE
 
   # create span, set initial attributes
   local span_handle="$(otel_span_start "$kind" "$command")"

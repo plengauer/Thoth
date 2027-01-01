@@ -76,6 +76,10 @@ if [ "$(jq <"$check_suite_json" -r '.app.slug')" = "github-actions" ]; then
 fi
 echo "::endgroup::"
 
+echo "::group::Resolve Check Suite Ref"
+check_suite_head_ref="$(gh_head_ref "$(jq <"$check_suite_json" -r .head_branch)" "$(jq <"$check_suite_json" -r .head_sha)")"
+echo "::endgroup::"
+
 echo "::group::Resolve Check Runs"
 check_runs_json="$(mktemp)"
 gh_check_runs "$INPUT_CHECK_SUITE_ID" | jq '.check_runs[]' >"$check_runs_json"
@@ -117,7 +121,7 @@ check_suite_ended_at="$(jq <"$check_runs_json" -r .completed_at | sort -r | head
 observation_handle="$(otel_observation_create 1)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.id="$(jq <"$check_suite_json" .id)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.conclusion="$(jq <"$check_suite_json" -r .conclusion)"
-otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.ref="refs/heads/$(jq <"$check_suite_json" -r .head_branch)"
+otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.ref="$check_suite_head_ref"
 otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.ref.sha="$(jq <"$check_suite_json" -r .head_sha)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.ref.name="$(jq <"$check_suite_json" -r .head_branch)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.checks.app.name="$(jq <"$check_suite_json" -r .app.name)"
@@ -127,7 +131,7 @@ otel_counter_observe "$check_suite_counter_handle" "$observation_handle"
 observation_handle="$(otel_observation_create "$(python3 -c "print(str(max(0, $(date -d "$check_suite_ended_at" '+%s.%N') - $(date -d "$check_suite_started_at" '+%s.%N'))))")")"
 otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.id="$(jq <"$check_suite_json" .id)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.conclusion="$(jq <"$check_suite_json" -r .conclusion)"
-otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.ref="refs/heads/$(jq <"$check_suite_json" -r .head_branch)"
+otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.ref="$check_suite_head_ref"
 otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.ref.sha="$(jq <"$check_suite_json" -r .head_sha)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.checks.suite.ref.name="$(jq <"$check_suite_json" -r .head_branch)"
 otel_observation_attribute_typed "$observation_handle" string github.actions.checks.app.name="$(jq <"$check_suite_json" -r .app.name)"
@@ -138,7 +142,7 @@ check_suite_span_handle="$(otel_span_start @"$check_suite_started_at" CONSUMER "
 otel_span_attribute_typed "$check_suite_span_handle" string github.actions.type=checksuite
 otel_span_attribute_typed "$check_suite_span_handle" int github.actions.checks.suite.id="$(jq <"$check_suite_json" .id)"
 otel_span_attribute_typed "$check_suite_span_handle" string github.actions.conclusion="$(jq <"$check_suite_json" -r .conclusion)"
-otel_span_attribute_typed "$check_suite_span_handle" string github.actions.checks.suite.ref="refs/heads/$(jq <"$check_suite_json" -r .head_branch)"
+otel_span_attribute_typed "$check_suite_span_handle" string github.actions.checks.suite.ref="$check_suite_head_ref"
 otel_span_attribute_typed "$check_suite_span_handle" string github.actions.checks.suite.ref.sha="$(jq <"$check_suite_json" -r .head_sha)"
 otel_span_attribute_typed "$check_suite_span_handle" string github.actions.checks.suite.ref.name="$(jq <"$check_suite_json" -r .head_branch)"
 otel_span_attribute_typed "$check_suite_span_handle" string github.actions.checks.app.name="$(jq <"$check_suite_json" -r .app.name)"
@@ -149,7 +153,7 @@ otel_span_activate "$check_suite_span_handle"
 if [ "$(jq <"$check_suite_json" -r .conclusion)" = failure ]; then otel_span_error "$check_suite_span_handle"; fi
 echo ::notice title=Observability Information::"Trace ID: $(echo "$TRACEPARENT" | cut -d - -f 2), Span ID: $(echo "$TRACEPARENT" | cut -d - -f 3), Trace Deep Link: $(print_trace_link "$check_suite_started_at" || echo unavailable)"
 
-jq <"$check_runs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .started_at, .completed_at, .app.slug, .name] | @tsv' | while IFS=$'\t' read -r TRACEPARENT check_run_id check_run_conclusion check_run_started_at check_run_completed_at app_slug check_run_name; do
+jq <"$check_runs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusion, .started_at, .completed_at, .app.slug, .name] | map(if . == null or . == "" then "null" else . end) | @tsv' | while IFS=$'\t' read -r TRACEPARENT check_run_id check_run_conclusion check_run_started_at check_run_completed_at app_slug check_run_name; do
   if [ "$check_run_conclusion" = null ] || [ -z "$check_run_conclusion" ]; then continue; fi
   if [ "$check_run_started_at" = null ] || [ -z "$check_run_started_at" ]; then continue; fi
   if [ "$check_run_completed_at" = null ] || [ -z "$check_run_completed_at" ]; then check_run_completed_at="$check_run_started_at"; fi
@@ -185,7 +189,7 @@ jq <"$check_runs_json" -r --unbuffered '. | ["'"$TRACEPARENT"'", .id, .conclusio
   otel_counter_observe "$check_run_duration_counter_handle" "$observation_handle"
 
   check_run_span_handle="$(otel_span_start @"$check_run_started_at" SERVER "$check_run_name")"
-  otel_span_attribute_typed "$check_run_span_handle" string cicd.pipeline.run_id="$check_run_id"
+  otel_span_attribute_typed "$check_run_span_handle" string cicd.pipeline.run.id="$check_run_id"
   otel_span_attribute_typed "$check_run_span_handle" string cicd.pipeline.name="$check_run_name"
   otel_span_attribute_typed "$check_run_span_handle" string cicd.pipeline.action.name=RUN
   otel_span_attribute_typed "$check_run_span_handle" string cicd.pipeline.run.url.full="$link"/"$check_run_id"

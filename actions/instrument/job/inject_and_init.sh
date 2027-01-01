@@ -47,10 +47,10 @@ if [ -n "$INPUT___JOB_ID" ]; then
   echo "Resolved GitHub job id to $GITHUB_JOB_ID"
 else
   GITHUB_JOB_ID="$(gh_jobs "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" | jq --unbuffered -r '. | .jobs[] | [.id, .name] | @tsv' | sed 's/\t/ /g' | grep " $OTEL_SHELL_GITHUB_JOB"'$' | cut -d ' ' -f 1)"
-  if [ "$(printf '%s' "$GITHUB_JOB_ID" | wc -l)" -le 1 ]; then
+  if [ "$(printf '%s' "$GITHUB_JOB_ID" | wc -l)" -eq 0 ]; then
     echo "Guessing GitHub job id to be $GITHUB_JOB_ID" >&2
     export GITHUB_JOB_ID
-  else echo ::warning ::Could not guess GitHub job id.; fi
+  else GITHUB_JOB_ID=""; echo ::warning ::Could not guess GitHub job id.; fi
 fi
 if [ -n "${GITHUB_JOB_ID:-}" ]; then
   environment="$(gh_deployment_environment "$GITHUB_SHA" "$GITHUB_JOB_ID" 2>/dev/null || true)"
@@ -276,6 +276,8 @@ esac
 (set +x && printf '%s' "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_LOGS_HEADERS","$OTEL_EXPORTER_OTLP_METRICS_HEADERS","$OTEL_EXPORTER_OTLP_TRACES_HEADERS" | tr ',' '\n' | (grep -v '^$' || true) | cut -d = -f 2- | xargs -d '\n' -I '{}' echo '::add-mask::{}' >&2)
 (set +x && printf '%s' "$INPUT_SECRETS_TO_REDACT" | jq -r '. | to_entries[].value' | sed 's/[.[\(*^$+?{|]/\\\\&/g' | (grep -v '^$' || true) | xargs -d '\n' -I '{}' echo '::add-mask::{}' >&2)
 mask_patterns="$(printf '%s' "$INPUT_SECRETS_TO_REDACT" | jq -r '. | to_entries[].value' | sed 's/[.[\(*^$+?{|]/\\\\&/g' | (grep -v '^$' || true) | sed 's/"/\\"/g')"
+# the queue is sized in items because requests waiting for their batch count against it, many small ones would exhaust a queue sized in requests
+collector_sending_queue="{ sizer: items, queue_size: 1000000, batch: { min_size: 8192, flush_timeout: $([ "${deferred:-false}" = true ] && echo $((60 * 60 * 1)) || echo 10)s } }"
 cat >collector.yml <<EOF
 receivers:
   otlp:
@@ -283,8 +285,6 @@ receivers:
       http:
         endpoint: localhost:4318
 processors:
-  batch:
-    timeout: $([ "${deferred:-false}" = true ] && echo $((60 * 60 * 1)) || echo 10)s
   transform:
     error_mode: ignore
     log_statements:
@@ -344,30 +344,36 @@ exporters:
   nop:
   debug:
   otlp/logs:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT%/v1/logs}}
     headers:
 $(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_LOGS_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' | sed 's/^/      /g')
   otlp/metrics:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT%/v1/metrics}}
     headers:
 $(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_METRICS_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' | sed 's/^/      /g')
   otlp/traces:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT%/v1/traces}}
     headers:
 $(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_TRACES_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' | sed 's/^/      /g')
   otlp_http/logs:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT%/v1/logs}}
     $([ -z "${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:-}" ] || echo "logs_endpoint: $OTEL_EXPORTER_OTLP_LOGS_ENDPOINT")
     headers:
 $(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_LOGS_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' | sed 's/^/      /g')
     encoding: $([ "${OTEL_EXPORTER_OTLP_LOGS_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}}" = http/json ] && echo json || echo proto)
   otlp_http/metrics:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT%/v1/metrics}}
     $([ -z "${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}" ] || echo "metrics_endpoint: $OTEL_EXPORTER_OTLP_METRICS_ENDPOINT")
     headers:
 $(echo "$OTEL_EXPORTER_OTLP_HEADERS","$OTEL_EXPORTER_OTLP_METRICS_HEADERS" | tr ',' '\n' | grep -v '^$' | sed 's/=/: /' | sed 's/^/      /g')
     encoding: $([ "${OTEL_EXPORTER_OTLP_METRICS_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}}" = http/json ] && echo json || echo proto)
   otlp_http/traces:
+    sending_queue: ${collector_sending_queue}
     endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT%/v1/traces}}
     $([ -z "${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}" ] || echo "traces_endpoint: $OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
     headers:
@@ -378,15 +384,15 @@ service:
       logs:
         receivers: [otlp]
         exporters: [${collector_logs_exporter}]
-        processors: [transform, batch]
+        processors: [transform]
       metrics:
         receivers: [otlp]
         exporters: [${collector_metrics_exporter}]
-        processors: [transform, batch]
+        processors: [transform]
       traces:
         receivers: [otlp]
         exporters: [${collector_traces_exporter}]
-        processors: [transform, batch]
+        processors: [transform]
 EOF
 if type yq; then
   for exporter in $(cat collector.yml | yq '.exporters | keys[]' -r); do
@@ -417,7 +423,7 @@ relocated_binary_dir="$GITHUB_ACTION_PATH/relocated_bin"
 mkdir -p "$new_binary_dir" "$relocated_binary_dir"
 echo "$new_binary_dir" >>"$GITHUB_PATH"
 if type sh; then run gcc -o "$new_binary_dir"/sh forward.c -DEXECUTABLE="$(which sh)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which sh)"; fi
-if type ash; then run gcc -o "$new_binary_dir"/dash forward.c -DEXECUTABLE="$(which ash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which ash)"; fi
+if type ash; then run gcc -o "$new_binary_dir"/ash forward.c -DEXECUTABLE="$(which ash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which ash)"; fi
 if type dash; then run gcc -o "$new_binary_dir"/dash forward.c -DEXECUTABLE="$(which dash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which dash)"; fi
 if type bash; then run gcc -o "$new_binary_dir"/bash forward.c -DEXECUTABLE="$(which bash)" -DARG1="$GITHUB_ACTION_PATH"/decorate_action_run.sh -DARG2="$(which bash)"; fi
 for node_path in $(find -L "$(readlink -f /proc/*/exe | grep '/Runner.Worker$' | rev | cut -d / -f 4- | rev)" -maxdepth 5 -path '*/externals/node*/bin/node' -type f -print0 2>/dev/null | xargs -0 -r readlink -f | sort -u); do
@@ -436,7 +442,24 @@ fi
 echo "::endgroup::"
 
 echo "::group::Calculate Resource Attributes"
-export OTEL_RESOURCE_ATTRIBUTES=github.repository.id="$GITHUB_REPOSITORY_ID",github.repository.name="${GITHUB_REPOSITORY#*/}",github.repository.owner.id="$GITHUB_REPOSITORY_OWNER_ID",github.repository.owner.name="$GITHUB_REPOSITORY_OWNER",github.actions.workflow.ref="${INPUT___JOB_WORKFLOW_REF:-$GITHUB_WORKFLOW_REF}",github.actions.workflow.sha="${INPUT___JOB_WORKFLOW_SHA:-$GITHUB_WORKFLOW_SHA}",github.actions.workflow.name="$GITHUB_WORKFLOW",github.actions.workflow.caller.ref="$GITHUB_WORKFLOW_REF",github.actions.workflow.caller.sha="$GITHUB_WORKFLOW_SHA",github.actions.workflow.caller.name="$GITHUB_WORKFLOW"${OTEL_RESOURCE_ATTRIBUTES:+,$OTEL_RESOURCE_ATTRIBUTES}
+pull_request_head_ref="$(jq -r '.pull_request.head.ref // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+pull_request_head_sha="$(jq -r '.pull_request.head.sha // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+if [ -n "$pull_request_head_ref" ]; then
+  export OTEL_GITHUB_REF=refs/heads/"$pull_request_head_ref" OTEL_GITHUB_REF_NAME="$pull_request_head_ref"
+else
+  export OTEL_GITHUB_REF="${GITHUB_REF:-}" OTEL_GITHUB_REF_NAME="${GITHUB_REF_NAME:-}"
+fi
+job_workflow_ref="${INPUT___JOB_WORKFLOW_REF:-$GITHUB_WORKFLOW_REF}"
+job_workflow_sha="${INPUT___JOB_WORKFLOW_SHA:-$GITHUB_WORKFLOW_SHA}"
+caller_workflow_ref="$GITHUB_WORKFLOW_REF"
+caller_workflow_sha="$GITHUB_WORKFLOW_SHA"
+case "$job_workflow_ref" in *@"$GITHUB_REF") job_workflow_ref="${job_workflow_ref%@"$GITHUB_REF"}@$OTEL_GITHUB_REF" ;; esac
+case "$caller_workflow_ref" in *@"$GITHUB_REF") caller_workflow_ref="${caller_workflow_ref%@"$GITHUB_REF"}@$OTEL_GITHUB_REF" ;; esac
+if [ -n "$pull_request_head_sha" ]; then
+  [ "$job_workflow_sha" != "$GITHUB_SHA" ] || job_workflow_sha="$pull_request_head_sha"
+  [ "$caller_workflow_sha" != "$GITHUB_SHA" ] || caller_workflow_sha="$pull_request_head_sha"
+fi
+export OTEL_RESOURCE_ATTRIBUTES=github.repository.id="$GITHUB_REPOSITORY_ID",github.repository.name="${GITHUB_REPOSITORY#*/}",github.repository.owner.id="$GITHUB_REPOSITORY_OWNER_ID",github.repository.owner.name="$GITHUB_REPOSITORY_OWNER",github.actions.workflow.ref="$job_workflow_ref",github.actions.workflow.sha="$job_workflow_sha",github.actions.workflow.name="$GITHUB_WORKFLOW",github.actions.workflow.caller.ref="$caller_workflow_ref",github.actions.workflow.caller.sha="$caller_workflow_sha",github.actions.workflow.caller.name="$GITHUB_WORKFLOW"${OTEL_RESOURCE_ATTRIBUTES:+,$OTEL_RESOURCE_ATTRIBUTES}
 [ -z "${INPUT___JOB_WORKFLOW_REPOSITORY:-}" ] || OTEL_RESOURCE_ATTRIBUTES="$OTEL_RESOURCE_ATTRIBUTES,github.actions.workflow.repository=$INPUT___JOB_WORKFLOW_REPOSITORY"
 [ -z "${INPUT___JOB_WORKFLOW_FILE_PATH:-}" ] || OTEL_RESOURCE_ATTRIBUTES="$OTEL_RESOURCE_ATTRIBUTES,github.actions.workflow.file_path=$INPUT___JOB_WORKFLOW_FILE_PATH"
 export OTEL_RESOURCE_ATTRIBUTES
@@ -561,6 +584,7 @@ download_workflow_run_context() {
   gh_artifact_download "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" opentelemetry_workflow_run_"$GITHUB_RUN_ATTEMPT" "$opentelemetry_root_dir"
 }
 while [ "$count" -lt 60 ] && ! (download_workflow_run_context); do
+  if [ "$count" = 1 ] && gh_curl /actions/runs/"$GITHUB_RUN_ID"/artifacts'?per_page=1' --no-fail 2>/dev/null | grep -qF 'Resource not accessible by'; then echo "::warning ::Cannot sync trace id via artifacts, the token is missing the 'actions: read' permission. Add it to the permissions of this job."; break; fi
   if [ "$count" -gt 0 ]; then sleep $count; fi
   # whatever an unusable download left behind must not end up in the upload
   rm -rf "${opentelemetry_root_dir:?}"/*
@@ -692,8 +716,8 @@ root4job_end() {
   otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$GITHUB_ACTOR_ID"
   otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$GITHUB_ACTOR"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$GITHUB_EVENT_NAME"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="/refs/heads/$GITHUB_REF_NAME"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$GITHUB_REF_NAME"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$OTEL_GITHUB_REF"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$OTEL_GITHUB_REF_NAME"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.name="$GITHUB_JOB"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.environment="$GITHUB_JOB_ENVIRONMENT"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.conclusion="$conclusion"
@@ -705,8 +729,8 @@ root4job_end() {
   otel_observation_attribute_typed "$observation_handle" int github.actions.actor.id="$GITHUB_ACTOR_ID"
   otel_observation_attribute_typed "$observation_handle" string github.actions.actor.name="$GITHUB_ACTOR"
   otel_observation_attribute_typed "$observation_handle" string github.actions.event.name="$GITHUB_EVENT_NAME"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="/refs/heads/$GITHUB_REF_NAME"
-  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$GITHUB_REF_NAME"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref="$OTEL_GITHUB_REF"
+  otel_observation_attribute_typed "$observation_handle" string github.actions.event.ref.name="$OTEL_GITHUB_REF_NAME"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.name="$GITHUB_JOB"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.environment="$GITHUB_JOB_ENVIRONMENT"
   otel_observation_attribute_typed "$observation_handle" string github.actions.job.conclusion="$conclusion"
@@ -854,7 +878,7 @@ root4job() {
   otel_counter_observe "$cicd_pipeline_run_active_handle" "$observation_handle"
   time_start="$(date +%s.%N)"
   span_handle="$(otel_span_start SERVER "${OTEL_SHELL_GITHUB_JOB:-$GITHUB_JOB}")"
-  otel_span_attribute_typed "$span_handle" string cicd.pipeline.run_id="${GITHUB_JOB_ID:-}"
+  otel_span_attribute_typed "$span_handle" string cicd.pipeline.run.id="${GITHUB_JOB_ID:-}"
   otel_span_attribute_typed "$span_handle" string cicd.pipeline.name="${OTEL_SHELL_GITHUB_JOB:-$GITHUB_JOB}"
   otel_span_attribute_typed "$span_handle" string cicd.pipeline.action.name=RUN
   otel_span_attribute_typed "$span_handle" string github.actions.type=job

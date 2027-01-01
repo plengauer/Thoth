@@ -149,3 +149,13 @@ span_id="$(resolve_span '.name == "netcat -lp '"$port"'"' | \jq -r '.context.spa
 span="$(resolve_span '.parent_id == "'"$span_id"'"')"
 assert_equals "send/receive" "$(\echo "$span" | \jq -r '.name')"
 assert_equals "SpanKind.CONSUMER" "$(\echo "$span" | \jq -r '.kind')"
+
+\echo "TEST 8" >&2
+port=$((port + 1))
+\cat /dev/urandom | \head -c $((1024 * 1)) >"$expected" || \true
+netcat -l "$port" </dev/null >"$actual" &
+pid="$!"
+\sleep 3
+{ \printf 'POST / HTTP/1.1\r\nContent-Length: 1024\r\n\r\n' && \cat "$expected"; } | netcat -w 10 127.0.0.1 "$port"
+\wait "$pid" || \true
+assert_equals "$(\cat "$expected" | \xxd -p)" "$(\cat "$actual" | \tail -c 1024 | \xxd -p)"
