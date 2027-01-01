@@ -93,6 +93,7 @@ jobs:
       #     category: megalinter
       - if: always() && github.ref_name == 'main' && hashFiles('megalinter-reports/megalinter-report.sarif') != ''
         run: |
+          \unalias -a
           set -x
           for sarif in megalinter-reports/sarif/*.sarif; do
             gzip -c "$sarif" | base64 -w0 | jq -R '{"commit_sha": env.GITHUB_SHA, "ref": env.GITHUB_REF, "sarif": .}' \
