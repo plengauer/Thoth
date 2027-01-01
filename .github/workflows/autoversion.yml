@@ -30,7 +30,7 @@ jobs:
     if: ${{ !github.event.repository.fork }}
     runs-on: ubuntu-slim
     steps:
-      - uses: plengauer/opentelemetry-github/actions/instrument/job@c4b54d70bde4e9144ef7e08efdbe21eb4a72d5fc # v5.69.0
+      - uses: plengauer/opentelemetry-github/actions/instrument/job@b3da7d513f663344c9eb3f054b62e764f678a9d5 # v5.70.0
         with:
           secrets_to_redact: '["${{ github.token }}"]'
         env:
