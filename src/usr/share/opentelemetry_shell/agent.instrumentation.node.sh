@@ -8,11 +8,11 @@
 _otel_is_node_injected() {
   local dir="$dir"
   if \[ -f "$dir"/package-lock.json ]; then
-    \cat "$dir"/package-lock.json | \grep -q '"@opentelemetry/'
+    \grep -q '"@opentelemetry/' "$dir"/package-lock.json
   elif \[ -d "$dir"/node_modules ]; then
-    \find "$dir"/node_modules | \grep -q '/@opentelemetry/'
+    \find "$dir"/node_modules | \grep '/@opentelemetry/' >/dev/null
   elif \[ -f "$dir"/package.json ]; then
-    \cat "$dir"/package.json | \grep -q '"@opentelemetry/'
+    \grep -q '"@opentelemetry/' "$dir"/package.json
   else
     return 1
   fi
@@ -56,9 +56,12 @@ _otel_inject_node_args() {
         if \[ "${next_is_code:-FALSE}" = TRUE ]; then
           _otel_escape_arg "$1"
           \echo -n ' '
-          local base_dir="$(\echo "$1" | \rev | \cut -d / -f 2- | \rev)"
-        else
           local base_dir="$(\pwd)"
+        else
+          local base_dir="$(
+            if \[ "$1" = -- ]; then shift; fi
+            \readlink -f -- "${1:-}" || \pwd
+          )"
         fi
         local dir="$base_dir"
         while [ -n "$dir" ] && ! \[ -d "$dir"/node_modules ] && ! \[ -f "$dir"/package.json ] && ! \[ -f "$dir"/package-lock.json ]; do

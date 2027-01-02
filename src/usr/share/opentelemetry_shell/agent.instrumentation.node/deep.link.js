@@ -34,21 +34,22 @@ class CustomRootContextManager {
   }
 }
 
-function wrapAndSetGlobalContextManager(setGlobalContextManager, context_manager) {
-  const MY_ROOT_CONTEXT = require('./deep.propagator.js').extract(opentelemetry_api.ROOT_CONTEXT, { traceparent: process.env.TRACEPARENT, tracestate: process.env.TRACESTATE, b3: process.env.B3, baggage: process.env.BAGGAGE }, opentelemetry_api.defaultTextMapGetter);
-  return setGlobalContextManager(new CustomRootContextManager(context_manager, MY_ROOT_CONTEXT));
+const MY_ROOT_CONTEXT = require('./deep.propagator.js').extract(opentelemetry_api.ROOT_CONTEXT, { traceparent: process.env.TRACEPARENT, tracestate: process.env.TRACESTATE, b3: process.env.B3, baggage: process.env.BAGGAGE }, opentelemetry_api.defaultTextMapGetter);
+
+function wrapContextManagerOnRegistration(registry) {
+  if (!registry) return registry;
+  let custom_context_manager = registry.context && new CustomRootContextManager(registry.context, MY_ROOT_CONTEXT);
+  return Object.defineProperty(registry, 'context', {
+    configurable: true,
+    enumerable: true,
+    get: () => custom_context_manager,
+    set: context_manager => {
+      custom_context_manager = new CustomRootContextManager(context_manager, MY_ROOT_CONTEXT);
+      opentelemetry_api.context.active = () => custom_context_manager.active();
+    }
+  });
 }
 
-const _setGlobalContextManager = opentelemetry_api.context.setGlobalContextManager;
-opentelemetry_api.context.setGlobalContextManager = function(context_manager) { return wrapAndSetGlobalContextManager(_setGlobalContextManager, context_manager); };
-
-const _module = require('module');
-const __load = _module._load;
-_module._load = function(request, parent, isMain) {
-  const exports = __load.apply(this, arguments);
-  if (request === '@opentelemetry/api') {
-    const _setGlobalContextManager = exports.context.setGlobalContextManager;
-    exports.context.setGlobalContextManager = function(context_manager) { return wrapAndSetGlobalContextManager(_setGlobalContextManager, context_manager); };
-  }
-  return exports;
-};
+const registry_key = Symbol.for('opentelemetry.js.api.1');
+let registry = wrapContextManagerOnRegistration(globalThis[registry_key]);
+Object.defineProperty(globalThis, registry_key, { configurable: true, get: () => registry, set: value => { registry = wrapContextManagerOnRegistration(value); } });
