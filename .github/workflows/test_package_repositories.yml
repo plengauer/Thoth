@@ -2,7 +2,7 @@ name: Test Package Repositories
 
 on:
   repository_dispatch:
-    types: [ daily ]
+    types: [ cron.daily ]
   # zizmor: ignore[dangerous-triggers]
   workflow_run:
     workflows: ['Update Package Repository']
