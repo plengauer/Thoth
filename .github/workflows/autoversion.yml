@@ -15,8 +15,8 @@ on:
         description: Trace context baggage
         required: false
         type: string
-  schedule:
-    - cron: '0 0 1 * *'
+  repository_dispatch:
+    types: [ cron.monthly ]
   push:
     branches:
       - 'release/v*.*'
