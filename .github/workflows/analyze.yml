@@ -8,8 +8,8 @@ on:
     branches:
       - "main"
       - "release/v*"
-  schedule:
-    - cron: '0 0 * * *'
+  repository_dispatch:
+    types: [ cron.daily ]
 env:
   OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
 jobs:
