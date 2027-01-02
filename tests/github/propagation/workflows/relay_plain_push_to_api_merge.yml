@@ -1,0 +1,22 @@
+name: Relay plain push to api merge
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/plain.txt
+jobs:
+  merge-api:
+    runs-on: ubuntu-latest
+    steps:
+      # creates and merges a branch with nothing but api requests, without a pull request, GitHub creates the merge commit
+      # the merges go to a branch of their own, because GitHub did not trigger the workflow for closing the pull request of the chain when merges moved main while it was open
+      - env:
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+        run: |
+          branch="relay-api-merge-$GITHUB_RUN_ID"
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/relay-merge-target" -f sha="$sha"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$sha"
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/trigger/api_merge.txt" -f message="relay api merge" -f content="$(echo "$GITHUB_RUN_ID" | base64)" -f branch="$branch"
+          gh api "repos/$GITHUB_REPOSITORY/merges" -f base=relay-merge-target -f head="$branch"
