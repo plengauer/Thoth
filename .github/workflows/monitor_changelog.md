@@ -7,7 +7,8 @@ on:
 permissions:
   copilot-requests: write
   contents: read
-  issues: read
+  issues: write
+  id-token: write
 engine:
   id: copilot
   args: ["--allow-all-urls"]
@@ -27,6 +28,7 @@ jobs:
         with:
           url: ${{ vars.TOKEN_BROKER_URL }}
 safe-outputs:
+  id-token: write
   noop:
   create-issue:
     github-token: ${{ steps.broker.outputs.token }}
