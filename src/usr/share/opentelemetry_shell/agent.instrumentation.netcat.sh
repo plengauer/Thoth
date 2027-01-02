@@ -15,7 +15,7 @@
 
 _otel_inject_netcat() {
   local name=send/receive
-  if _otel_args_contains -l "$@" || _otel_args_contains --listen "$@" || _otel_args_contains -e "$@" || _otel_args_contains --exec "$@" || _otel_args_contains -c "$@" || _otel_args_contains --sh-exec "$@"; then
+  if _otel_netcat_is_listening "$@" || _otel_args_contains -e "$@" || _otel_args_contains --exec "$@" || _otel_args_contains -c "$@" || _otel_args_contains --sh-exec "$@"; then
     if _otel_args_contains -e "$@" || _otel_args_contains --exec "$@" || _otel_args_contains -c "$@" || _otel_args_contains --sh-exec "$@"; then
       local IFS=' '
       OTEL_SHELL_COMMANDLINE_OVERRIDE="$(_otel_dollar_star "$@")" OTEL_SHELL_COMMANDLINE_OVERRIDE_SIGNATURE=0 OTEL_SHELL_NETCAT_COMMAND="$*" \eval _otel_call "$(_otel_inject_netcat_listen_and_respond_args "$@")"
@@ -47,6 +47,22 @@ _otel_inject_netcat() {
     \rm "$span_handle_file" "$exit_code_file" 2>/dev/null
     return "$exit_code"
   fi
+}
+
+_otel_netcat_is_listening() {
+  for _otel_netcat_arg in "$@"; do
+    case "$_otel_netcat_arg" in
+      --listen) return 0 ;;
+      --*) ;;
+      -*l*)
+        case "${_otel_netcat_arg%%l*}" in
+          *[ceGgIiLmOoPpqsTwXx]*) ;;
+          *) return 0 ;;
+        esac
+        ;;
+    esac
+  done
+  return 1
 }
 
 _otel_inject_netcat_listen_and_respond_args() {
