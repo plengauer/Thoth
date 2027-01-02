@@ -163,12 +163,25 @@ def guess_cloud_resource_detectors():
 
 def detect_resources(scope, version):
     from importlib.metadata import entry_points
-    from opentelemetry.sdk.resources import Resource, OTELResourceDetector, OsResourceDetector, get_aggregated_resources
+    from opentelemetry.sdk.resources import Resource, OTELResourceDetector, OsResourceDetector, ResourceDetector, get_aggregated_resources
     from opentelemetry_resourcedetector_docker import DockerResourceDetector
     from opentelemetry_resourcedetector_kubernetes import KubernetesResourceDetector
+    class ClaudeCodeResourceDetector(ResourceDetector):
+        def detect(self) -> Resource:
+            mapping = {
+                'CLAUDE_CODE_REMOTE_SESSION_ID': 'session.id',
+                'CLAUDE_CODE_ORGANIZATION_UUID': 'organization.id',
+                'CLAUDE_CODE_VERSION': 'claude_code.version',
+                'CLAUDE_CODE_ENTRYPOINT': 'claude_code.entrypoint',
+                'CLAUDE_CODE_REMOTE': 'claude_code.remote',
+                'CLAUDE_CODE_SESSION_ATTENDED': 'claude_code.session.attended',
+                'CLAUDE_CODE_ENVIRONMENT_RUNNER_VERSION': 'claude_code.runner.version',
+            }
+            return Resource({attribute: os.environ[name] for name, attribute in mapping.items() if os.environ.get(name)})
     detectors = []
     if os.environ.get('OTEL_DISABLE_RESOURCE_DETECTION', 'FALSE') == 'FALSE':
         detectors = guess_cloud_resource_detectors() + [
+            ClaudeCodeResourceDetector(),
             KubernetesResourceDetector(),
             DockerResourceDetector(),
             OsResourceDetector(),
@@ -404,7 +417,7 @@ def handle(scope, version, command, arguments):
         context = extract_context(traceparent, '', b3)
         context = get_current_span(context).get_span_context()
         for span_id, span in spans.items():
-            if span.context.span_id == context.span_id:
+            if span.get_span_context().span_id == context.span_id:
                 with open(response_path, 'w') as response:
                     response.write(str(span_id))
                     return
@@ -445,7 +458,8 @@ def handle(scope, version, command, arguments):
         if value == '':
             return
         span : Span = spans[span_id]
-        span.set_attribute(key, convert_type(type, value, span.attributes.get(key)))
+        if span.is_recording():  # spans that are not sampled have no attributes to read
+            span.set_attribute(key, convert_type(type, value, span.attributes.get(key)))
     elif command == 'SPAN_TRACEPARENT' or command == 'SPAN_B3':
         from opentelemetry.sdk.trace import Span
         from opentelemetry.trace import set_span_in_context

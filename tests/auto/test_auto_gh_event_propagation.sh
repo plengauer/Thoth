@@ -6,7 +6,7 @@ dir="$(\mktemp -d)"
 trap '\rm -rf "$dir"' EXIT
 \cat >"$dir/gh" <<'FAKE'
 case "$*" in
-  'pr view my-branch '*) echo https://github.com/octocat/hello-world/pull/9 && exit 0 ;;
+  'pr view my-branch '*) echo 9 && exit 0 ;;
   'pr view '*) exit 1 ;;
   'api repos/octocat/hello-world/pulls/9 --jq '*) echo release/1.x cccc && exit 0 ;;
   'api repos/octocat/hello-world/pulls/'*' --jq '*) exit 0 ;;
@@ -58,13 +58,14 @@ assert_equals "opentelemetry context pr closed 8 00" "$(gh_keys api -X PATCH rep
 assert_equals "opentelemetry context pr closed 9 00
 opentelemetry context content push refs/heads/release/1.x cccc 00" "$(gh_keys pr merge 9 --squash)"
 assert_equals "opentelemetry context pr closed 9 00
-opentelemetry context content push refs/heads/release/1.x cccc 00" "$(gh_keys pr merge -b 12 -d my-branch --merge)"
+opentelemetry context content push refs/heads/release/1.x cccc 00" "$(gh_keys pr merge -b 12 -A 13 -d my-branch --merge)"
 assert_equals "opentelemetry context pr closed 9 00
 opentelemetry context content push refs/heads/release/1.x cccc 00" "$(gh_keys api -X PUT repos/octocat/hello-world/pulls/9/merge)"
 assert_equals "opentelemetry context content push refs/heads/main aaaa 00" "$(gh_keys api repos/octocat/hello-world/merges -f base=main -f head=feature)"
 assert_equals "" "$(gh_keys api repos/octocat/hello-world/merges -f base=main -f head=conflicting)"
 assert_equals "" "$(gh_keys api repos/other/repo/merges -f base=main -f head=feature)"
 assert_equals "" "$(gh_keys pr merge 9 --repo other/repo)"
+assert_equals "" "$(gh_keys pr merge 9 -Rother/repo)"
 assert_equals "" "$(gh_keys pr edit my-branch --add-label x)"
 assert_equals "" "$(gh_keys issue edit 42 --repo other/repo --add-label x)"
 assert_equals "" "$(gh_keys issue edit 42 --title title)"

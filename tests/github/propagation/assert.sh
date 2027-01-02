@@ -66,7 +66,9 @@ problems="$(jq -r --arg level "$level" '
       { name: "Relay plain push to api merge",                    event: "push",                jobs: ["merge-api"] },
       { name: "Relay api merge to script merge",                  event: "push",                jobs: ["merge-script"] },
       { name: "Relay script merge to gh merge",                   event: "push",                jobs: ["merge-gh"] },
-      { name: "Relay gh merge to end",                            event: "push",                jobs: ["observe-merge"] }
+      { name: "Relay gh merge to end",                            event: "push",                jobs: ["observe-merge"] },
+      { name: "Relay plain push to auto merge",                 event: "push",                jobs: ["auto-merge"] },
+      { name: "Relay auto merge to end",                        event: "push",                jobs: ["observe-auto-merge"] }
     ] as $workflows
   | ($workflows | map(.jobs[]) | unique) as $jobnames
   | ($S | map(select((.type == "workflow" and (.name | startswith("Relay "))) or (.type == "job" and ([.name] | inside($jobnames)))))) as $R
@@ -102,11 +104,14 @@ problems="$(jq -r --arg level "$level" '
       # merging a branch pushes a commit to the base branch (not main, see the workflow) that is created by GitHub, by merging directly via the api, or a pull request via github-script and gh
       { from: "Relay plain push to api merge",                  to: "Relay api merge to script merge",                job: "merge-api",           exact: false, request: "POST /merges" },
       { from: "Relay api merge to script merge",                to: "Relay script merge to gh merge",                 job: "merge-script",        exact: false, request: "PUT /pulls/[0-9]+/merge" },
-      { from: "Relay script merge to gh merge",                 to: "Relay gh merge to end",                          job: "merge-gh",            exact: false, request: "POST /graphql" }
+      { from: "Relay script merge to gh merge",                 to: "Relay gh merge to end",                          job: "merge-gh",            exact: false, request: "POST /graphql" },
+      # nobody pushes the commit of an auto-merge, it is caused by the status that made the pull request mergeable, so the parent is the workflow run that reported it
+      { from: "Relay api commit to plain push",                 to: "Relay plain push to auto merge",                 job: "plain-push",          exact: false, request: "POST /git-receive-pack" },
+      { from: "Relay plain push to auto merge",                 to: "Relay auto merge to end",                        job: null,                  exact: true }
     ] as $edges
   # at the level low the steps are not instrumented (OTEL_GITHUB_INJECT_STEP=FALSE, decorate_action.sh runs the step bare), and the context
-  # is injected by the instrumented gh/git/curl calls within the steps. So only the workflow run hop (the workflow span parents to the
-  # triggering workflow span, no injection needed) is connected at low, which is expected and observed (9 traces for the 6 workflows).
+  # is injected by the instrumented gh/git/curl calls within the steps. So only the workflow run hop and the auto-merge hop (the workflow span
+  # parents to the triggering workflow span, no injection needed) are connected at low, which is expected and observed (9 traces for the 6 workflows).
   # Every other level must connect the whole chain.
   | ($level != "low") as $connected
   | (if $connected then ($S | map(select(.type == "workflow" and .name == "Relay push to repository dispatch")) | .[0].trace) else null end) as $trace

@@ -8,8 +8,8 @@ on:
     branches:
       - "main"
       - "release/v*"
-  schedule:
-    - cron: '0 0 * * *'
+  repository_dispatch:
+    types: [ cron.daily ]
 env:
   OTEL_KILL_SWITCH: ${{ vars.OTEL_KILL_SWITCH }}
 jobs:
@@ -87,7 +87,10 @@ jobs:
           path: megalinter-reports/
           if-no-files-found: ignore
       - if: always() && github.ref_name == 'main' && hashFiles('megalinter-reports/megalinter-report.sarif') != ''
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          sarif_file: megalinter-reports/megalinter-report.sarif
-          category: megalinter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for sarif in megalinter-reports/sarif/*.sarif; do
+            gzip -c "$sarif" | base64 -w0 | jq -R '{"commit_sha": env.GITHUB_SHA, "ref": env.GITHUB_REF, "sarif": .}' \
+              | gh api -X POST --input - /repos/"$GITHUB_REPOSITORY"/code-scanning/sarifs
+          done

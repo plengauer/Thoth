@@ -124,6 +124,8 @@ gh attestation verify ./package.deb -R plengauer/opentelemetry-bash
 ```
 
 # Documentation
+To let an AI agent onboard your repository to OpenTelemetry, tell it something like "onboard my repository `owner/repo` to `plengauer/opentelemetry-github`". It follows [skills/onboard.md](skills/onboard.md).
+
 You can either use the fully automatic instrumentation (recommended) or just import the API to do everything manually. In both cases, you can use the API to manually create customized spans and metrics. However, the automatic approach creates rich spans and logs fully automatically. We recommend to use the manual approach only to augment the automatic approach where necessary.
 
 ## Automatic Instrumentation of Shell Scrips
@@ -237,7 +239,7 @@ permissions:
   actions: read
   contents: read
 ```
-When using automatic deployment, permissions are adjusted automatically.
+When using automatic deployment, permissions are adjusted automatically wherever a workflow or job already declares some. Jobs without any declared permissions are left on the defaults of the repository.
 
 ## Context Propagation
 
@@ -257,6 +259,8 @@ Note that `none` (or only `baggage`) disables trace context propagation entirely
 Context is extracted from the environment when a script starts. If `TRACEPARENT` or `B3` is already set, the root span of the script becomes a child of the incoming span. If it is not set, the script starts a new trace. Context is injected whenever a span is activated, which for automatic instrumentation means once per observed command. A tool invoked by an instrumented script therefore becomes a child of the span for the command that invoked it, not of the script as a whole. If traces are disabled, no trace context is written and any incoming `TRACEPARENT` or `B3` is left untouched. Variables belonging to propagators that are not configured are unset when the API is loaded.
 
 In GitHub actions, job-level instrumentation writes the trace context of the job into `$GITHUB_ENV` before any other step runs, so all subsequent steps inherit it. Steps are additionally wrapped so that each step sees the trace context of its own step span, and each command within a step sees the trace context of its own command span. On runners where the wrapping cannot be installed, steps fall back to the trace context of the job.
+
+A push caused by an auto-merge continues the trace of whatever satisfied the last condition of the pull request, i.e., the workflow run behind a required status or check, or an approval from within an instrumented workflow. Statuses and checks must link to their workflow run via `target_url` or `details_url`, which is added automatically if an instrumented job reports them without a link. For anything else, like a resolved conversation, a check of an external app, or an approval in the browser, the push starts a new trace. In private repositories, this needs the additional permissions `contents: read`, `pull-requests: read`, `checks: read`, and `statuses: read` for the jobs that run on push.
 
 ```yaml
 steps:

@@ -22,6 +22,7 @@ paths:
   .github/workflows/**/*.yml:
     ignore:
       - 'unexpected key "queue" for "concurrency" section'
+      - 'unknown permission scope "copilot-requests"'
   .github/workflows/agentics-maintenance.yml:
     # Why (#3860, fixes #3839): the file is auto-generated (DO NOT EDIT) and its
     # `''` choice option is intentional (inputs.operation == '' guards are used

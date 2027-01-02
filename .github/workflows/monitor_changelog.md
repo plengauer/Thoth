@@ -2,8 +2,8 @@
 name: Monitor GitHub Changelog
 description: Automatically reacts to important GitHub changes by reading the monthly changelog and creating issues for anything relevant to this project's GitHub Actions instrumentation
 on:
-  schedule:
-    - cron: '0 6 1 * *'
+  repository_dispatch:
+    types: [ cron.monthly ]
 permissions:
   copilot-requests: write
   contents: read
