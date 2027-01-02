@@ -130,13 +130,18 @@ _otel_record_subprocesses() {
         local kvps="${kvps#*\{}"
         if \[ "$_otel_shell" = bash ]; then
           local kvps="${kvps// /}"
-          local kvps="${kvps//_/.}"
           local kvps="${kvps//,/
 }"
           \printf '%s' "$kvps"
         else
-          \printf '%s' "$kvps" | \tr -d ' ' | \tr '_' '.' | \tr ',' '\n'
-        fi | while \read -r kvp; do otel_event_attribute "$event_handle" "$kvp"; done
+          \printf '%s' "$kvps" | \tr -d ' ' | \tr ',' '\n' | \sed -e ':a' -e 's/^\([^=]*\)_/\1./' -e 'ta'
+        fi | while \read -r kvp; do
+          if \[ "$_otel_shell" = bash ]; then
+            local key="${kvp%%=*}"
+            local kvp="${key//_/.}${kvp#"$key"}"
+          fi
+          otel_event_attribute "$event_handle" "$kvp"
+        done
         otel_event_add "$event_handle" "$span_handle"
         ;;
       *) ;;
