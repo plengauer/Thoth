@@ -25,6 +25,8 @@ const body_path_pattern = new RegExp('^' + api_path_prefix + '/repos/[^/]+/[^/]+
 
 const event_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/(issues|pulls)/([0-9]+)(?:/(labels|assignees|requested_reviewers)(?:/([^/?]+))?)?(?:\\?.*)?$');
 
+const release_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/releases/([0-9]+)(?:\\?.*)?$');
+
 // creating or moving a ref is the actual push for clients that commit via the API (like renovate), the sha in the body is the one that workflows run for
 const ref_path_pattern = new RegExp('^' + api_path_prefix + '/repos/([^/]+)/([^/]+)/git/refs(/[^?]+)?(?:\\?.*)?$');
 
@@ -46,7 +48,7 @@ function is_event_request(method, host, path) {
   if (![ 'POST', 'PUT', 'PATCH', 'DELETE' ].includes(String(method).toUpperCase())) return false;
   if (host != api_url.host && !(api_url.port == '' && host == api_url.hostname)) return false;
   if (graphql_path_pattern.test(path || '')) return true;
-  return event_path_pattern.test(path || '');
+  return event_path_pattern.test(path || '') || (String(method).toUpperCase() == 'PATCH' && release_path_pattern.test(path || ''));
 }
 
 function is_body_request(method, host, path) {
@@ -140,6 +142,15 @@ function names(value) {
   return (Array.isArray(value) ? value : value == null ? [] : [ value ]).map(entry => typeof entry == 'string' ? entry : entry && (entry.name || entry.login)).filter(entry => typeof entry == 'string' && entry && !entry.includes('/') && entry != '@me');
 }
 
+// publishing a draft does not write its body, so the context is registered for the release, which takes precedence over the one in the body
+function register_release(match, text, carrier) {
+  if (!job_repository || (match[1] + '/' + match[2]).toLowerCase() != job_repository.toLowerCase()) return;
+  const json = JSON.parse(text) || {};
+  if (json.draft !== false) return;
+  save_context(carrier, 'release', 'published', match[3]);
+  if (typeof json.tag_name == 'string' && json.tag_name) save_context(carrier, 'release', 'published', json.tag_name);
+}
+
 // the mutations of the given fields with their input, which is either a variable or an object without nested ones
 function graphql_mutations(query, fields) {
   return Array.from(query.matchAll(new RegExp('\\b(' + fields + ')\\s*\\(\\s*input\\s*:\\s*(?:\\$(\\w+)|\\{([^{}]*)\\})', 'g')));
@@ -159,6 +170,8 @@ function register_graphql_event(text, carrier) {
 
 function register_event(method, path, text, carrier) {
   try {
+    const release = release_path_pattern.exec(path || '');
+    if (release) return register_release(release, text, carrier);
     if (graphql_path_pattern.test(path || '')) return register_graphql_event(text, carrier);
     const match = event_path_pattern.exec(path || '');
     if (!match || !job_repository || (match[1] + '/' + match[2]).toLowerCase() != job_repository.toLowerCase()) return;

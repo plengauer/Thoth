@@ -1,0 +1,22 @@
+name: Relay push to release
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - trigger/plain.txt
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # both releases are published by a PATCH, which has to be the parent of the workflow run it triggers. They are told apart by their name.
+      - env:
+          GH_TOKEN: ${{ secrets.DEPLOY_OBSERVABILITY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "$GITHUB_RUN_ID" > asset.txt
+          # with an asset, gh creates a draft, uploads and then publishes it, the context is in the notes
+          gh release create relay-assets --target "$GITHUB_SHA" --title relay-assets --notes "Created by Relay push to release" asset.txt
+          # a draft published on its own does not write the notes, the context is handed over via the cache
+          gh release create relay-draft --target "$GITHUB_SHA" --draft --title relay-draft --notes "Created by Relay push to release"
+          gh release edit relay-draft --draft=false

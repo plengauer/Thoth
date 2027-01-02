@@ -119,6 +119,26 @@ _otel_gh_event_number() {
   esac
 }
 
+# gh release create with assets first creates a draft, uploads the assets, and only then publishes it with a PATCH
+_otel_gh_release_publishes_after_upload() {
+  local positionals=0
+  local previous=""
+  local arg
+  shift 3
+  for arg in "$@"; do
+    case "$previous" in
+      -n | --notes | -F | --notes-file | -t | --title | --target | --discussion-category | --notes-start-tag | -R | --repo) local previous="" && continue ;;
+    esac
+    case "$arg" in
+      -d | -dp | -pd | --draft | --draft=true) return 1 ;;
+      -*) ;;
+      *) local positionals="$((positionals + 1))" ;;
+    esac
+    local previous="$arg"
+  done
+  \[ "$positionals" -gt 1 ] # the tag and at least one asset
+}
+
 # the link of statuses and check runs is what leads from them to the context of the run that reported them, see the job-level instrumentation
 _otel_gh_run_url() {
   local repository="${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}"
@@ -222,6 +242,7 @@ _otel_gh_event_register() {
     'pr reopen') local things=pr close_action=reopened ;;
     'pr merge') local things=pr close_action=closed is_merge_command=1 ;;
     'pr ready') local things=pr close_action=ready_for_review ;;
+    'release edit') local things=release ;;
     'api '*) local things=api ;;
     *) return 0 ;;
   esac
@@ -234,6 +255,10 @@ _otel_gh_event_register() {
   local undo=0
   local api_path=""
   local has_input=0
+  local input=""
+  local publishes=0
+  local tag=""
+  local release=""
   local field=""
   local reference=""
   local add_assignees=""
@@ -258,8 +283,9 @@ _otel_gh_event_register() {
       -R | --repo) local repository="$arg" previous="" && continue ;;
       -X | --method) local method="$arg" previous="" && continue ;;
       -f | -F | --field | --raw-field) local field="$arg" previous="" ;;
-      -t | --title | -b | --body | -B | --base | -m | --milestone | -c | --comment | -r | --reason | --body-file | -H | --header | --input | --jq | -q | -p | --project | --add-project | --remove-project | -s | --subject | -d | --delete-branch)
-        if \[ "$previous" = --input ]; then local has_input=1; fi
+      --tag) local tag="$arg" previous="" && continue ;;
+      -t | --title | -b | --body | -B | --base | -m | --milestone | -c | --comment | -r | --reason | --body-file | -H | --header | --input | --jq | -q | -p | --project | --add-project | --remove-project | -s | --subject | -d | --delete-branch | -n | --notes | --notes-file | --target | --discussion-category)
+        if \[ "$previous" = --input ]; then local has_input=1 input="$arg"; fi
         local previous=""
         continue
         ;;
@@ -268,6 +294,9 @@ _otel_gh_event_register() {
       case "$arg" in
         -m | -r | -s) if \[ "$is_merge_command" = 0 ]; then local previous="$arg"; fi ;;
         --add-assignee | --remove-assignee | --add-label | --remove-label | --add-reviewer | --remove-reviewer | -R | --repo | -X | --method | -f | -F | --field | --raw-field | -t | --title | -b | --body | -B | --base | --milestone | -c | --comment | --reason | --body-file | -H | --header | --input | --jq | -q | -p | --project | --add-project | --remove-project | --subject) local previous="$arg" ;;
+        --tag | --target | --discussion-category | -n | --notes | --notes-file) if \[ "$things" = release ]; then local previous="$arg"; fi ;;
+        --tag=*) local tag="${arg#*=}" ;;
+        --draft=false) local publishes=1 ;;
         --add-assignee=*) local add_assignees="$add_assignees,${arg#*=}" ;;
         --remove-assignee=*) local remove_assignees="$remove_assignees,${arg#*=}" ;;
         --add-label=*) local add_labels="$add_labels,${arg#*=}" ;;
@@ -279,11 +308,13 @@ _otel_gh_event_register() {
         -X?*) local method="${arg#-X}" ;;
         -f?* | -F?*) local field="${arg#-?}" ;;
         --field=* | --raw-field=*) local field="${arg#*=}" ;;
-        --input=*) local has_input=1 ;;
+        --input=*) local has_input=1 input="${arg#*=}" ;;
         --undo) local undo=1 ;;
         -*) ;;
         *)
-          if \[ "$things" = api ]; then
+          if \[ "$things" = release ]; then
+            if \[ -z "$release" ]; then local release="$arg"; fi
+          elif \[ "$things" = api ]; then
             if \[ -z "$api_path" ]; then local api_path="${arg#/}"; fi
           elif \[ -z "$number" ]; then
             local number="$(_otel_gh_event_number "$arg")" reference="$arg"
@@ -297,6 +328,8 @@ _otel_gh_event_register() {
       assignees=* | 'assignees[]='*) local add_assignees="$add_assignees,${field#*=}" ;;
       reviewers=* | 'reviewers[]='*) local add_reviewers="$add_reviewers,${field#*=}" ;;
       state=*) local state="${field#*=}" ;;
+      draft=false) local publishes=1 ;;
+      tag_name=*) local tag="${field#*=}" ;;
     esac
     local field=""
   done
@@ -304,9 +337,17 @@ _otel_gh_event_register() {
     '' | "$(\printf '%s' "${GITHUB_REPOSITORY:-${OTEL_GITHUB_REPOSITORY:-}}" | \tr '[:upper:]' '[:lower:]')") ;;
     *) return 0 ;;
   esac
+  # publishing a draft does not write its body, so the context is registered for the release, which takes precedence over the one in the body
+  if \[ "$things" = release ]; then
+    if \[ "$publishes" = 1 ]; then
+      if \[ -z "$tag" ]; then local tag="$release"; fi
+      if \[ -n "$tag" ]; then _otel_gh_event_save release published "$tag"; fi
+    fi
+    return 0
+  fi
   if \[ "$things" = api ]; then
     case "$api_path" in
-      repos/*/*/issues/* | repos/*/*/pulls/*) ;;
+      repos/*/*/issues/* | repos/*/*/pulls/* | repos/*/*/releases/[0-9]*) ;;
       *) return 0 ;;
     esac
     local api_repository="$(\printf '%s' "$api_path" | \cut -d / -f 2-3)"
@@ -316,6 +357,17 @@ _otel_gh_event_register() {
     esac
     local number="$(_otel_gh_event_number "$(\printf '%s' "$api_path" | \cut -d / -f 5)")"
     \[ -n "$number" ] || return 0
+    if \[ "$(\printf '%s' "$api_path" | \cut -d / -f 4)" = releases ]; then
+      if \[ -n "$input" ] && \[ -f "$input" ]; then
+        if \jq -e '.draft == false' "$input" 1>/dev/null 2>/dev/null; then local publishes=1; fi
+        if \[ -z "$tag" ]; then local tag="$(\jq -r '.tag_name // empty' "$input" 2>/dev/null)"; fi
+      fi
+      if \[ "$publishes" = 1 ] && \[ "$(\printf '%s' "$method" | \tr '[:lower:]' '[:upper:]')" = PATCH ]; then
+        _otel_gh_event_save release published "$number"
+        if \[ -n "$tag" ]; then _otel_gh_event_save release published "$tag"; fi
+      fi
+      return 0
+    fi
     local things=issue\ pr
     if \[ "$(\printf '%s' "$api_path" | \cut -d / -f 4)" = pulls ]; then local things=pr; fi
     if \[ -z "$method" ]; then
@@ -484,6 +536,8 @@ _otel_propagate_gh() {
   local comment_span_handle=""
   case "${2:-} ${3:-}" in
     'issue close' | 'issue reopen' | 'pr close' | 'pr reopen') if \[ -n "$request_span_handle" ] && \[ "$has_comment" = 1 ]; then local comment_span_handle="$(otel_span_start CLIENT POST)"; fi ;;
+    # the draft triggers nothing, so the context in its notes is only ever read once it is published, and hence is the one of the publishing request
+    'release create') if \[ -n "$request_span_handle" ] && _otel_gh_release_publishes_after_upload "$@"; then local comment_span_handle="$(otel_span_start CLIENT PATCH)"; fi ;;
   esac
   local stderr_pipe="$(\mktemp -u)_opentelemetry_shell_$$.stderr.gh.pipe"
   \mkfifo "$stderr_pipe"
@@ -950,6 +1004,11 @@ _otel_pipe_gh_stderr() {
       if \[ -n "$request_span_handle" ] && \[ -z "$request_fields" ] && _otel_string_contains " $request_methods " " $method " && _otel_gh_url_matches "${path_and_query%%\?*}" "$request_url_pattern"; then
         local span_handle="$request_span_handle"
         local request_span_handle=""
+        otel_span_restart "$span_handle"
+        otel_span_name "$span_handle" "$method"
+      elif \[ -n "$comment_span_handle" ] && \[ -z "$request_fields" ] && \[ "$method" = PATCH ] && _otel_gh_url_matches "${path_and_query%%\?*}" '*/repos/*/releases/*'; then
+        local span_handle="$comment_span_handle"
+        local comment_span_handle=""
         otel_span_restart "$span_handle"
         otel_span_name "$span_handle" "$method"
       else

@@ -180,7 +180,7 @@ cache_restore() {
   encoded_key="$(printf '%s' "$key" | jq -Rr @uri)" || return 1
   version="$(curl -sf -H "Authorization: token $INPUT_GITHUB_TOKEN" \
     "${GITHUB_API_URL:-https://api.github.com}/repos/$GITHUB_REPOSITORY/actions/caches?key=$encoded_key" |
-    jq -r '.actions_caches[0].version // empty' 2>/dev/null)" || return 1
+    jq -r --arg key "$key" 'first(.actions_caches[] | select(.key == $key) | .version) // empty' 2>/dev/null)" || return 1 # the key is matched as a prefix
   [ -n "$version" ] || return 1
   response="$(curl -sf \
     -H "Authorization: Bearer $OTEL_GITHUB_ACTIONS_RUNTIME_TOKEN" \

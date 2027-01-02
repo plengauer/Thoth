@@ -43,6 +43,16 @@ opentelemetry context pr review_request_removed 7 bob 00" "$(gh_keys pr edit 7 -
 assert_equals "opentelemetry context issue labeled 5 a 00
 opentelemetry context pr labeled 5 a 00" "$(gh_keys api repos/octocat/hello-world/issues/5/labels -f 'labels[]=a')"
 assert_equals "opentelemetry context pr closed 8 00" "$(gh_keys api -X PATCH repos/octocat/hello-world/pulls/8 -f state=closed)"
+# publishing a draft does not write its notes, so the context is registered for the release
+assert_equals "opentelemetry context release published v1.0.0 00" "$(gh_keys release edit v1.0.0 --draft=false)"
+assert_equals "opentelemetry context release published v2.0.0 00" "$(gh_keys release edit --notes notes --draft=false v1.0.0 --tag v2.0.0)"
+assert_equals "opentelemetry context release published 9 00" "$(gh_keys api -X PATCH repos/octocat/hello-world/releases/9 -F draft=false)"
+\printf '{"draft":false,"tag_name":"v3"}' >"$dir/publish.json"
+assert_equals "opentelemetry context release published 9 00
+opentelemetry context release published v3 00" "$(gh_keys api --method PATCH repos/octocat/hello-world/releases/9 --input "$dir/publish.json")"
+assert_equals "" "$(gh_keys release edit v1.0.0 --title title)"
+assert_equals "" "$(gh_keys release edit v1.0.0 --draft)"
+assert_equals "" "$(gh_keys api repos/octocat/hello-world/releases -F draft=false)"
 assert_equals "" "$(gh_keys pr edit my-branch --add-label x)"
 assert_equals "" "$(gh_keys issue edit 42 --repo other/repo --add-label x)"
 assert_equals "" "$(gh_keys issue edit 42 --title title)"

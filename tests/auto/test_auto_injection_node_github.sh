@@ -45,6 +45,9 @@ CLIENT
 fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/issues/5', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state: 'closed' }) }).then(response => response.text());
 fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/issues/5/labels/wontfix', { method: 'DELETE' }).then(response => response.text());
 CLIENT
+\cat >"$dir"/publish.js <<'CLIENT'
+fetch(process.env.GITHUB_API_URL + '/repos/octocat/hello-world/releases/9', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draft: false }) }).then(response => response.text());
+CLIENT
 \cat >"$dir"/refs.js <<'CLIENT'
 const sha = (character) => character.repeat(40);
 const api = process.env.GITHUB_API_URL + '/repos/octocat/hello-world/git/refs';
@@ -141,12 +144,14 @@ for deep in FALSE TRUE; do
   node "$dir"/labels.js
   node "$dir"/assign.js
   node "$dir"/close.js
+  node "$dir"/publish.js
   assert_equals "$(\printf '%s\n' \
     'opentelemetry context issue closed 5' 'opentelemetry context pr closed 5' \
     'opentelemetry context issue labeled 42 bug_fix' 'opentelemetry context pr labeled 42 bug_fix' \
     'opentelemetry context issue labeled 42 other' 'opentelemetry context pr labeled 42 other' \
     'opentelemetry context issue unlabeled 5 wontfix' 'opentelemetry context pr unlabeled 5 wontfix' \
-    'opentelemetry context pr review_requested 7 alice' | sort)" "$(cut -d ' ' -f 1-6 "$dir"/keys | sed 's/ 00-.*//' | sort)"
+    'opentelemetry context pr review_requested 7 alice' \
+    'opentelemetry context release published 9' | sort)" "$(cut -d ' ' -f 1-6 "$dir"/keys | sed 's/ 00-.*//' | sort)"
 done
 
 # the sha of a ref that is created or moved via the API is the one of the push, the registered key is the ref and the sha
